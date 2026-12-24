@@ -13,12 +13,12 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** none
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-24T16:07:01Z
+- **Last updated:** 2026-12-24T16:13:21Z
 
 ## Partner evidence
 
 - **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). Convex scheduled mutations publish group progress to a read-only subscription (`convex/batches.ts`, `src/app/room.tsx`). The frontend runs in a private workspace preview.
-- **Mastra:** a typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a local Convex Node action (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
+- **Mastra:** a typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a Convex Node action on local and hosted development deployments (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
 
 ## Log
 
@@ -60,3 +60,8 @@ Two concurrent joins competed for the last spot on local Convex. Only one succee
 Ran the Mastra workflow on local Convex with five synthetic cases. Confirmed recovery after a failed lookup, rejected malformed output and stopped repeated failures and timeouts
 (`convex/solProbe.ts`, `src/server/solProbe.ts`, `tests/solProbe.test.ts`).
 Compared inference providers in `docs/ai-runtime.md`. No live model calls or hosted runtime deployment.
+
+### 2026-12-24 - d9b2442
+
+Deployed the internal Mastra check and three-model benchmark to Convex development. All five synthetic runtime checks passed on the hosted deployment.
+Verified that missing credentials prevent inference. No live model scores yet (`convex/benchmark.ts`, `src/server/benchmark.ts`, `tests/benchmark.test.ts`).
