@@ -14,3 +14,9 @@ Huddle feels like the friend who gets everyone outside. Give the room colour, ke
 - Gentle pin drop, brief press and one celebration on confirmation. Reduced motion shows the result immediately. Start silent. Optional soft pop and two-note chime.
 
 Future flow — landing, create or join, private input, review, waiting room, reveal, adjustments or voting if needed, private RSVP and shareable invitation. Layouts remain open.
+
+## Lagos and maps · D13
+
+[First identity proof and waterfront artwork](../assets/brand/README.md). Use the illustrated lagoon to welcome the group. Transition to real venue coordinates for planning. Keep the list available before loading any tiles.
+
+Proposed for a free prototype — [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) with [OpenFreeMap Liberty](https://openfreemap.org/quick_start/). Keep visible provider and OpenStreetMap attribution. Use numbered Sol pins, synchronized photo cards and directions links. Avoid requests centred on private origins. Tile servers receive network and viewport information. Test Lagos coverage, device performance and service failure before adoption. Verify prices, routes and return fares separately.

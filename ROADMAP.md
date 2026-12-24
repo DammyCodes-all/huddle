@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-Start with **1.1 · Peekaboo**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget.
+Start with **1.1 · Peekaboo**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
 Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
 
@@ -17,15 +17,15 @@ Tick a task in the same change that delivers and verifies it. Add a source path,
 **Brand and design system · D13, D15**
 Use the [brand guide](docs/Huddle-Brand-Guide.pdf) for proportions and the updated design notes for logo priority.
 
-- [ ] **1.1 · Peekaboo**
-  - [ ] Redraw the lowercase lettering and smiling Sol peeking behind the two d’s as editable vector paths.
-  - [ ] Review on ivory and cobalt at phone-header and invitation sizes. Check clear space, contrast and the smile against page 2.
-  - [ ] Export optimized transparent SVGs and transparent PNGs at 1× and 2× for sharing.
-- [ ] **1.2 · Logo family**
-  - [ ] Derive the compact Wordmark and secondary Sidekick from the same lettering and Sol master.
-  - [ ] Test a simplified Sol favicon at 16 and 32 px. Prepare 192 and 512 px app icons with safe padding and solid backgrounds.
+- [x] **1.1 · Peekaboo** · [Proof and sources](assets/brand/README.md)
+  - [x] Redraw the lowercase lettering and smiling Sol peeking behind the two d’s as editable vector paths. · [Proof and sources](assets/brand/README.md)
+  - [x] Review on ivory and cobalt at phone-header and invitation sizes. Check clear space, contrast and the smile against page 2. · [Proof and sources](assets/brand/README.md)
+  - [x] Export optimized transparent SVGs and transparent PNGs at 1× and 2× for sharing. · [Proof and sources](assets/brand/README.md)
+- [x] **1.2 · Logo family** · [Proof and sources](assets/brand/README.md)
+  - [x] Derive the compact Wordmark and secondary Sidekick from the same lettering and Sol master. · [Proof and sources](assets/brand/README.md)
+  - [x] Test a simplified Sol favicon at 16 and 32 px. Prepare 192 and 512 px app icons with safe padding and solid backgrounds. · [Proof and sources](assets/brand/README.md)
 - [ ] **1.3 · Sol character sheet**
-  - [ ] Establish one layered face with fixed rays, proportions, outlines and colours.
+  - [x] Establish one layered face with fixed rays, proportions, outlines and colours. · [Proof and sources](assets/brand/README.md)
   - [ ] Draw Welcome, Listening and Waiting.
   - [ ] Draw Exploring, Thinking and Celebrating.
   - [ ] Review all six together at actual display sizes. Reserve gloves and trainers for large scenes.
