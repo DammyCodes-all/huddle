@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**Next up · 2.4 · AI runtime**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). The two-phone check remains open and can run alongside the synthetic AI tests.
+**In progress · 2.4 · AI runtime**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). The two-phone check remains open and can run alongside the synthetic AI tests.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -66,9 +66,13 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [ ] Repeat the [two-device check](docs/guest-sessions.md#verification) on two physical phones. Browser checks used mobile viewports.
   - [x] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant. See [access and concurrency tests](tests/guests.test.ts) and [verification notes](hackathon.md).
 - [ ] **2.4 · AI runtime** · [Mastra architecture](docs/architecture.md#mastra-from-the-first-workflow)
-  - [ ] **2.4.1 · Run Mastra on the server.** Bundle a typed workflow in a Convex Node action. Run synthetic input through a mock tool and validate the result. Keep durable state in Convex. If the runtime proves incompatible, document the failure and test the same workflow in a server-only Next.js handler with authenticated Convex calls.
-  - [ ] **2.4.2 · Test failures and retries.** Simulate a failed lookup, timeout and malformed result. Enforce a shared retry limit, reject stale rounds and verify that repeating an attempt cannot publish twice. Return a safe error when retries run out.
-  - [ ] **2.4.3 · Shortlist free models.** Check [official partners](.agents/skills/buildbreak/references/partners.md) first. Record dated sources for free quotas, expiry, overage controls, retention and training terms. Compare tool calling, structured output and latency. Exclude options that could incur charges under the $0 budget.
+  - [x] **2.4.1 · Run Mastra on the server.** The [internal Convex Node action](convex/solProbe.ts) bundled and ran a [typed Mastra workflow](src/server/solProbe.ts) with synthetic fixtures. [Reproduction steps](docs/ai-runtime.md#reproduce-the-runtime-check).
+  - [ ] **2.4.2 · Test failures and retries.**
+    - [x] Verify successful recovery, malformed output rejection, timeouts and bounded retries in [the mock lookup tests](tests/solProbe.test.ts).
+    - [ ] Prove stale rounds and duplicate attempts cannot publish. Keep one retry budget across provider and workflow.
+  - [ ] **2.4.3 · Shortlist free models.**
+    - [x] Check partners, recurring free allowances, billing controls, privacy and model capabilities. See [dated comparison](docs/ai-runtime.md#candidates).
+    - [ ] Verify account quotas and credit expiry, then measure latency and token use on identical prompts. Exclude configurations that could incur charges.
   - [ ] **2.4.4 · Test Nigerian English and Pidgin.** Run the same synthetic cases against shortlisted models. Check tool arguments and validated drafts for availability, naira amounts, firm versus flexible limits and transport home. Require clarification when details are missing. Record the selected model and trade-offs, or document the blocker.
   - [ ] **2.4.5 · Verify privacy and cost in development.** Disable payload tracing and private workflow snapshots. Check that secrets and synthetic private fields stay out of shared responses, logs and errors. Simulate quota exhaustion and confirm typed replies still work. Run `npm run check` and link the test results and development evidence.
 

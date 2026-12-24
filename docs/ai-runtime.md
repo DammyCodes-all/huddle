@@ -1,0 +1,50 @@
+# Sol’s AI runtime and model shortlist
+
+Research checked 24 December 2026. This is a shortlist for synthetic tests. No live model has been selected or called. The [architecture](architecture.md#mastra-from-the-first-workflow) keeps room state and publication in Convex. The current typed form works independently.
+
+## Reproduce the runtime check
+
+Use Node 24 and `npm ci`. Run `npm test` for the [regressions](../tests/solProbe.test.ts). In a fresh checkout with no hosted deployment configured, start `CONVEX_AGENT_MODE=anonymous npm run backend`. Verify the CLI reports a local deployment. In a second terminal run:
+
+```sh
+CONVEX_AGENT_MODE=anonymous npx convex run solProbe:check '{}'
+```
+
+The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local Convex it returned true for all five checks. The [Mastra workflow](../src/server/solProbe.ts) validates a synthetic naira quote including the return trip. One failure recovers on the second attempt. A malformed payload fails immediately. A repeated exception or timeout stops after two attempts. The 100 ms timeout is a test fixture. No traces, external provider, storage adapter or room writes are configured. Snapshot persistence is disabled.
+
+This checks the runtime and mock lookup. The next publisher must reject stale rounds and make repeated attempts idempotent. Provider deadlines, live latency and quota fallback remain unverified.
+
+## Candidates
+
+### Cloudflare Workers AI · recurring free allowance
+
+[Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) gives Workers Free accounts 10,000 Neurons of compute per day, resetting at 00:00 UTC. Further requests fail at the cap. Stay on Free without paid upgrades or prepaid gateway credits. The [default text generation limit](https://developers.cloudflare.com/workers-ai/platform/limits/) is 300 requests per minute for these models. The daily compute pool is shared across the account.
+
+| Cloudflare model | Neurons per million input / output tokens | Approximate calls per day |
+| --- | ---: | ---: |
+| [Llama 3.3 70B](https://developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/) | 26,668 / 204,805 | 128 |
+| [GPT-OSS 20B](https://developers.cloudflare.com/workers-ai/models/gpt-oss-20b/) | 18,182 / 27,273 | 400 |
+
+Estimates use 1,000 input and 250 total billed output tokens per call, with no other usage. For Llama that costs about 77.87 Neurons per call. At three calls per friend, one 12-person room uses about 2,803 Neurons before shared planning. Actual usage varies with prompt length, reasoning, tool rounds and retries.
+
+Both models list function calling. Start the Cloudflare comparison with Llama because it also appears on the [JSON mode list](https://developers.cloudflare.com/workers-ai/features/json-mode/). Validate every result with Zod. Cloudflare explicitly warns that schema generation can fail. Verify GPT-OSS structured output before relying on it.
+
+[Data policy](https://developers.cloudflare.com/workers-ai/platform/data-usage/) describes no training on customer content and no retention of standard stateless inference inputs or outputs after processing, subject to legal exceptions. Operational metadata can remain. Avoid stateful features and payload logging. The [REST API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) works from Convex with a Cloudflare account ID and scoped Workers AI token. No website migration or Worker deployment is needed.
+
+### Baseten · credit-backed comparison
+
+[Muse Spark Open](https://www.baseten.co/library/muse-spark-open/) supports tool calls and structured outputs. Baseten describes it as a coding model. Evaluate Nigerian phrasing independently. Its [Model API](https://docs.baseten.co/inference/model-apis/overview) uses `meta-models/muse-spark-open`, with reasoning always enabled. [Pricing](https://www.baseten.co/pricing/) per million tokens is $1.25 uncached input, $0.15 cached input and $4.25 output. The same uncached example costs about $0.00231 per call including 250 total billed output tokens. [Limits](https://docs.baseten.co/inference/model-apis/pricing-and-limits) depend on account and model.
+
+[Billing](https://docs.baseten.co/organization/billing) describes starter credits with no perpetual free tier. Check available balance and expiry before use. Without a payment method the service stops at exhaustion. Budget alerts alone do not stop requests. Keep paid billing disabled. [Security](https://www.baseten.co/security/) states no training on customer content and zero retention of Model API payloads by default. Request metadata and temporary in-memory cache may remain.
+
+For a later live trial, put `BASETEN_API_KEY` only in Convex development settings. Use the direct synchronous API with fixed synthetic prompts. Do not log keys, messages or raw errors.
+
+## Other options screened
+
+- [Partner list](../.agents/skills/buildbreak/references/partners.md). Mastra runs the workflow. [Convex AI Gateway](https://docs.convex.dev/ai-gateway/overview) requires a paid plan. [AssemblyAI’s LLM Gateway](https://www.assemblyai.com/docs/llm-gateway/overview) supports standalone text requests, but its [pricing page](https://www.assemblyai.com/pricing/) did not establish recurring free text inference. Revisit during voice evaluation.
+- [Groq Free](https://console.groq.com/docs/rate-limits) lists GPT-OSS 20B at 10 requests/minute, 100/day, 8,000 tokens/minute and 200,000/day. [Strict structured output](https://console.groq.com/docs/structured-outputs) requires separate tool calls. [Data controls](https://console.groq.com/docs/your-data) allow opting into zero retention. Verify training terms before considering private data.
+- [Gemini unpaid terms](https://ai.google.dev/gemini-api/terms#unpaid-services) allow product improvement and human review for ordinary unpaid use in Nigeria. Exclude private replies.
+
+## Decision test
+
+Run the [same synthetic cases](../ROADMAP.md#phase-24-setup-and-acceptance) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Select only after comparing results and confirming the $0 constraint.
