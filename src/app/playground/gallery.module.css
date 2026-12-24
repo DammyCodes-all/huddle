@@ -1,0 +1,190 @@
+.page {
+  background: var(--brand);
+  color: var(--ink);
+  padding: 24px;
+  margin: -8px;
+  font: 400 17px/1.4 var(--body);
+  min-height: 100vh;
+}
+.page * {
+  box-sizing: border-box;
+}
+.wrap {
+  max-width: 1060px;
+  margin: auto;
+}
+.page header,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.page header {
+  justify-content: space-between;
+  color: var(--cream);
+  letter-spacing: 2px;
+  font-size: 13px;
+  margin-bottom: 24px;
+}
+.page section {
+  background: var(--cream);
+  border-radius: 30px;
+  padding: clamp(16px, 4vw, 36px);
+}
+.page :is(h1, h2, h3) {
+  font: 700 clamp(28px, 4vw, 40px)/1.1 var(--display);
+  margin: 0;
+}
+.page h1 {
+  font-size: clamp(46px, 7vw, 68px);
+}
+.page h3 {
+  font-size: 26px;
+  margin-top: 20px;
+}
+.page p {
+  margin: 6px 0 22px;
+}
+.grid,
+.choices,
+.pair {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.pair {
+  margin-top: var(--gap);
+}
+.page figure {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+.page img {
+  max-width: 100%;
+  height: auto;
+}
+.page button,
+.page input {
+  color: inherit;
+  font: 700 17px var(--body);
+  min-height: 52px;
+  background: white;
+  border: var(--edge);
+  border-radius: var(--radius);
+  padding: 10px;
+}
+.page button {
+  cursor: pointer;
+  position: relative;
+  box-shadow: var(--lift);
+}
+.page button:active:enabled {
+  transform: translateY(3px);
+  box-shadow: 0 1px var(--ink);
+}
+.page button:disabled {
+  opacity: 0.65;
+  cursor: default;
+  box-shadow: none;
+}
+.page :focus-visible {
+  outline: var(--focus);
+  outline-offset: 4px;
+}
+.choices img {
+  display: block;
+  margin: auto;
+}
+.choices button[aria-pressed="true"] {
+  background: #dfe6ff;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    var(--lift);
+}
+.choices span {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+}
+.page label {
+  display: block;
+  margin: 24px 0 6px;
+  font-weight: 700;
+}
+.page input,
+.page .action {
+  width: 100%;
+}
+.page input[aria-invalid="true"] {
+  border-color: #a72116;
+}
+.page .action {
+  background: var(--sun);
+  margin-top: 16px;
+}
+.row {
+  margin-top: 22px;
+}
+.row span {
+  font-weight: 700;
+  border: var(--edge);
+  padding: 9px;
+  border-radius: 50%;
+}
+.scene {
+  background: var(--brand) url(/illustrations/lagos-768.webp) center/cover;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius);
+  min-height: 215px;
+}
+.scene img {
+  filter: drop-shadow(0 4px 3px #10134466);
+}
+@media (max-width: 840px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 490px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page {
+    padding: 16px;
+  }
+  .page header {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page button {
+    transition: transform 0.12s;
+  }
+  .scene img {
+    animation: drop 0.44s ease-out;
+  }
+  .scene img[src*="celebrating"] {
+    animation: jump 0.55s ease-out;
+  }
+}
+@keyframes drop {
+  from {
+    transform: translateY(-45px);
+    opacity: 0;
+  }
+}
+@keyframes jump {
+  50% {
+    transform: translateY(-30px) rotate(12deg);
+  }
+}

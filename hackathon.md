@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** none
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-24T10:22:24Z
+- **Last updated:** 2026-12-24T11:36:33Z
 
 ## Partner evidence
 
@@ -26,3 +26,10 @@
 Set up the Next.js shell and a tested helper that returns only group counts
 (`src/app/layout.tsx`, `convex/progress.ts`, `tests/progress.test.ts`).
 No live queries or deployed backend yet.
+
+### 2026-12-24 - 1e46c7b
+
+Added Peekaboo, six Sol poses, activity icons and map pins with local fonts.
+The development playground previews these assets and sample controls without storing answers
+(`assets/brand/build.mjs`, `assets/brand/art.mjs`, `src/app/playground/gallery.tsx`, `tests/brand.test.ts`).
+No new partner integration or deployment.
