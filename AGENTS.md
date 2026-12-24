@@ -4,7 +4,7 @@ Applies across this repo. Huddle, formerly Common Ground, helps 2–12 friends p
 
 ## Before editing
 
-Read README.md, docs/decisions.md, docs/design.md and docs/build-break.md. Inspect hackathon.md and git status for actual progress. The PRD and brand guide in docs/ are original references. Later decisions in the Markdown clarify the map and Next.js choice. Identify the affected D01–D16 checks. Preserve concurrent work. Document changes to settled decisions and distinguish proposals from commitments.
+Read README.md, docs/architecture.md, docs/decisions.md, docs/design.md and docs/build-break.md. Inspect hackathon.md and git status for actual progress. The PRD and brand guide in docs/ are original references. Later decisions in the Markdown clarify the map and Next.js choice. Identify the affected D01–D16 checks. Preserve concurrent work. Document changes to settled decisions and distinguish proposals from commitments.
 
 ## Product invariants
 

@@ -19,6 +19,7 @@ Run npm run check for formatting, route types, strict TypeScript, tests and a pr
 
 ## Read before building
 
+- [Accepted architecture · How Sol plans an outing](docs/architecture.md)
 - [Agent instructions](AGENTS.md) and [team workflow](CONTRIBUTING.md)
 - [Decisions and checks](docs/decisions.md) and [approved PRD](docs/Huddle-PRD-v1.pdf)
 - [Design choices](docs/design.md) and [brand guide](docs/Huddle-Brand-Guide.pdf)
