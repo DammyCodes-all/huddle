@@ -31,4 +31,22 @@ The [recovery page](../src/app/recover/page.tsx) reads the fragment, clears it f
 
 Run `npm test` for [Convex access tests](../tests/guests.test.ts). For an end-to-end check use local Convex, synthetic answers and separate browser contexts. Create a room and join with a duplicate name. Save a private answer and refresh. Inspect the raw host and guest responses and check an outsider is denied. Move the session to a fresh context, retry the same link and check that both replay and the old cookie fail. Check that a browser already in the room refuses the transfer without consuming the link.
 
-Phase 2.3 will wire up the room experience and timed publication. Until then, saving an answer never changes the shared snapshot. Hosted development has not received these functions.
+Phase 2.3 will wire up the room experience and timed publication. Until then, saving an answer never changes the shared snapshot. Verify the target with `npx convex dashboard --no-open --deployment huddle:dev` before syncing, then check the deployed interface with `npx convex function-spec --deployment huddle:dev`.
+
+## Development budget
+
+On 24 December 2026 the Huddle team's subscription and entitlement records matched [Convex Free](https://www.convex.dev/pricing). Free has hard caps. Starter allows paid overages. Keep the team on Free. Allowances are shared across projects and regions, so usage for one development deployment only shows part of the total.
+
+| Team resource | Included |
+| --- | ---: |
+| Function calls per month | 1,000,000 |
+| Action compute per month | 20 GB-hours |
+| Database storage | 512 MiB |
+| Database I/O per month | 1 GiB |
+| File storage | 1 GiB |
+| Data egress per month | 1 GiB |
+| Search storage | 512 MiB |
+| Search queries per month | 3,000 query-GB |
+| Deployments | 40 |
+
+Check the team dashboard for remaining allowance. Use `npx convex deployment usage --deployment huddle:dev` for the development breakdown. No additional per-deployment limits were configured at review time. The Free cap protects the budget, but exhausting a quota can interrupt service. Add abuse controls for public room creation and admission before public rollout.
