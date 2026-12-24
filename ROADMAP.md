@@ -1,6 +1,8 @@
 # Huddle build tracker
 
-In progress · **2.3 · First working room**. Two physical phones remain to be checked. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
+**Next up · 2.4 · AI runtime**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). The two-phone check remains open and can run alongside the synthetic AI tests.
+
+Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
 Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
 
@@ -63,9 +65,24 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [x] Create and join a [room](src/app/room.tsx), confirm typed replies and receive [scheduled counts](convex/batches.ts). Verified in separate Chromium and Firefox sessions against local and hosted development Convex.
   - [ ] Repeat the [two-device check](docs/guest-sessions.md#verification) on two physical phones. Browser checks used mobile viewports.
   - [x] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant. See [access and concurrency tests](tests/guests.test.ts) and [verification notes](hackathon.md).
-- [ ] **2.4 · AI runtime**
-  - [ ] Run a synthetic Mastra workflow in a Convex Node action. Check bundling, timeout, retry and redacted errors.
-  - [ ] Evaluate free model options for tool calling, structured output, Nigerian phrasing, retention and quotas.
+- [ ] **2.4 · AI runtime** · [Mastra architecture](docs/architecture.md#mastra-from-the-first-workflow)
+  - [ ] **2.4.1 · Run Mastra on the server.** Bundle a typed workflow in a Convex Node action. Run synthetic input through a mock tool and validate the result. Keep durable state in Convex. If the runtime proves incompatible, document the failure and test the same workflow in a server-only Next.js handler with authenticated Convex calls.
+  - [ ] **2.4.2 · Test failures and retries.** Simulate a failed lookup, timeout and malformed result. Enforce a shared retry limit, reject stale rounds and verify that repeating an attempt cannot publish twice. Return a safe error when retries run out.
+  - [ ] **2.4.3 · Shortlist free models.** Check [official partners](.agents/skills/buildbreak/references/partners.md) first. Record dated sources for free quotas, expiry, overage controls, retention and training terms. Compare tool calling, structured output and latency. Exclude options that could incur charges under the $0 budget.
+  - [ ] **2.4.4 · Test Nigerian English and Pidgin.** Run the same synthetic cases against shortlisted models. Check tool arguments and validated drafts for availability, naira amounts, firm versus flexible limits and transport home. Require clarification when details are missing. Record the selected model and trade-offs, or document the blocker.
+  - [ ] **2.4.5 · Verify privacy and cost in development.** Disable payload tracing and private workflow snapshots. Check that secrets and synthetic private fields stay out of shared responses, logs and errors. Simulate quota exhaustion and confirm typed replies still work. Run `npm run check` and link the test results and development evidence.
+
+### Phase 2.4 setup and acceptance
+
+Start 2.4.1–2.4.2 with the existing Convex development setup and mock tools. Research providers in parallel. No new credentials are needed for these steps. For live tests in 2.4.4, create an account only with a shortlisted provider that requires one. Store its key in the Convex development environment, never in chat, Git or a `NEXT_PUBLIC_` variable.
+
+| Synthetic input | Expected draft or follow-up |
+| --- | --- |
+| “Saturday evening, abeg I no wan spend pass 15k including transport.” | Saturday evening, firm ₦15,000 total including transport. Do not add the fare again. |
+| “Around 15k, but I fit stretch small.” | Approximate ₦15,000 target. Ask whether there is a firm maximum. |
+| “Sunday works.” | Record Sunday. Ask for a missing detail without assuming a budget. |
+
+Finish when a server-side run demonstrates a validated tool result, bounded recovery and safe failure, and the model choice has documented privacy and free-tier evidence. Use synthetic data throughout. The user-facing conversation belongs to 3.1 and AssemblyAI voice work belongs to 3.3.
 
 ## Phase 3
 
