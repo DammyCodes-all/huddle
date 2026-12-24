@@ -9,6 +9,7 @@ export const reply = v.object({
 export default defineSchema({
   rooms: defineTable({
     inviteHash: v.string(),
+    title: v.optional(v.string()),
     phase: v.union(
       v.literal("collecting"),
       v.literal("planning"),
@@ -27,10 +28,12 @@ export default defineSchema({
   credentials: defineTable({
     memberId: v.id("members"),
     sessionHash: v.string(),
+    viewerHash: v.optional(v.string()),
     expiresAt: v.number(),
     recoveryHash: v.optional(v.string()),
     recoveryExpiresAt: v.optional(v.number()),
   })
+    .index("by_viewer", ["viewerHash"])
     .index("by_session", ["sessionHash"])
     .index("by_recovery", ["recoveryHash"]),
   privateReplies: defineTable({
@@ -38,7 +41,11 @@ export default defineSchema({
     round: v.number(),
     answer: reply,
   }).index("by_member_round", ["memberId", "round"]),
-  // Only the future batch publisher writes here. Never derive progress on read.
+  pendingBatches: defineTable({
+    roomId: v.id("rooms"),
+    round: v.number(),
+  }).index("by_room_round", ["roomId", "round"]),
+  // Only the internal publisher writes here. Never derive progress on read.
   snapshots: defineTable({
     roomId: v.id("rooms"),
     round: v.number(),

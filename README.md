@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 2.2.** [Guest sessions and private replies](docs/guest-sessions.md) are implemented and tested against both local and hosted development Convex deployments. The home page remains a development marker. The shared progress publisher and room screens are still pending.
+**Build Break Week 3 · Phase 2.3.** Create a room at `/`, copy an invitation and open it in a second browser. Each friend can confirm and edit a [private typed reply](docs/guest-sessions.md). The room shows names and publishes group counts in 15-second windows. Use synthetic data during development.
 
 ## Local setup
 
@@ -36,4 +36,4 @@ Run npm run check for formatting, route types, strict TypeScript, tests and a pr
 - [Design choices](docs/design.md) and [brand guide](docs/Huddle-Brand-Guide.pdf)
 - [Submission checklist](docs/build-break.md) and [evidence log](hackathon.md)
 
-Suggested first slice when implementation starts — two friends join a room, reply privately and see batched progress on separate devices.
+For a two-device check, use the same HTTPS origin on both devices. Share the room invitation and keep the private recovery link to yourself.

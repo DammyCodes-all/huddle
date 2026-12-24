@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-Next up is **2.3 · First working room**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
+In progress · **2.3 · First working room**. Two physical phones remain to be checked. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
 Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
 
@@ -60,8 +60,9 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [x] Separate private records from shared snapshots. Validate session, role, membership, phase and version server-side.
   - [x] Test guest resume, one-use recovery, duplicate names, expiry and access denial.
 - [ ] **2.3 · First working room**
-  - [ ] Prove two devices can join, confirm private typed replies and see scheduled group counts.
-  - [ ] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant.
+  - [x] Create and join a [room](src/app/room.tsx), confirm typed replies and receive [scheduled counts](convex/batches.ts). Verified in separate Chromium and Firefox sessions against local and hosted development Convex.
+  - [ ] Repeat the [two-device check](docs/guest-sessions.md#verification) on two physical phones. Browser checks used mobile viewports.
+  - [x] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant. See [access and concurrency tests](tests/guests.test.ts) and [verification notes](hackathon.md).
 - [ ] **2.4 · AI runtime**
   - [ ] Run a synthetic Mastra workflow in a Convex Node action. Check bundling, timeout, retry and redacted errors.
   - [ ] Evaluate free model options for tool calling, structured output, Nigerian phrasing, retention and quotas.

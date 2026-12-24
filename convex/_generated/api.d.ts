@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as batches from "../batches.js";
 import type * as guests from "../guests.js";
 import type * as progress from "../progress.js";
 
@@ -18,6 +19,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  batches: typeof batches;
   guests: typeof guests;
   progress: typeof progress;
 }>;

@@ -40,11 +40,13 @@ export default function Recover() {
         setLink(undefined);
         return;
       }
+      if (result.ok) {
+        location.replace("/#room=" + link.roomId);
+        return;
+      }
       if (result.status >= 500) throw new Error();
       setStatus(
-        result.ok
-          ? "Your session has moved to this device. Reopen the room on this device."
-          : "This link has expired or was already used. Create a new one on your original device.",
+        "This link has expired or was already used. Create a new one on your original device.",
       );
       setLink(undefined);
     } catch {

@@ -59,8 +59,14 @@ export async function POST(request: NextRequest) {
   const db = new ConvexHttpClient(url, { logger: false });
   try {
     if (op === "create") {
-      if (typeof name !== "string") return fail(400);
-      return setSession(await db.mutation(guests.create, { name }));
+      if (
+        typeof name !== "string" ||
+        (data.title !== undefined && typeof data.title !== "string")
+      )
+        return fail(400);
+      return setSession(
+        await db.mutation(guests.create, { name, title: data.title }),
+      );
     }
     if (
       typeof data.roomId !== "string" ||
@@ -97,6 +103,10 @@ export async function POST(request: NextRequest) {
     if (!session) return fail(403);
     const auth = { roomId, session };
     switch (op) {
+      case "connect":
+        return NextResponse.json(await db.mutation(guests.connect, auth), {
+          headers,
+        });
       case "resume":
         return NextResponse.json(await db.query(guests.resume, auth), {
           headers,

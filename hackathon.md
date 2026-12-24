@@ -13,11 +13,11 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** none
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-24T15:24:51Z
+- **Last updated:** 2026-12-24T15:37:18Z
 
 ## Partner evidence
 
-- **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). The development backend has nine functions and five indexes. The frontend remains local.
+- **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). Convex scheduled mutations publish group progress to a read-only subscription (`convex/batches.ts`, `src/app/room.tsx`). The frontend runs in a private workspace preview.
 
 ## Log
 
@@ -46,3 +46,10 @@ Scheduled publication and two-device room testing remain open.
 Deployed the Phase 2.2 backend to Convex development. Separate browser sessions using the local frontend verified private replies, session transfer, rejection of reused links and sign-out against the hosted functions
 (`convex/guests.ts`, `src/app/api/guest/route.ts`, `src/app/recover/page.tsx`).
 The synthetic test room was closed to new entries. Production was untouched.
+
+### 2026-12-24 - aa31bdf
+
+Built invitation, private confirmation and waiting screens with 15-second progress windows
+(`src/app/room.tsx`, `convex/guests.ts`, `convex/batches.ts`, `tests/guests.test.ts`).
+Chromium and Firefox saw the same update on local and hosted development Convex. Checked private responses and outsider denial, then closed entry on the hosted test room.
+Two concurrent joins competed for the last spot on local Convex. Only one succeeded. Physical phones remain untested.

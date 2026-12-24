@@ -1,6 +1,6 @@
 # Guest sessions and private replies
 
-Phase 2.2 covers D01, D06, D07 and D09. A guest has a separate session for each room. A duplicate display name creates a separate membership. An invite permits admission while entry is open. It cannot unlock an existing participant’s answers.
+Phases 2.2 and 2.3 cover D01, D06, D07 and D09. A guest has a separate session for each room. A duplicate display name creates a separate membership. An invite permits admission while entry is open. It cannot unlock an existing participant’s answers.
 
 ## Boundaries
 
@@ -15,8 +15,9 @@ Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cooki
 
 | Operation | Additional fields | Result |
 | --- | --- | --- |
-| create | name | Room ID and invitation secret |
+| create | name, optional title | Room ID and invitation secret |
 | join | name, invite | New membership and cookie |
+| connect | — | Read-only room viewer key and expiry |
 | resume | — | Own name, role, phase, round and private answer |
 | save | round, answer | Own availability and budget in whole naira or “flexible” |
 | shared | — | Phase, round, entry status and the last published progress, initially null |
@@ -31,7 +32,13 @@ The [recovery page](../src/app/recover/page.tsx) reads the fragment, clears it f
 
 Run `npm test` for [Convex access tests](../tests/guests.test.ts). For an end-to-end check use local Convex, synthetic answers and separate browser contexts. Create a room and join with a duplicate name. Save a private answer and refresh. Inspect the raw host and guest responses and check an outsider is denied. Move the session to a fresh context, retry the same link and check that both replay and the old cookie fail. Check that a browser already in the room refuses the transfer without consuming the link.
 
-Phase 2.3 will wire up the room experience and timed publication. Until then, saving an answer never changes the shared snapshot. Verify the target with `npx convex dashboard --no-open --deployment huddle:dev` before syncing, then check the deployed interface with `npx convex function-spec --deployment huddle:dev`.
+The [room](../src/app/room.tsx) puts the invitation in the URL fragment. Anyone with that invitation can join while entry is open and capacity remains. The public title and names must not contain sensitive information. The read-only viewer key stays in memory. It authorizes the Convex `watch` subscription for one room and cannot fetch private answers or submit edits. Recovery and sign-out invalidate the key.
+
+The roster updates on join. The [publisher](../convex/batches.ts) coalesces joins and first replies into one scheduled job per room and round at the next 15-second boundary. It skips stale rounds. Edits do not trigger publication. Observers see counts without individual completion flags. In a small group someone may still infer who replied.
+
+On two phones, create a room on the first and open the copied invitation on the second. Give each a different name. Confirm different synthetic budgets and times within the same window. Check that both show two ready without reloading, then reload and edit each reply. Only that phone’s own answer should appear. Close entry and check that both invitation controls disappear.
+
+Verify the target with `npx convex dashboard --no-open --deployment huddle:dev` before syncing, then check the deployed interface with `npx convex function-spec --deployment huddle:dev`.
 
 ## Development budget
 
