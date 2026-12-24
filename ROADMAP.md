@@ -54,7 +54,7 @@ Start after the core identity is settled. Synthetic data can support local tests
 - [ ] **2.1 · Development environment**
   - [x] Establish Node 24, the npm lockfile and [CI checks](.github/workflows/checks.yml).
   - [x] Verify the isolated [local Convex backend](README.md#isolated-backend-development) with the CLI and an empty schema.
-  - [ ] Owner signs into the existing Convex account and creates Huddle. Verify the hosted development connection.
+  - [x] Verify hosted development access. The signed-in CLI returned an empty database for `npx convex data --deployment huddle:dev` and the browser client connected over WebSocket.
   - [ ] Separate public configuration and server secrets. Verify quotas and prevent paid overages.
 - [ ] **2.2 · Identity and storage**
   - [ ] Separate private records from shared snapshots. Validate session, role, membership, phase and version server-side.
