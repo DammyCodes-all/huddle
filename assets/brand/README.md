@@ -10,6 +10,6 @@ The [Lagos illustration](../../public/illustrations/lagos-1440.webp) was generat
 
 Run `npm run dev` and open `/playground` locally. Test keyboard navigation, a blank amount, a changed selection, confirmation and reduced motion. No answers leave the preview. The route returns 404 in production.
 
-[art.mjs](art.mjs) builds six poses from the same face, four activity stickers and four pins. SVG is the primary format. Welcome blinks when motion is enabled. Use the PNGs for static snapshots. After regeneration run `npm test` to verify the exports.
+The [full-body illustrations](poses.mjs) follow page 3 of the brand guide. They share eyes, smiles, gloves and trainers with pose-specific silhouettes. The compact logo and pins retain the round face in sol.svg. [art.mjs](art.mjs) generates the set alongside the four activity stickers and four pins. SVG is the primary format. Welcome blinks when motion is enabled. Use the PNGs for static snapshots. After regeneration run `npm test` to verify the exports.
 
 Local Latin fonts come from Fontsource Fredoka and Nunito Sans 5.3.1. Noto Sans from Google Fonts supplies only U+20A6 via a fontTools subset. See [fonts and licenses](../../public/fonts).
