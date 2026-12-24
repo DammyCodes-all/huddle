@@ -1,0 +1,271 @@
+import { ConvexError, v } from "convex/values";
+import {
+  mutation,
+  query,
+  type QueryCtx,
+  type MutationCtx,
+} from "./_generated/server.js";
+import type { Id } from "./_generated/dataModel.js";
+import { reply } from "./schema.ts";
+import { publicProgress } from "./progress.ts";
+
+const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
+const recoveryLifetime = 15 * 60 * 1000;
+const auth = { roomId: v.id("rooms"), session: v.string() };
+const access = { ...auth, round: v.number() };
+const sessionResult = v.object({ ...auth, expiresAt: v.number() });
+
+function deny(): never {
+  throw new ConvexError("Access unavailable");
+}
+function clean(input: string, max: number) {
+  const value = input.trim();
+  if (!value || value.length > max || /[\u0000-\u001f\u007f]/u.test(value))
+    throw new ConvexError("Invalid input");
+  return value;
+}
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function digest(type: "session" | "invite" | "recovery", token: string) {
+  if (!/^[0-9a-f]{64}$/.test(token)) deny();
+  return hex(
+    new Uint8Array(
+      await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(type + ":" + token),
+      ),
+    ),
+  );
+}
+function mint() {
+  return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+async function identity(
+  ctx: QueryCtx,
+  roomId: Id<"rooms">,
+  memberId: Id<"members">,
+) {
+  const member = await ctx.db.get(memberId);
+  if (!member?.active || member.roomId !== roomId) deny();
+  const room = await ctx.db.get(roomId);
+  if (!room) deny();
+  return { room, member };
+}
+async function verify(
+  ctx: QueryCtx,
+  args: { roomId: Id<"rooms">; session: string; round?: number },
+) {
+  const hash = await digest("session", args.session);
+  const credential = await ctx.db
+    .query("credentials")
+    .withIndex("by_session", (q) => q.eq("sessionHash", hash))
+    .unique();
+  if (!credential || credential.expiresAt <= Date.now()) deny();
+  const { room, member } = await identity(
+    ctx,
+    args.roomId,
+    credential.memberId,
+  );
+  if (
+    args.round !== undefined &&
+    (room.round !== args.round || room.phase !== "collecting")
+  )
+    deny();
+  return { credential, room, member };
+}
+async function addMember(
+  ctx: MutationCtx,
+  roomId: Id<"rooms">,
+  name: string,
+  role: "host" | "guest",
+) {
+  const memberId = await ctx.db.insert("members", {
+    roomId,
+    name: clean(name, 40),
+    role,
+    active: true,
+  });
+  const session = mint(),
+    expiresAt = Date.now() + sessionLifetime;
+  await ctx.db.insert("credentials", {
+    memberId,
+    sessionHash: await digest("session", session),
+    expiresAt,
+  });
+  return { roomId, session, expiresAt };
+}
+export const create = mutation({
+  args: { name: v.string() },
+  returns: v.object({ ...auth, expiresAt: v.number(), invite: v.string() }),
+  handler: async (ctx, { name }) => {
+    const invite = mint();
+    const roomId = await ctx.db.insert("rooms", {
+      inviteHash: await digest("invite", invite),
+      phase: "collecting",
+      entryOpen: true,
+      round: 1,
+    });
+    return { ...(await addMember(ctx, roomId, name, "host")), invite };
+  },
+});
+export const join = mutation({
+  args: { name: v.string(), invite: v.string(), roomId: v.id("rooms") },
+  returns: sessionResult,
+  handler: async (ctx, { name, invite, roomId }) => {
+    const room = await ctx.db.get(roomId);
+    if (
+      !room?.entryOpen ||
+      room.phase !== "collecting" ||
+      room.inviteHash !== (await digest("invite", invite))
+    )
+      deny();
+    const members = await ctx.db
+      .query("members")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(12);
+    if (members.length >= 12) deny();
+    return addMember(ctx, roomId, name, "guest");
+  },
+});
+export const resume = query({
+  args: auth,
+  returns: v.object({
+    name: v.string(),
+    role: v.union(v.literal("host"), v.literal("guest")),
+    phase: v.string(),
+    round: v.number(),
+    answer: v.union(reply, v.null()),
+  }),
+  handler: async (ctx, args) => {
+    const { member, room } = await verify(ctx, args);
+    const own = await ctx.db
+      .query("privateReplies")
+      .withIndex("by_member_round", (q) =>
+        q.eq("memberId", member._id).eq("round", room.round),
+      )
+      .unique();
+    return {
+      name: member.name,
+      role: member.role,
+      phase: room.phase,
+      round: room.round,
+      answer: own?.answer ?? null,
+    };
+  },
+});
+export const shared = query({
+  args: auth,
+  returns: v.object({
+    phase: v.string(),
+    round: v.number(),
+    entryOpen: v.boolean(),
+    progress: v.union(
+      v.null(),
+      v.object({ ready: v.number(), total: v.number() }),
+    ),
+  }),
+  handler: async (ctx, args) => {
+    const { room } = await verify(ctx, args);
+    const snapshot = await ctx.db
+      .query("snapshots")
+      .withIndex("by_room_round", (q) =>
+        q.eq("roomId", room._id).eq("round", room.round),
+      )
+      .unique();
+    return {
+      phase: room.phase,
+      round: room.round,
+      entryOpen: room.entryOpen,
+      progress: snapshot ? publicProgress(snapshot) : null,
+    };
+  },
+});
+export const save = mutation({
+  args: { ...access, answer: reply },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    const { availability, budgetNaira } = args.answer;
+    if (
+      budgetNaira !== "flexible" &&
+      (!Number.isSafeInteger(budgetNaira) || budgetNaira < 0)
+    )
+      throw new ConvexError("Invalid budget");
+    const answer = { availability: clean(availability, 160), budgetNaira };
+    const row = await ctx.db
+      .query("privateReplies")
+      .withIndex("by_member_round", (q) =>
+        q.eq("memberId", member._id).eq("round", room.round),
+      )
+      .unique();
+    if (row) await ctx.db.patch(row._id, { answer });
+    else
+      await ctx.db.insert("privateReplies", {
+        memberId: member._id,
+        round: room.round,
+        answer,
+      });
+    return null;
+  },
+});
+export const closeEntry = mutation({
+  args: access,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { member, room } = await verify(ctx, args);
+    if (member.role !== "host") deny();
+    await ctx.db.patch(room._id, { entryOpen: false });
+    return null;
+  },
+});
+export const issueRecovery = mutation({
+  args: auth,
+  returns: v.object({ token: v.string(), expiresAt: v.number() }),
+  handler: async (ctx, args) => {
+    const { credential } = await verify(ctx, args);
+    const token = mint(),
+      expiresAt = Math.min(credential.expiresAt, Date.now() + recoveryLifetime);
+    await ctx.db.patch(credential._id, {
+      recoveryHash: await digest("recovery", token),
+      recoveryExpiresAt: expiresAt,
+    });
+    return { token, expiresAt };
+  },
+});
+export const recover = mutation({
+  args: { roomId: v.id("rooms"), token: v.string() },
+  returns: sessionResult,
+  handler: async (ctx, { roomId, token }) => {
+    const hash = await digest("recovery", token);
+    const row = await ctx.db
+      .query("credentials")
+      .withIndex("by_recovery", (q) => q.eq("recoveryHash", hash))
+      .unique();
+    if (
+      !row ||
+      !row.recoveryExpiresAt ||
+      row.recoveryExpiresAt <= Date.now() ||
+      row.expiresAt <= Date.now()
+    )
+      deny();
+    await identity(ctx, roomId, row.memberId);
+    const session = mint(),
+      expiresAt = Date.now() + sessionLifetime;
+    await ctx.db.replace(row._id, {
+      memberId: row.memberId,
+      sessionHash: await digest("session", session),
+      expiresAt,
+    });
+    return { roomId, session, expiresAt };
+  },
+});
+export const signOut = mutation({
+  args: auth,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { credential } = await verify(ctx, args);
+    await ctx.db.delete(credential._id);
+    return null;
+  },
+});

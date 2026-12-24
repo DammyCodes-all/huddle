@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-Next up is **2.1 · Development environment**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
+Next up is **2.3 · First working room**. Hosted quota checks in 2.1 are still open. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
 Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
 
@@ -56,9 +56,9 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [x] Verify the isolated [local Convex backend](README.md#isolated-backend-development) with the CLI and an empty schema.
   - [x] Verify hosted development access. The signed-in CLI returned an empty database for `npx convex data --deployment huddle:dev` and the browser client connected over WebSocket.
   - [ ] Separate public configuration and server secrets. Verify quotas and prevent paid overages.
-- [ ] **2.2 · Identity and storage**
-  - [ ] Separate private records from shared snapshots. Validate session, role, membership, phase and version server-side.
-  - [ ] Test guest resume, one-use recovery, duplicate names, expiry and access denial.
+- [x] **2.2 · Identity and storage** · [Design and verification](docs/guest-sessions.md)
+  - [x] Separate private records from shared snapshots. Validate session, role, membership, phase and version server-side.
+  - [x] Test guest resume, one-use recovery, duplicate names, expiry and access denial.
 - [ ] **2.3 · First working room**
   - [ ] Prove two devices can join, confirm private typed replies and see scheduled group counts.
   - [ ] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant.

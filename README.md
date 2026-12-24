@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Foundation only.** The Next.js App Router starter includes a Convex scaffold and a tested group-progress helper. The home page is a development marker. Product screens, live rooms and external services are deferred.
+**Build Break Week 3 · Phase 2.2.** [Guest sessions and private replies](docs/guest-sessions.md) are implemented and tested against local Convex. The home page remains a development marker. The shared progress publisher and room screens are still pending.
 
 ## Local setup
 
@@ -19,7 +19,7 @@ Open http://localhost:3000. No credentials are needed for the starter.
 
 ### Isolated backend development
 
-On a fresh checkout without a configured deployment, run `CONVEX_AGENT_MODE=anonymous npm run backend` for local development without an account. Keep the process running. In another terminal use `npx convex data` to check connectivity. An empty table list is expected with the starter schema. Restart Next.js after the CLI writes .env.local. Only use synthetic data.
+On a fresh checkout without a configured deployment, run `CONVEX_AGENT_MODE=anonymous npm run backend` for local development without an account. Keep the process running. In another terminal use `npx convex data` to check connectivity. Confirm that the CLI targets the local backend before running experiments. Restart Next.js after the CLI writes .env.local. Only use synthetic data.
 
 For hosted development, sign in with `npx convex login`, then use `npx convex dev --configure` to select or create Huddle on the Free plan. Confirm the team and development deployment before proceeding. Check [current quotas](https://www.convex.dev/pricing) and keep pay-as-you-go disabled. Cloud setup is separate from the local smoke test.
 
