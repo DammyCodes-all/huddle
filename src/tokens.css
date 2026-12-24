@@ -1,9 +1,39 @@
 :root {
+  --gap: 16px;
+  --edge: 2px solid var(--ink);
+  --radius: 20px;
+  --lift: 0 4px var(--ink);
+  --focus: 3px solid var(--brand);
   --brand: #092bd5;
   --sun: #ffd514;
   --cherry: #f23824;
   --cream: #fff6e5;
   --ink: #101344;
-  --display: Fredoka, system-ui, sans-serif;
-  --body: "Nunito Sans", system-ui, sans-serif;
+  --display: Fredoka, Naira, system-ui, sans-serif;
+  --body: "Nunito Sans", Naira, system-ui, sans-serif;
+}
+@font-face {
+  font-family: Fredoka;
+  font-weight: 700;
+  src: url(/fonts/fredoka-latin-700-normal.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-weight: 400;
+  src: url(/fonts/nunito-sans-latin-400-normal.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Nunito Sans";
+  font-weight: 700;
+  src: url(/fonts/nunito-sans-latin-700-normal.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Naira";
+  font-weight: 100 900;
+  src: url(/fonts/naira.woff2) format("woff2");
+  unicode-range: U+20A6;
+  font-display: swap;
 }

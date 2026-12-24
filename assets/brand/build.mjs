@@ -1,4 +1,5 @@
 // From the repository root run node assets/brand/build.mjs
+import { generate } from "./art.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
@@ -70,3 +71,4 @@ for (const size of [16, 32, 192, 512]) {
     .png()
     .toFile("public/brand/" + (icon ? "favicon" : "app") + "-" + size + ".png");
 }
+await generate(face, exportMark);

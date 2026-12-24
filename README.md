@@ -6,6 +6,8 @@ Plan a real day out without asking anyone to justify what they can afford. A gro
 
 ## Local setup
 
+The [Phase 1 design playground](assets/brand/README.md#phase-1-review) is available at `/playground` in development only.
+
 Use Node 24 and npm. Run these commands in the project root.
 
 ```sh

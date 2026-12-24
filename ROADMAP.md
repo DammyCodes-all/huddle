@@ -1,12 +1,12 @@
 # Huddle build tracker
 
-Start with **1.1 · Peekaboo**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
+Next up is **2.1 · Development environment**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
 Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
 
 ## Phase checklist
 
-- [ ] [1 · Brand and design system](#phase-1)
+- [x] [1 · Brand and design system](#phase-1)
 - [ ] [2 · Technical foundation](#phase-2)
 - [ ] [3 · Sol’s intelligence](#phase-3)
 - [ ] [4 · Product experience](#phase-4)
@@ -24,19 +24,21 @@ Use the [brand guide](docs/Huddle-Brand-Guide.pdf) for proportions and the updat
 - [x] **1.2 · Logo family** · [Proof and sources](assets/brand/README.md)
   - [x] Derive the compact Wordmark and secondary Sidekick from the same lettering and Sol master. · [Proof and sources](assets/brand/README.md)
   - [x] Test a simplified Sol favicon at 16 and 32 px. Prepare 192 and 512 px app icons with safe padding and solid backgrounds. · [Proof and sources](assets/brand/README.md)
-- [ ] **1.3 · Sol character sheet**
+- [x] **1.3 · Sol character sheet**
   - [x] Establish one layered face with fixed rays, proportions, outlines and colours. · [Proof and sources](assets/brand/README.md)
-  - [ ] Draw Welcome, Listening and Waiting.
-  - [ ] Draw Exploring, Thinking and Celebrating.
-  - [ ] Review all six together at actual display sizes. Reserve gloves and trainers for large scenes.
-- [ ] **1.4 · Visual foundations**
+  - [x] Draw Welcome, Listening and Waiting.
+  - [x] Draw Exploring, Thinking and Celebrating.
+  - [x] Review all six together at actual display sizes. Reserve gloves and trainers for large scenes.
+- [x] **1.4 · Visual foundations**
   - [x] Define initial colour and font tokens in [src/tokens.css](src/tokens.css).
-  - [ ] Load licensed Fredoka 700 and Nunito Sans 400/700 locally. Verify ₦, contrast and wrapping.
-  - [ ] Define spacing, borders, shadows and focus states. Draw labelled activity icons and map pins.
-- [ ] **1.5 · Component playground**
-  - [ ] Preview buttons, inputs, cards, selection controls and avatars in a development-only playground.
-  - [ ] Check loading, disabled, selected and error states, keyboard navigation and 48 px targets.
-  - [ ] Demonstrate gentle press, blink, pin drop and confirmation motion with static reduced-motion equivalents.
+  - [x] Load licensed Fredoka 700 and Nunito Sans 400/700 locally. Verify ₦, contrast and wrapping.
+  - [x] Define spacing, borders, shadows and focus states. Draw labelled activity icons and map pins.
+- [x] **1.5 · Component playground**
+  - [x] Preview buttons, inputs, cards, selection controls and avatars in a development-only playground.
+  - [x] Check loading, disabled, selected and error states, keyboard navigation and 48 px targets.
+  - [x] Demonstrate gentle press, blink, pin drop and confirmation motion with static reduced-motion equivalents.
+
+[Review the generated artwork, fonts and playground](assets/brand/README.md#phase-1-review).
 
 ### Asset production
 

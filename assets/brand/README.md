@@ -5,3 +5,11 @@
 Edit sol.svg and wordmark.svg here. Run `node assets/brand/build.mjs` after npm ci at the project root to regenerate [delivery assets](../../public/brand) with Sharp from the current Next.js installation. Review the mask when changing proportions. Use SVG via img for static presentation so internal IDs stay isolated. PNGs provide transparent 1× and 2× versions. Solid app icons have reserved edge padding. Icons are exported only, pending app integration.
 
 The [Lagos illustration](../../public/illustrations/lagos-1440.webp) was generated with OpenAI image generation using page 5 of the Huddle guide as a reference. Use the 768 px version on smaller screens. The imagined park, skyline and bridge are decorative scenery for onboarding. Do not present them as a real destination, venue photograph or route.
+
+## Phase 1 review
+
+Run `npm run dev` and open `/playground` locally. Test keyboard navigation, a blank amount, a changed selection, confirmation and reduced motion. No answers leave the preview. The route returns 404 in production.
+
+[art.mjs](art.mjs) builds six poses from the same face, four activity stickers and four pins. SVG is the primary format. Welcome blinks when motion is enabled. Use the PNGs for static snapshots. After regeneration run `npm test` to verify the exports.
+
+Local Latin fonts come from Fontsource Fredoka and Nunito Sans 5.3.1. Noto Sans from Google Fonts supplies only U+20A6 via a fontTools subset. See [fonts and licenses](../../public/fonts).
