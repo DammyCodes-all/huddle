@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 2.2.** [Guest sessions and private replies](docs/guest-sessions.md) are implemented and tested against local Convex. The home page remains a development marker. The shared progress publisher and room screens are still pending.
+**Build Break Week 3 · Phase 2.2.** [Guest sessions and private replies](docs/guest-sessions.md) are implemented and tested against both local and hosted development Convex deployments. The home page remains a development marker. The shared progress publisher and room screens are still pending.
 
 ## Local setup
 
