@@ -8,16 +8,17 @@
 - **Frontend:** not deployed
 - **Convex deployment:** https://glorious-rabbit-223.convex.cloud
 - **Components:** none
-- **Partner stack:** convex
-- **Convex features:** schema, indexed queries, atomic mutations and optional client provider
+- **Partner stack:** convex, mastra
+- **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and a local Node action
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** none
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-24T15:37:18Z
+- **Last updated:** 2026-12-24T16:07:01Z
 
 ## Partner evidence
 
 - **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). Convex scheduled mutations publish group progress to a read-only subscription (`convex/batches.ts`, `src/app/room.tsx`). The frontend runs in a private workspace preview.
+- **Mastra:** a typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a local Convex Node action (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
 
 ## Log
 
@@ -53,3 +54,9 @@ Built invitation, private confirmation and waiting screens with 15-second progre
 (`src/app/room.tsx`, `convex/guests.ts`, `convex/batches.ts`, `tests/guests.test.ts`).
 Chromium and Firefox saw the same update on local and hosted development Convex. Checked private responses and outsider denial, then closed entry on the hosted test room.
 Two concurrent joins competed for the last spot on local Convex. Only one succeeded. Physical phones remain untested.
+
+### 2026-12-24 - 732ad5e
+
+Ran the Mastra workflow on local Convex with five synthetic cases. Confirmed recovery after a failed lookup, rejected malformed output and stopped repeated failures and timeouts
+(`convex/solProbe.ts`, `src/server/solProbe.ts`, `tests/solProbe.test.ts`).
+Compared inference providers in `docs/ai-runtime.md`. No live model calls or hosted runtime deployment.
