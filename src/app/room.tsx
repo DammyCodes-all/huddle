@@ -1,0 +1,629 @@
+"use client";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { useQuery, useConvexConnectionState } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
+import s from "./room.module.css";
+
+const icons = {
+  arrow: "M4 12h16m-6-6 6 6-6 6",
+  lock: "M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
+  copy: "M9 9h11v12H9z M15 6V3H4v12h2",
+  person:
+    "M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  group:
+    "M2 20v-1a6 6 0 0 1 12 0v1M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3.2a4 4 0 0 1 0 7.6M17 13.4a6 6 0 0 1 5 5.6v1",
+  link: "M9 15l6-6M9 7l2-2a5.65 5.65 0 0 1 8 8l-2 2m-2 2-2 2a5.65 5.65 0 0 1-8-8l2-2",
+  plus: "M12 4v16M4 12h16",
+  help: "M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3v.1M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+};
+function Icon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+type Private = FunctionReturnType<typeof api.guests.resume>;
+type Access = FunctionReturnType<typeof api.guests.connect>;
+type Invite = { roomId: Id<"rooms">; invite?: string };
+type Identity = Private & Access & Invite;
+function fromHash(hash: string): Invite | null {
+  const match = /^#room=([a-z0-9]{16,64})(?:\.([a-f0-9]{64}))?$/.exec(hash);
+  return match ? { roomId: match[1] as Id<"rooms">, invite: match[2] } : null;
+}
+function invitation({ roomId, invite }: Invite) {
+  return location.origin + "/#room=" + roomId + (invite ? "." + invite : "");
+}
+class RequestError extends Error {
+  status: number;
+  constructor(status: number) {
+    super("Request failed");
+    this.status = status;
+  }
+}
+async function send<T>(op: string, data: object): Promise<T> {
+  const response = await fetch("/api/guest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op, ...data }),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) throw new RequestError(response.status);
+  return response.json();
+}
+function errorMessage(error: unknown) {
+  if (error instanceof RequestError) {
+    if (error.status === 403)
+      return "This link or session is unavailable. Check with the host or use your private recovery link.";
+    if (error.status === 409)
+      return "You already have a session here. Reopen the room to continue.";
+  }
+  return "Couldn’t reach Huddle. Check your connection and try again.";
+}
+async function resume(link: Invite): Promise<Identity> {
+  const auth = { roomId: link.roomId };
+  const access = await send<Access>("connect", auth);
+  const me = await send<Private>("resume", auth);
+  return { ...link, ...access, ...me };
+}
+function Action({
+  children,
+  pending,
+}: {
+  children: ReactNode;
+  pending?: boolean;
+}) {
+  return (
+    <button disabled={pending} className={s.primary}>
+      {pending ? "One moment…" : children}
+      {!pending && <Icon name="arrow" />}
+    </button>
+  );
+}
+
+export default function Huddle() {
+  const [me, setMe] = useState<Identity>();
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const [join, setJoin] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const help = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    let current = true;
+    const link = fromHash(location.hash);
+    if (link) {
+      setLoading(true);
+      resume(link)
+        .then((m) => {
+          if (current) setMe(m);
+        })
+        .catch((e) => {
+          if (!current) return;
+          setInvite(link);
+          setJoin(true);
+          if (!link.invite || !(e instanceof RequestError && e.status === 403))
+            setError(errorMessage(e));
+        })
+        .finally(() => {
+          if (current) setLoading(false);
+        });
+    }
+    const reload = () => location.reload();
+    window.addEventListener("hashchange", reload);
+    return () => {
+      current = false;
+      window.removeEventListener("hashchange", reload);
+    };
+  }, []);
+  async function enter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    const form = new FormData(e.currentTarget);
+    const name = String(form.get("name")).trim();
+    const title = String(form.get("title") ?? "").trim();
+    if (!name || (!join && !title))
+      return setError("Please fill in each field.");
+    setPending(true);
+    try {
+      let link = invite;
+      if (join) {
+        if (!link?.invite) {
+          const value = String(form.get("link")).trim();
+          const url = URL.canParse(value) ? new URL(value) : null;
+          link =
+            url && url.origin === location.origin && url.pathname === "/"
+              ? fromHash(url.hash)
+              : null;
+          if (!link?.invite)
+            return setError("Paste the full room invitation from your friend.");
+        }
+        try {
+          await send("join", { ...link, name });
+        } catch (e) {
+          if (!(e instanceof RequestError && e.status === 409)) throw e;
+        }
+      } else link = await send<Invite>("create", { name, title });
+      history.replaceState(null, "", invitation(link));
+      setMe(await resume(link));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <main className={s.page}>
+      <div className={s.scenery} />
+      <header className={s.header}>
+        <a href="/" aria-label="Huddle home">
+          <img width="146" src="/brand/peekaboo-light.svg" alt="Huddle" />
+        </a>
+        <button className={s.help} onClick={() => help.current?.showModal()}>
+          <Icon name="help" />
+          How it works
+        </button>
+      </header>
+      <div className={s.stage}>
+        <section className={s.intro} hidden={!!me}>
+          <h1>
+            Outside,
+            <br />
+            <em>together.</em>
+          </h1>
+          <p>
+            You bring your people.
+            <br />
+            We’ll figure out the rest.
+          </p>
+        </section>
+        {me && (
+          <section className={s.intro + " " + s.roomIntro}>
+            <h1>
+              Gather
+              <br />
+              <em>your crew.</em>
+            </h1>
+            <p>
+              One shared room. A little space for everyone to answer privately.
+            </p>
+          </section>
+        )}
+        <section className={s.panel} aria-label="Huddle room">
+          {loading ? (
+            <p role="status">Opening your room…</p>
+          ) : me ? (
+            <Room me={me} />
+          ) : (
+            <>
+              <img className={s.sticker} src="/brand/sol-welcome.svg" alt="" />
+              <div className={s.tabs}>
+                {[false, true].map((isJoin) => (
+                  <button
+                    key={String(isJoin)}
+                    aria-pressed={join === isJoin}
+                    onClick={() => {
+                      setJoin(isJoin);
+                      setError("");
+                    }}
+                  >
+                    <Icon name={isJoin ? "link" : "plus"} />
+                    {isJoin ? "Join a room" : "Start a room"}
+                  </button>
+                ))}
+              </div>
+              <h2>{join ? "Join your friends" : "Who’s going out?"}</h2>
+              <form onSubmit={enter}>
+                <label>
+                  Your name
+                  <div className={s.field}>
+                    <Icon name="person" />
+                    <input
+                      name="name"
+                      required
+                      maxLength={40}
+                      placeholder="e.g. Tobi"
+                      autoComplete="nickname"
+                    />
+                  </div>
+                </label>
+                {join ? (
+                  !invite?.invite && (
+                    <label>
+                      Invite link
+                      <div className={s.field}>
+                        <Icon name="link" />
+                        <input
+                          name="link"
+                          required
+                          placeholder="Paste room link"
+                          autoComplete="off"
+                        />
+                      </div>
+                    </label>
+                  )
+                ) : (
+                  <label>
+                    Outing name
+                    <div className={s.field}>
+                      <Icon name="group" />
+                      <input
+                        required
+                        name="title"
+                        placeholder="e.g. Saturday plans"
+                        maxLength={48}
+                      />
+                    </div>
+                  </label>
+                )}
+                {error && <p role="alert">{error}</p>}
+                <Action pending={pending}>
+                  {join ? "Join room" : "Create room"}
+                </Action>
+              </form>
+            </>
+          )}
+        </section>
+      </div>
+      <dialog className={s.dialog} ref={help} aria-label="How it works">
+        <h2>How it works</h2>
+        <ol>
+          <li>Start a room and send friends the invite link.</li>
+          <li>Answer privately. Include your ride home in your budget.</li>
+          <li>Come back anytime to see how many friends are ready.</li>
+        </ol>
+        <p>
+          Names are visible. Answers stay private, though small groups may guess
+          who replied. A reply doesn’t commit you to going.
+        </p>
+        <button className={s.primary} onClick={() => help.current?.close()}>
+          Got it
+        </button>
+      </dialog>
+    </main>
+  );
+}
+
+function Room({ me }: { me: Identity }) {
+  const { roomId, viewer } = me;
+  const data = useQuery(api.guests.watch, { roomId, viewer });
+  const { isWebSocketConnected } = useConvexConnectionState();
+  const [expired, setExpired] = useState(false);
+  const [step, setStep] = useState<"room" | "time" | "budget" | "review">(
+    "room",
+  );
+  const [availability, setTime] = useState(me.answer?.availability ?? "");
+  const [amount, setAmount] = useState(
+    typeof me.answer?.budgetNaira === "number"
+      ? String(me.answer.budgetNaira)
+      : "",
+  );
+  const [flexible, setFlexible] = useState(
+    me.answer?.budgetNaira === "flexible",
+  );
+  const [saved, setSaved] = useState(!!me.answer);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState("");
+  const [recovery, setRecovery] = useState("");
+  const [manual, setManual] = useState(false);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, me.expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [me.expiresAt]);
+  if (expired || data === null)
+    return (
+      <>
+        <h2>Session ended</h2>
+        <p>Use your private recovery link or return to your active device.</p>
+        <a href="/">Back home</a>
+      </>
+    );
+  if (!data)
+    return (
+      <p role="status">
+        {isWebSocketConnected ? "Opening the room…" : "Connecting to Huddle…"}
+      </p>
+    );
+  const round = me.round;
+  const editable = data.phase === "collecting" && round === data.round;
+  const budget = flexible ? "flexible" : Number(amount);
+  async function perform(task: () => Promise<void>) {
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      await task();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  function next(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError("");
+    if (step === "time") {
+      if (!availability.trim()) return setError("Enter when you’re free.");
+      setStep("budget");
+    } else if (step === "budget") {
+      if (!flexible && !/^\d{1,9}$/.test(amount))
+        return setError("Enter a whole amount or choose flexible.");
+      setStep("review");
+    } else if (step === "review")
+      void perform(async () => {
+        await send("save", {
+          roomId,
+          round,
+          answer: { availability: availability.trim(), budgetNaira: budget },
+        });
+        setSaved(true);
+        setStep("room");
+        setMessage("Your private reply is saved.");
+      });
+  }
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setMessage("Invite link copied.");
+    } catch {
+      setMessage("Select the invitation below to copy it.");
+      setManual(true);
+    }
+  }
+  const count = data.progress?.ready ?? 0;
+  return (
+    <>
+      {step === "room" ? (
+        <>
+          <div className={s.banner}>
+            <span className={s.badge}>
+              {isWebSocketConnected ? "Live room" : "Reconnecting…"}
+            </span>
+            <span>
+              {me.role === "host" ? "Hosting as" : "Joined as"} {me.name}
+            </span>
+          </div>
+          <h2>{data.title}</h2>
+          <div className={s.members}>
+            {data.names.map((n, i) => (
+              <span key={i}>
+                <b>{Array.from(n)[0]?.toUpperCase()}</b>
+                {n}
+              </span>
+            ))}
+          </div>
+          <div className={s.progress}>
+            <img width="82" src="/brand/sol-waiting.svg" alt="" />
+            <div aria-live="polite">
+              <strong>
+                {count} of {data.names.length} ready
+              </strong>
+              <progress max={data.names.length} value={count} />
+              {count === data.names.length && count > 1 && (
+                <small>Everyone has replied.</small>
+              )}
+            </div>
+          </div>
+          {data.entryOpen && me.invite ? (
+            <>
+              <div className={s.links}>
+                <button onClick={() => copy(invitation(me))}>
+                  <Icon name="copy" />
+                  Copy invite
+                </button>
+                <a
+                  href={
+                    "https://wa.me/?text=" +
+                    encodeURIComponent("Join my Huddle! " + invitation(me))
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp{" "}
+                  <span
+                    style={{ transform: "rotate(-45deg)", display: "flex" }}
+                  >
+                    <Icon name="arrow" />
+                  </span>
+                </a>
+              </div>
+              {manual && (
+                <input
+                  aria-label="Room invitation"
+                  value={invitation(me)}
+                  readOnly
+                  onFocus={(e) => e.target.select()}
+                />
+              )}
+            </>
+          ) : !data.entryOpen ? (
+            <p>Entry is closed.</p>
+          ) : null}
+          {editable ? (
+            <button
+              className={s.primary}
+              onClick={() => {
+                setStep("time");
+                setMessage("");
+                setError("");
+                setRecovery("");
+              }}
+            >
+              <Icon name="lock" />
+              {saved ? "Edit my reply" : "Reply privately"}
+              <Icon name="arrow" />
+            </button>
+          ) : (
+            <p>
+              Replies for this round are closed. Reopen the room for updates.
+            </p>
+          )}
+          <details
+            onToggle={(e) => {
+              if (!e.currentTarget.open) {
+                setRecovery("");
+                setClosing(false);
+              }
+            }}
+          >
+            <summary>Room settings</summary>
+            {me.role === "host" && editable && data.entryOpen && (
+              <button
+                className={s.text}
+                disabled={pending || data.names.length < 2}
+                onClick={() =>
+                  closing
+                    ? perform(async () => {
+                        await send("closeEntry", { roomId, round });
+                      })
+                    : setClosing(true)
+                }
+              >
+                {closing ? "Confirm closing entry" : "Close entry"}
+              </button>
+            )}
+            <button
+              className={s.text}
+              disabled={pending}
+              onClick={() =>
+                perform(async () => {
+                  const r = await send<{ link: string }>("issueRecovery", {
+                    roomId,
+                  });
+                  setRecovery(r.link);
+                })
+              }
+            >
+              Get private recovery link
+            </button>
+            {recovery && (
+              <>
+                <p>
+                  Keep this secret. It moves your session to another device
+                  once, within 15 minutes.
+                </p>
+                <input
+                  aria-label="Private recovery link"
+                  readOnly
+                  value={recovery}
+                  onFocus={(e) => e.target.select()}
+                />
+              </>
+            )}
+          </details>
+        </>
+      ) : (
+        <form onSubmit={next}>
+          <div className={s.banner}>
+            <span className={s.badge}>
+              <Icon name="lock" />
+              Only you
+            </span>
+            <span>{step === "time" ? 1 : step === "budget" ? 2 : 3} / 3</span>
+          </div>
+          {step === "time" ? (
+            <>
+              <h2>When are you free?</h2>
+              <p>Use Lagos time. You can give a day or a range.</p>
+              <label>
+                Availability
+                <input
+                  value={availability}
+                  maxLength={160}
+                  required
+                  onChange={(e) => setTime(e.target.value)}
+                  placeholder="Saturday after 3 pm"
+                />
+              </label>
+            </>
+          ) : step === "budget" ? (
+            <>
+              <h2>What’s your limit?</h2>
+              <p>Include your ride home. Your friends won’t see this amount.</p>
+              <label>
+                Budget (₦)
+                <input
+                  inputMode="numeric"
+                  disabled={flexible}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="10000"
+                />
+              </label>
+              <label className={s.check}>
+                <input
+                  type="checkbox"
+                  checked={flexible}
+                  onChange={(e) => setFlexible(e.target.checked)}
+                />
+                I’m flexible
+              </label>
+            </>
+          ) : (
+            <>
+              <h2>Check your reply</h2>
+
+              <dl>
+                <dt>Availability</dt>
+                <dd>{availability}</dd>
+                <dt>Budget including transport</dt>
+                <dd>
+                  {flexible
+                    ? "Flexible"
+                    : "₦" + Number(amount).toLocaleString("en-NG")}
+                </dd>
+              </dl>
+            </>
+          )}
+          <Action pending={pending || !editable}>
+            {step === "review" ? "Confirm private reply" : "Continue"}
+          </Action>
+          <button
+            type="button"
+            disabled={pending}
+            className={s.text}
+            onClick={() => {
+              setStep(
+                step === "review"
+                  ? "budget"
+                  : step === "budget"
+                    ? "time"
+                    : "room",
+              );
+              setError("");
+            }}
+          >
+            Back
+          </button>
+        </form>
+      )}
+      <div role="status" className={s.feedback}>
+        {message}
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}

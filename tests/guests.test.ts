@@ -1,12 +1,17 @@
-import { test } from "node:test";
+import { test, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema.ts";
 import { api } from "../convex/_generated/api.js";
+beforeEach(() =>
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: 150000 }),
+);
+afterEach(() => mock.timers.reset());
 const guest = api.guests;
 async function setup() {
   const t = convexTest(schema, {
     "./_generated/api.js": () => import("../convex/_generated/api.js"),
+    "./batches.ts": () => import("../convex/batches.ts"),
     "./guests.ts": () => import("../convex/guests.ts"),
   });
   const { roomId, session, invite } = await t.mutation(guest.create, {
@@ -164,4 +169,78 @@ test("concurrent recovery attempts can only transfer the session once", async ()
     t.mutation(guest.recover, { roomId: member.roomId, token });
   const results = await Promise.allSettled([redeem(), redeem()]);
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+});
+
+test("a fixed window combines replies without identifying responders", async () => {
+  const { t, host, member, invite } = await setup();
+  const { viewer } = await t.mutation(guest.connect, host);
+  const args = { roomId: host.roomId, viewer };
+  const watch = () => t.query(guest.watch, args);
+  const before = await watch();
+  assert.deepEqual(before, {
+    phase: "collecting",
+    entryOpen: true,
+    round: 1,
+    progress: null,
+    title: "Our day out",
+    names: ["Sam", "Sam"],
+  });
+  for (const session of [viewer, invite])
+    await assert.rejects(
+      t.query(guest.resume, { roomId: host.roomId, session }),
+    );
+  assert.equal(await t.query(guest.watch, { ...args, viewer: invite }), null);
+  await t.mutation(guest.save, { ...member, round: 1, answer });
+  mock.timers.tick(14999);
+  assert.deepEqual(await watch(), before);
+  await t.mutation(guest.save, { ...host, round: 1, answer });
+  assert.equal(
+    await t.run(
+      async (ctx) => (await ctx.db.query("pendingBatches").collect()).length,
+    ),
+    1,
+  );
+  mock.timers.tick(1);
+  await t.finishInProgressScheduledFunctions();
+  assert.deepEqual(await watch(), {
+    ...before,
+    progress: { ready: 2, total: 2 },
+  });
+  await t.mutation(guest.save, {
+    ...member,
+    round: 1,
+    answer: { ...answer, budgetNaira: 1 },
+  });
+  assert.equal(
+    await t.run(
+      async (ctx) => (await ctx.db.query("pendingBatches").collect()).length,
+    ),
+    0,
+  );
+  const { token } = await t.mutation(guest.issueRecovery, host);
+  await t.mutation(guest.recover, { roomId: host.roomId, token });
+  assert.equal(await watch(), null);
+});
+test("a stale batch cannot publish a previous round", async () => {
+  const { t, host } = await setup();
+  await t.mutation(guest.save, { ...host, round: 1, answer });
+  await t.run((ctx) => ctx.db.patch(host.roomId, { round: 2 }));
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  assert.deepEqual(
+    await t.run((ctx) => ctx.db.query("snapshots").collect()),
+    [],
+  );
+});
+test("concurrent applicants compete for a single final place", async () => {
+  const { t, join } = await setup();
+  for (let i = 2; i < 11; i++) await join();
+  const result = await Promise.allSettled([join(), join()]);
+  assert.equal(result.filter((x) => x.status === "fulfilled").length, 1);
+  assert.equal(
+    await t.run(
+      async (ctx) => (await ctx.db.query("members").collect()).length,
+    ),
+    12,
+  );
 });

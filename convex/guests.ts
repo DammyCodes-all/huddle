@@ -1,3 +1,4 @@
+import { scheduleProgress } from "./batches.ts";
 import { ConvexError, v } from "convex/values";
 import {
   mutation,
@@ -5,7 +6,7 @@ import {
   type QueryCtx,
   type MutationCtx,
 } from "./_generated/server.js";
-import type { Id } from "./_generated/dataModel.js";
+import type { Doc, Id } from "./_generated/dataModel.js";
 import { reply } from "./schema.ts";
 import { publicProgress } from "./progress.ts";
 
@@ -27,7 +28,10 @@ function clean(input: string, max: number) {
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function digest(type: "session" | "invite" | "recovery", token: string) {
+async function digest(
+  type: "session" | "invite" | "recovery" | "viewer" | "grant",
+  token: string,
+) {
   if (!/^[0-9a-f]{64}$/.test(token)) deny();
   return hex(
     new Uint8Array(
@@ -76,10 +80,12 @@ async function verify(
 }
 async function addMember(
   ctx: MutationCtx,
-  roomId: Id<"rooms">,
+  room: Doc<"rooms">,
   name: string,
   role: "host" | "guest",
 ) {
+  const roomId = room._id;
+  await scheduleProgress(ctx, room);
   const memberId = await ctx.db.insert("members", {
     roomId,
     name: clean(name, 40),
@@ -96,17 +102,20 @@ async function addMember(
   return { roomId, session, expiresAt };
 }
 export const create = mutation({
-  args: { name: v.string() },
+  args: { name: v.string(), title: v.optional(v.string()) },
   returns: v.object({ ...auth, expiresAt: v.number(), invite: v.string() }),
-  handler: async (ctx, { name }) => {
+  handler: async (ctx, { name, title }) => {
     const invite = mint();
     const roomId = await ctx.db.insert("rooms", {
+      title: clean(title ?? "Our day out", 48),
       inviteHash: await digest("invite", invite),
       phase: "collecting",
       entryOpen: true,
       round: 1,
     });
-    return { ...(await addMember(ctx, roomId, name, "host")), invite };
+    const room = await ctx.db.get(roomId);
+    if (!room) deny();
+    return { ...(await addMember(ctx, room, name, "host")), invite };
   },
 });
 export const join = mutation({
@@ -125,7 +134,7 @@ export const join = mutation({
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(12);
     if (members.length >= 12) deny();
-    return addMember(ctx, roomId, name, "guest");
+    return addMember(ctx, room, name, "guest");
   },
 });
 export const resume = query({
@@ -154,30 +163,81 @@ export const resume = query({
     };
   },
 });
+const sharedFields = {
+  phase: v.string(),
+  round: v.number(),
+  entryOpen: v.boolean(),
+  progress: v.union(
+    v.null(),
+    v.object({ ready: v.number(), total: v.number() }),
+  ),
+};
+async function readSnapshot(ctx: QueryCtx, room: Doc<"rooms">) {
+  const snapshot = await ctx.db
+    .query("snapshots")
+    .withIndex("by_room_round", (q) =>
+      q.eq("roomId", room._id).eq("round", room.round),
+    )
+    .unique();
+  return {
+    phase: room.phase,
+    round: room.round,
+    entryOpen: room.entryOpen,
+    progress: snapshot ? publicProgress(snapshot) : null,
+  };
+}
 export const shared = query({
   args: auth,
-  returns: v.object({
-    phase: v.string(),
-    round: v.number(),
-    entryOpen: v.boolean(),
-    progress: v.union(
-      v.null(),
-      v.object({ ready: v.number(), total: v.number() }),
-    ),
-  }),
+  returns: v.object(sharedFields),
   handler: async (ctx, args) => {
     const { room } = await verify(ctx, args);
-    const snapshot = await ctx.db
-      .query("snapshots")
-      .withIndex("by_room_round", (q) =>
-        q.eq("roomId", room._id).eq("round", room.round),
-      )
+    return readSnapshot(ctx, room);
+  },
+});
+
+// Only a derived read-only capability leaves the HTTP-only session boundary.
+export const connect = mutation({
+  args: auth,
+  returns: v.object({ viewer: v.string(), expiresAt: v.number() }),
+  handler: async (ctx, args) => {
+    const { credential } = await verify(ctx, args);
+    const viewer = await digest("grant", args.session);
+    if (!credential.viewerHash)
+      await ctx.db.patch(credential._id, {
+        viewerHash: await digest("viewer", viewer),
+      });
+    return { viewer, expiresAt: credential.expiresAt };
+  },
+});
+export const watch = query({
+  args: { roomId: v.id("rooms"), viewer: v.string() },
+  returns: v.union(
+    v.null(),
+    v.object({
+      ...sharedFields,
+      title: v.string(),
+      names: v.array(v.string()),
+    }),
+  ),
+  handler: async (ctx, { roomId, viewer }) => {
+    const hash = await digest("viewer", viewer);
+    const credential = await ctx.db
+      .query("credentials")
+      .withIndex("by_viewer", (q) => q.eq("viewerHash", hash))
       .unique();
+    if (!credential || credential.expiresAt <= Date.now()) return null;
+    const member = await ctx.db.get(credential.memberId);
+    if (!member?.active || member.roomId !== roomId) return null;
+    const room = await ctx.db.get(roomId);
+    if (!room) return null;
+    const members = await ctx.db
+      .query("members")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(12);
     return {
-      phase: room.phase,
-      round: room.round,
-      entryOpen: room.entryOpen,
-      progress: snapshot ? publicProgress(snapshot) : null,
+      ...(await readSnapshot(ctx, room)),
+      title: room.title ?? "Our day out",
+      names: members.filter((m) => m.active).map((m) => m.name),
     };
   },
 });
@@ -200,12 +260,14 @@ export const save = mutation({
       )
       .unique();
     if (row) await ctx.db.patch(row._id, { answer });
-    else
+    else {
+      await scheduleProgress(ctx, room);
       await ctx.db.insert("privateReplies", {
         memberId: member._id,
         round: room.round,
         answer,
       });
+    }
     return null;
   },
 });
