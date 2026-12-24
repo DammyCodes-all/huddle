@@ -23,7 +23,7 @@ Read README.md, docs/decisions.md, docs/design.md and docs/build-break.md. Inspe
 
 ## Build Break Week 3
 
-December 28, 2026 through January 3, 2027. Convex plus an additional official partner, live URL, public GitHub and root hackathon.md. The additional partner is open. Keep the log factual using .agents/skills/buildbreak/SKILL.md and its references. Cite actual code paths. A dependency alone is insufficient. Log maintenance never authorizes deployment or event submission.
+December 28, 2026 through January 3, 2027. Convex plus an additional official partner, live URL, public GitHub and root hackathon.md. AssemblyAI is the selected partner for D05 voice transcription. This is planned work. Keep the API key server-side, obtain consent before sending audio and let the speaker edit and confirm the transcript. Preserve typed and tap input. Keep the log factual using .agents/skills/buildbreak/SKILL.md and its references. Cite actual code paths. A dependency alone is insufficient. Log maintenance never authorizes deployment or event submission.
 
 ## Before handoff
 
