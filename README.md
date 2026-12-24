@@ -15,7 +15,15 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. No credentials are needed for the starter. For backend work, run npm run backend in another terminal and choose a development deployment. Set NEXT_PUBLIC_CONVEX_URL in .env.local to the public deployment URL if the CLI hasn't already done so. Restart Next.js. Keep provider secrets in Convex's server environment.
+Open http://localhost:3000. No credentials are needed for the starter.
+
+### Isolated backend development
+
+On a fresh checkout without a configured deployment, run `CONVEX_AGENT_MODE=anonymous npm run backend` for local development without an account. Keep the process running. In another terminal use `npx convex data` to check connectivity. An empty table list is expected with the starter schema. Restart Next.js after the CLI writes .env.local. Only use synthetic data.
+
+For hosted development, sign in with `npx convex login`, then use `npx convex dev --configure` to select or create Huddle on the Free plan. Confirm the team and development deployment before proceeding. Check [current quotas](https://www.convex.dev/pricing) and keep pay-as-you-go disabled. Cloud setup is separate from the local smoke test.
+
+Keep .env.local and .convex out of Git. NEXT_PUBLIC_CONVEX_URL and NEXT_PUBLIC_CONVEX_SITE_URL are public endpoints. Put provider keys in the Convex deployment environment. Never use NEXT_PUBLIC_ for secrets. Regenerate convex/_generated via the CLI after backend changes.
 
 Run npm run check for formatting, route types, strict TypeScript, tests and a production build. Use npm run format to reformat and npm start to smoke-test a built app.
 
