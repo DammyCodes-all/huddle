@@ -1,0 +1,153 @@
+import { ConvexHttpClient } from "convex/browser";
+import { ConvexError } from "convex/values";
+import { NextRequest, NextResponse } from "next/server";
+import { api } from "../../../../convex/_generated/api";
+import type { Id } from "../../../../convex/_generated/dataModel";
+
+const guests = api.guests;
+const headers = {
+  "Cache-Control": "private, no-store",
+  "Referrer-Policy": "no-referrer",
+};
+function fail(status: number) {
+  return NextResponse.json(
+    { error: "Request unavailable" },
+    { status, headers },
+  );
+}
+function cookieName(roomId: string) {
+  return (
+    (process.env.NODE_ENV === "production" ? "__Host-" : "") +
+    "huddle-" +
+    roomId
+  );
+}
+function setSession(data: {
+  roomId: Id<"rooms">;
+  session: string;
+  expiresAt: number;
+  invite?: string;
+}) {
+  const { roomId, session, expiresAt, invite } = data;
+  const response = NextResponse.json({ roomId, invite }, { headers });
+  response.cookies.set(cookieName(roomId), session, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    expires: new Date(expiresAt),
+  });
+  return response;
+}
+
+// Only forward explicitly selected fields. Never accept a session from a request body.
+export async function POST(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+  if (!url) return fail(503);
+  const origin = request.headers.get("origin");
+  // Next normalizes loopback names in nextUrl. Match the browser's actual Host.
+  if (
+    !origin ||
+    origin !== request.nextUrl.protocol + "//" + request.headers.get("host")
+  )
+    return fail(403);
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    return fail(415);
+  const data = await request.json().catch(() => null);
+  if (!data || typeof data !== "object") return fail(400);
+  const { op, name, invite, token, round, answer } = data;
+  const db = new ConvexHttpClient(url, { logger: false });
+  try {
+    if (op === "create") {
+      if (typeof name !== "string") return fail(400);
+      return setSession(await db.mutation(guests.create, { name }));
+    }
+    if (
+      typeof data.roomId !== "string" ||
+      !/^[a-z0-9]{16,64}$/.test(data.roomId)
+    )
+      return fail(400);
+    const roomId = data.roomId as Id<"rooms">;
+    const session = request.cookies.get(cookieName(roomId))?.value;
+    if (session && (op === "recover" || op === "join")) {
+      // A valid membership must never be silently overwritten on a shared device.
+      try {
+        await db.query(guests.shared, { roomId, session });
+        return fail(409);
+      } catch (error) {
+        if (
+          !(error instanceof ConvexError) ||
+          error.data !== "Access unavailable"
+        )
+          throw error;
+      }
+    }
+    if (op === "recover") {
+      if (typeof token !== "string") return fail(400);
+      return setSession(await db.mutation(guests.recover, { roomId, token }));
+    }
+    if (op === "join") {
+      if (typeof name !== "string" || typeof invite !== "string")
+        return fail(400);
+
+      return setSession(
+        await db.mutation(guests.join, { roomId, name, invite }),
+      );
+    }
+    if (!session) return fail(403);
+    const auth = { roomId, session };
+    switch (op) {
+      case "resume":
+        return NextResponse.json(await db.query(guests.resume, auth), {
+          headers,
+        });
+      case "shared":
+        return NextResponse.json(await db.query(guests.shared, auth), {
+          headers,
+        });
+      case "issueRecovery": {
+        const recovery = await db.mutation(guests.issueRecovery, auth);
+        // The fragment stays out of HTTP paths, server logs and referrers.
+        return NextResponse.json(
+          {
+            link: origin + "/recover#" + roomId + "." + recovery.token,
+            expiresAt: recovery.expiresAt,
+          },
+          { headers },
+        );
+      }
+      case "signOut":
+        await db.mutation(guests.signOut, auth);
+        return setSession({ roomId, session: "", expiresAt: 0 });
+      case "closeEntry":
+        if (!Number.isSafeInteger(round)) return fail(400);
+        await db.mutation(guests.closeEntry, { ...auth, round });
+        break;
+      case "save":
+        if (
+          !Number.isSafeInteger(round) ||
+          typeof answer?.availability !== "string" ||
+          !(
+            answer.budgetNaira === "flexible" ||
+            Number.isSafeInteger(answer.budgetNaira)
+          )
+        )
+          return fail(400);
+        await db.mutation(guests.save, {
+          ...auth,
+          round,
+          answer: {
+            availability: answer.availability,
+            budgetNaira: answer.budgetNaira,
+          },
+        });
+        break;
+      default:
+        return fail(400);
+    }
+    return NextResponse.json({ ok: true }, { headers });
+  } catch (error) {
+    // Convex validation errors may contain input. Keep them out of responses and logs.
+    return fail(error instanceof ConvexError ? 403 : 503);
+  }
+}

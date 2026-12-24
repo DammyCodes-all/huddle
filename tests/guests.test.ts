@@ -1,0 +1,167 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { convexTest } from "convex-test";
+import schema from "../convex/schema.ts";
+import { api } from "../convex/_generated/api.js";
+const guest = api.guests;
+async function setup() {
+  const t = convexTest(schema, {
+    "./_generated/api.js": () => import("../convex/_generated/api.js"),
+    "./guests.ts": () => import("../convex/guests.ts"),
+  });
+  const { roomId, session, invite } = await t.mutation(guest.create, {
+    name: "Sam",
+  });
+  const join = () => t.mutation(guest.join, { roomId, name: "Sam", invite });
+  const other = await join();
+  const host = { roomId, session },
+    member = { roomId, session: other.session };
+  return { t, host, member, join, invite };
+}
+const answer = { availability: "Saturday", budgetNaira: 12000 };
+test("same names do not share identities, replies or host access", async () => {
+  const { t, host, member, invite } = await setup();
+  const before = await t.query(guest.shared, host);
+  await t.mutation(guest.save, { ...member, round: 1, answer });
+  assert.deepEqual(await t.query(guest.resume, member), {
+    name: "Sam",
+    role: "guest",
+    phase: "collecting",
+    round: 1,
+    answer,
+  });
+  assert.equal((await t.query(guest.resume, host)).answer, null);
+  assert.deepEqual(await t.query(guest.shared, host), before);
+  assert.deepEqual(before, {
+    round: 1,
+    entryOpen: true,
+    phase: "collecting",
+    progress: null,
+  });
+  await t.run(async (ctx) => {
+    await ctx.db.insert("snapshots", {
+      roomId: host.roomId,
+      round: 1,
+      ready: 1,
+      total: 2,
+    });
+  });
+  assert.deepEqual(await t.query(guest.shared, member), {
+    ...before,
+    progress: { ready: 1, total: 2 },
+  });
+  const outsider = await t.mutation(guest.create, { name: "Sam" });
+  for (const session of [invite, outsider.session, "Sam", host.roomId]) {
+    const forged = { roomId: host.roomId, session };
+    await assert.rejects(t.query(guest.shared, forged));
+    await assert.rejects(t.query(guest.resume, forged));
+    await assert.rejects(
+      t.mutation(guest.save, { ...forged, round: 1, answer }),
+    );
+  }
+  await assert.rejects(t.mutation(guest.closeEntry, { ...member, round: 1 }));
+  await assert.rejects(t.mutation(guest.save, { ...host, round: 2, answer }));
+  await t.run(async (ctx) => ctx.db.patch(host.roomId, { phase: "planning" }));
+  await assert.rejects(t.mutation(guest.save, { ...member, round: 1, answer }));
+  await assert.rejects(t.mutation(guest.closeEntry, { ...host, round: 1 }));
+});
+test("recovery is room-bound, single use and replaces earlier links and the previous session", async () => {
+  const { t, member, host } = await setup();
+  await t.mutation(guest.save, { ...member, round: 1, answer });
+  const { roomId } = host;
+  const previous = await t.mutation(guest.issueRecovery, member);
+  const { token } = await t.mutation(guest.issueRecovery, member);
+  const other = await t.mutation(guest.create, { name: "Jo" });
+  await assert.rejects(
+    t.mutation(guest.recover, { roomId: other.roomId, token }),
+  );
+  await assert.rejects(
+    t.mutation(guest.recover, { roomId, token: previous.token }),
+  );
+  await assert.rejects(t.query(guest.resume, { roomId, session: token }));
+  const { session } = await t.mutation(guest.recover, { roomId, token });
+  await assert.rejects(t.mutation(guest.recover, { roomId, token }));
+  await assert.rejects(t.query(guest.resume, member));
+  assert.deepEqual(
+    (await t.query(guest.resume, { roomId, session })).answer,
+    answer,
+  );
+  const next = await t.mutation(guest.issueRecovery, { roomId, session });
+  await t.mutation(guest.signOut, { roomId, session });
+  await assert.rejects(
+    t.mutation(guest.recover, { roomId, token: next.token }),
+  );
+  await assert.rejects(t.query(guest.resume, { roomId, session }));
+});
+test("expired and disabled credentials cannot authorize recovery or private reads", async () => {
+  for (const state of ["link", "session", "disabled"]) {
+    const { t, member } = await setup();
+    const { token } = await t.mutation(guest.issueRecovery, member);
+    await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("credentials")
+        .filter((q) => q.neq(q.field("recoveryHash"), undefined))
+        .unique();
+      assert.ok(row);
+      if (state === "disabled")
+        await ctx.db.patch(row.memberId, { active: false });
+      else
+        await ctx.db.patch(
+          row._id,
+          state === "link" ? { recoveryExpiresAt: 0 } : { expiresAt: 1 },
+        );
+    });
+    await assert.rejects(
+      t.mutation(guest.recover, { roomId: member.roomId, token }),
+    );
+    if (state !== "link") await assert.rejects(t.query(guest.resume, member));
+  }
+});
+test("capacity and closed entry are enforced at admission", async () => {
+  const { t, join, host } = await setup();
+  for (let i = 2; i < 12; i++) await join();
+  await assert.rejects(join());
+  const second = await setup();
+  await second.t.mutation(guest.closeEntry, { ...second.host, round: 1 });
+  await assert.rejects(second.join());
+  assert.equal((await t.query(guest.shared, host)).entryOpen, true);
+});
+test("invalid admissions and edits never overwrite the confirmed answer", async () => {
+  const { t, member, host, invite } = await setup();
+  await assert.rejects(
+    t.mutation(guest.join, {
+      roomId: host.roomId,
+      name: "Sam",
+      invite: member.session,
+    }),
+  );
+  await assert.rejects(
+    t.mutation(guest.join, { roomId: host.roomId, name: "  ", invite }),
+  );
+  await t.mutation(guest.save, { ...member, round: 1, answer });
+  for (const budgetNaira of [-1, 0.5, NaN, Infinity]) {
+    await assert.rejects(
+      t.mutation(guest.save, {
+        ...member,
+        round: 1,
+        answer: { ...answer, budgetNaira },
+      }),
+    );
+  }
+  assert.deepEqual((await t.query(guest.resume, member)).answer, answer);
+  const { token } = await t.mutation(guest.issueRecovery, member);
+  const stored = await t.run(async (ctx) => [
+    await ctx.db.get(host.roomId),
+    await ctx.db.query("credentials").collect(),
+  ]);
+  for (const secret of [member.session, host.session, invite, token])
+    assert.ok(!JSON.stringify(stored).includes(secret));
+});
+test("concurrent recovery attempts can only transfer the session once", async () => {
+  const { t, member } = await setup();
+  const { token } = await t.mutation(guest.issueRecovery, member);
+  const redeem = () =>
+    t.mutation(guest.recover, { roomId: member.roomId, token });
+  const results = await Promise.allSettled([redeem(), redeem()]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+});
