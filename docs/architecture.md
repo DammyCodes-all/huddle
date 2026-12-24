@@ -7,7 +7,7 @@ Six friends can tell Sol six different things in confidence and still arrive at 
 
 ## Decision
 
-Use one AI personality with three isolated capabilities. A language model interprets conversation, chooses discovery tools, proposes itineraries and helps people negotiate privately. Convex controls what each capability can see and do. Deterministic functions check feasibility, compare fairness and enforce decision rules. People confirm what they meant and decide whether to attend.
+Use one AI personality with three isolated capabilities. Adopt Mastra from the first AI workflow. A language model interprets conversation, chooses discovery tools, proposes itineraries and helps people negotiate privately. Convex controls what each capability can see and do. Deterministic functions check feasibility, compare fairness and enforce decision rules. People confirm what they meant and decide whether to attend.
 
 This replaces the earlier assumption that the first release could dispense with an LLM. It preserves the [D01–D16 product rules](decisions.md) and [visual identity](design.md). Changes to these boundaries should be recorded here with their rationale.
 
@@ -51,7 +51,7 @@ flowchart TD
   Draft -->|user confirms| Store["Convex private records"]
   Store --> Engine["Feasibility and fairness engine"]
   Store --> Brief["Server builds a minimal group brief"]
-  Brief --> Planner["Sol · discovery and planning"]
+  Brief --> Planner["Sol · Mastra planning workflow"]
   Planner --> Tools["Allowlisted venue and travel tools"]
   Tools --> Engine
   Engine -->|coarse results| Planner
@@ -65,6 +65,15 @@ flowchart TD
 ```
 
 Use Next.js Server Components by default and narrow client boundaries for Convex subscriptions, recording, playback, maps and interactive controls. Keep the provider in src/app/providers.tsx. Strict TypeScript and runtime validation apply across every boundary. Server actions in Convex call external services. Mutations alone commit authorized state changes.
+
+### Mastra from the first workflow
+
+Use [Mastra Workflows](https://mastra.ai/docs/workflows/overview) with the built-in execution engine. Even the first dinner plan needs typed steps, branches for missing evidence and bounded retries. Defining that flow once avoids writing a custom coordinator and migrating it later. Mastra orchestrates a single AI turn or planning attempt. Convex owns durable application state and all user decisions.
+
+- **Private turn** — Parse a typed or transcribed message, validate the proposed fields, then return a clarification or draft for review. End the run before waiting for the user. A new turn starts from authorized Convex state. Simple selections bypass model calls.
+- **Planning run** — Build a safe brief, discover venues, check independent public facts in parallel, propose itineraries and request private evaluation. Branch to a bounded alternative search, an approved shortlist or a coverage gap. Generate explanations only from approved facts. Convex checks the round again before publication.
+- **Execution boundary** — Start with a server-only compatibility test in a Convex Node action using synthetic data. Verify bundling, runtime limits, redacted errors and a failed-tool retry. If incompatible, run the same workflow in a server-only Next.js Node handler with authenticated Convex calls. Never run provider tools in the browser.
+- **Persistence and cost** — Keep waits, deadlines and approvals in Convex. Avoid a second workflow database, hosted runner or cross-turn memory. Disable payload tracing and private workflow snapshots. Use one retry budget across layers and a room/round/attempt identifier to prevent duplicate publication. Verify model and tool allowances separately.
 
 ### One Sol, three separate contexts
 
@@ -130,7 +139,7 @@ Use the [official partner list](../.agents/skills/buildbreak/references/partners
 | Convex | Selected for verified state, reactive queries, atomic writes, scheduled publication and external actions. | Two devices see the same batched outcome while private records remain isolated. |
 | AssemblyAI | Selected for optional speech recognition. | Correct a Lagos place name or naira amount privately, confirm it and test denial and timeout. |
 | Firecrawl | First additional partner to evaluate for public venue pages and menus. | Compare extracted prices and hours against dated source pages. Reject stale, conflicting or unsupported facts. Retain a curated fallback. |
-| Mastra | Evaluate for typed tool workflows if Convex actions alone become difficult to maintain. | Demonstrate better bounded retries and recovery without duplicating state or exposing traces. Choose one workflow owner. |
+| Mastra | Selected from day one for typed AI workflows, branching and bounded retries. | Demonstrate a failed lookup, bounded recovery and a validated result without duplicate publication or private traces. |
 | Language model | Required capability. Provider open. Evaluate partner offerings first, then alternatives such as Gemini if necessary. | Test Nigerian phrasing, structured extraction, tool calls, data terms and free limits using synthetic conversations. |
 | Speech playback, maps and routing | Provider choices open. Evaluate device speech, MapLibre with permitted tiles and verified travel data. | Check voice warmth and privacy, Lagos coverage, attribution and low-bandwidth performance. A map renderer does not supply fares. |
 
