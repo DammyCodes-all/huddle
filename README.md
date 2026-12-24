@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 2.4.** The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local Convex.
+**Build Break Week 3 · Phase 2.4.** The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local and development Convex. See the [three-model benchmark setup](docs/ai-runtime.md#set-up-the-three-model-benchmark).
 
 Create a room at `/`, copy an invitation and open it in a second browser. Each friend can confirm and edit a [private typed reply](docs/guest-sessions.md). The room shows names and publishes group counts in 15-second windows. Use synthetic data during development.
 

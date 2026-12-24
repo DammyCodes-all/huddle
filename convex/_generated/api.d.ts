@@ -9,6 +9,7 @@
  */
 
 import type * as batches from "../batches.js";
+import type * as benchmark from "../benchmark.js";
 import type * as guests from "../guests.js";
 import type * as progress from "../progress.js";
 import type * as solProbe from "../solProbe.js";
@@ -21,6 +22,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   batches: typeof batches;
+  benchmark: typeof benchmark;
   guests: typeof guests;
   progress: typeof progress;
   solProbe: typeof solProbe;

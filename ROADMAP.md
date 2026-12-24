@@ -73,7 +73,9 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [ ] **2.4.3 · Shortlist free models.**
     - [x] Check partners, recurring free allowances, billing controls, privacy and model capabilities. See [dated comparison](docs/ai-runtime.md#candidates).
     - [ ] Verify account quotas and credit expiry, then measure latency and token use on identical prompts. Exclude configurations that could incur charges.
-  - [ ] **2.4.4 · Test Nigerian English and Pidgin.** Run the same synthetic cases against shortlisted models. Check tool arguments and validated drafts for availability, naira amounts, firm versus flexible limits and transport home. Require clarification when details are missing. Record the selected model and trade-offs, or document the blocker.
+  - [ ] **2.4.4 · Test Nigerian English and Pidgin.**
+    - [x] Prepare a [development benchmark](docs/ai-runtime.md#set-up-the-three-model-benchmark) with identical synthetic cases, strict draft and tool scoring, and [mocked tests](tests/benchmark.test.ts).
+    - [ ] Run Muse Spark Open, Llama 3.3 70B and GPT-OSS 20B with provider credentials in Convex development. Compare corrections, missing details, firm limits, transport, tool arguments and latency. Record the selection and trade-offs or the observed blocker.
   - [ ] **2.4.5 · Verify privacy and cost in development.** Disable payload tracing and private workflow snapshots. Check that secrets and synthetic private fields stay out of shared responses, logs and errors. Simulate quota exhaustion and confirm typed replies still work. Run `npm run check` and link the test results and development evidence.
 
 ### Phase 2.4 setup and acceptance

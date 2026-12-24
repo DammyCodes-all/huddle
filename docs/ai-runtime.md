@@ -10,7 +10,7 @@ Use Node 24 and `npm ci`. Run `npm test` for the [regressions](../tests/solProbe
 CONVEX_AGENT_MODE=anonymous npx convex run solProbe:check '{}'
 ```
 
-The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local Convex it returned true for all five checks. The [Mastra workflow](../src/server/solProbe.ts) validates a synthetic naira quote including the return trip. One failure recovers on the second attempt. A malformed payload fails immediately. A repeated exception or timeout stops after two attempts. The 100 ms timeout is a test fixture. No traces, external provider, storage adapter or room writes are configured. Snapshot persistence is disabled.
+The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local and hosted development Convex it returned true for all five checks. The [Mastra workflow](../src/server/solProbe.ts) validates a synthetic naira quote including the return trip. One failure recovers on the second attempt. A malformed payload fails immediately. A repeated exception or timeout stops after two attempts. The 100 ms timeout is a test fixture. No traces, external provider, storage adapter or room writes are configured. Snapshot persistence is disabled.
 
 This checks the runtime and mock lookup. The next publisher must reject stale rounds and make repeated attempts idempotent. Provider deadlines, live latency and quota fallback remain unverified.
 
@@ -48,3 +48,31 @@ For a later live trial, put `BASETEN_API_KEY` only in Convex development setting
 ## Decision test
 
 Run the [same synthetic cases](../ROADMAP.md#phase-24-setup-and-acceptance) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Select only after comparing results and confirming the $0 constraint.
+
+## Set up the three-model benchmark
+
+1. Sign in to [Cloudflare Workers AI](https://dash.cloudflare.com/?to=/:account/ai/workers-ai) on Workers Free. Choose **Use REST API** and **Create a Workers AI API Token**. Review the account scope and create the token. The [template](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) grants Workers AI Read and Edit. Save the token securely and copy the Account ID from the same account. No domain or Worker deployment is required.
+2. In Baseten, confirm the [credit balance](https://app.baseten.co/settings/billing) and that paid billing is disabled. Use a key with inference access for Muse Spark Open.
+3. Open the Convex dashboard for Huddle, select the **Development** deployment and open **Settings → Environment Variables**. Add each value as a separate variable. Use the raw value without quotes, a Bearer prefix or spaces.
+
+| Convex variable | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare account ID, 32 hexadecimal characters |
+| `CLOUDFLARE_API_TOKEN` | Workers AI token for that account, shared by both Cloudflare models |
+| `BASETEN_API_KEY` | Baseten inference key |
+
+Keep these values out of chat, Git, frontend environment files and screenshots. Confirm the deployment using `npx convex dashboard --no-open --deployment huddle:dev`. Check only names with `npx convex env list --names-only --deployment huddle:dev`.
+
+### Run and interpret
+
+The [internal action](../convex/benchmark.ts) runs the [same five synthetic cases](../src/server/benchmark.ts) against one model at a time. It calls the providers directly to isolate model performance from the separate Mastra compatibility check. Run only on development with remaining free allowance. Each command consumes up to five requests capped at 1,024 output tokens each, with a 25-second deadline per request. It stops on network or HTTP errors without retrying or switching providers.
+
+```sh
+npx convex run --deployment huddle:dev benchmark:run '{"model":"muse"}'
+npx convex run --deployment huddle:dev benchmark:run '{"model":"llama"}'
+npx convex run --deployment huddle:dev benchmark:run '{"model":"oss"}'
+```
+
+An empty array means credentials are missing or the Cloudflare account ID is malformed. Results contain scenario, score or failure category, elapsed milliseconds and reported tokens. Missing usage stays unknown. Drafts use a shared plain JSON instruction and strict local validation, without vendor-specific schema enforcement. The tool case expects a single venue lookup with only area and activity. It never executes the lookup. The [tests](../tests/benchmark.test.ts) use simulated responses.
+
+Report passes out of five, any unattempted cases, median completed request latency and total reported tokens. A single run is a smoke test. Evaluate conversational tone separately. Do not enable automatic failover from these scores alone. Before any later switch, enforce the same privacy and consent boundaries, remaining budget, one shared retry limit and duplicate-publication protection.
