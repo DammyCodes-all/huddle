@@ -1,0 +1,122 @@
+# Huddle build tracker
+
+Start with **1.1 · Peekaboo**. Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget.
+
+Tick a task in the same change that delivers and verifies it. Add a source path, test or review link beside the task. Tick a subphase when all its tasks pass, then the phase when its subphases pass. For blocked work, leave the box open and note what is missing. Keep actual partner evidence in [hackathon.md](hackathon.md).
+
+## Phase checklist
+
+- [ ] [1 · Brand and design system](#phase-1)
+- [ ] [2 · Technical foundation](#phase-2)
+- [ ] [3 · Sol’s intelligence](#phase-3)
+- [ ] [4 · Product experience](#phase-4)
+- [ ] [5 · Polish and launch](#phase-5)
+
+## Phase 1
+
+**Brand and design system · D13, D15**
+Use the [brand guide](docs/Huddle-Brand-Guide.pdf) for proportions and the updated design notes for logo priority.
+
+- [ ] **1.1 · Peekaboo**
+  - [ ] Redraw the lowercase lettering and smiling Sol peeking behind the two d’s as editable vector paths.
+  - [ ] Review on ivory and cobalt at phone-header and invitation sizes. Check clear space, contrast and the smile against page 2.
+  - [ ] Export optimized transparent SVGs and transparent PNGs at 1× and 2× for sharing.
+- [ ] **1.2 · Logo family**
+  - [ ] Derive the compact Wordmark and secondary Sidekick from the same lettering and Sol master.
+  - [ ] Test a simplified Sol favicon at 16 and 32 px. Prepare 192 and 512 px app icons with safe padding and solid backgrounds.
+- [ ] **1.3 · Sol character sheet**
+  - [ ] Establish one layered face with fixed rays, proportions, outlines and colours.
+  - [ ] Draw Welcome, Listening and Waiting.
+  - [ ] Draw Exploring, Thinking and Celebrating.
+  - [ ] Review all six together at actual display sizes. Reserve gloves and trainers for large scenes.
+- [ ] **1.4 · Visual foundations**
+  - [x] Define initial colour and font tokens in [src/tokens.css](src/tokens.css).
+  - [ ] Load licensed Fredoka 700 and Nunito Sans 400/700 locally. Verify ₦, contrast and wrapping.
+  - [ ] Define spacing, borders, shadows and focus states. Draw labelled activity icons and map pins.
+- [ ] **1.5 · Component playground**
+  - [ ] Preview buttons, inputs, cards, selection controls and avatars in a development-only playground.
+  - [ ] Check loading, disabled, selected and error states, keyboard navigation and 48 px targets.
+  - [ ] Demonstrate gentle press, blink, pin drop and confirmation motion with static reduced-motion equivalents.
+
+### Asset production
+
+Keep editable SVG masters separate from optimized delivery files. Use named groups for rays, face, eyes, brows, mouth and props. Reuse the master across poses. Animate individual groups with CSS and use a static SVG where interaction is unnecessary. Outline logo lettering so it renders consistently without a font download.
+
+Use image generation for detailed Lagos scenery and optional decorative illustrations. Use a transparent PNG master for isolated artwork and optimized WebP with alpha for delivery. Use opaque WebP or AVIF for full backgrounds. Check edges on both brand surfaces and verify download sizes on mobile. Use real, licensed photos for actual venue cards. Keep source and usage rights with each asset.
+
+## Phase 2
+
+**Technical foundation · D01, D07, D09**
+Start after the core identity is settled. Synthetic data can support local tests while accounts are pending.
+
+- [ ] **2.1 · Development environment**
+  - [x] Establish Node 24, the npm lockfile and [CI checks](.github/workflows/checks.yml).
+  - [ ] Owner signs into the existing Convex account and creates Huddle. Verify an isolated development connection.
+  - [ ] Separate public configuration and server secrets. Verify quotas and prevent paid overages.
+- [ ] **2.2 · Identity and storage**
+  - [ ] Separate private records from shared snapshots. Validate session, role, membership, phase and version server-side.
+  - [ ] Test guest resume, one-use recovery, duplicate names, expiry and access denial.
+- [ ] **2.3 · First working room**
+  - [ ] Prove two devices can join, confirm private typed replies and see scheduled group counts.
+  - [ ] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant.
+- [ ] **2.4 · AI runtime**
+  - [ ] Run a synthetic Mastra workflow in a Convex Node action. Check bundling, timeout, retry and redacted errors.
+  - [ ] Evaluate free model options for tool calling, structured output, Nigerian phrasing, retention and quotas.
+
+## Phase 3
+
+**Sol’s intelligence · D02, D04–D06, D08, D10**
+Requires verified private sessions and the Mastra runtime. Prototype with synthetic rooms before real participants.
+
+- [ ] **3.1 · Private conversation**
+  - [ ] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information.
+  - [ ] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
+- [ ] **3.2 · Discovery and fairness**
+  - [ ] Seed verified Lagos venues. Evaluate Firecrawl against dated menus and opening hours before adopting it.
+  - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
+  - [ ] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
+- [ ] **3.3 · Voice**
+  - [ ] Owner creates the AssemblyAI account when needed. Verify free access, retention and consent before sending audio.
+  - [ ] Correct a real transcription of synthetic place names and amounts. Test denial, timeout and switching to taps.
+  - [ ] Test optional warm spoken replies with silent default and private playback controls.
+
+## Phase 4
+
+**Product experience · D01–D16**
+Connect the verified workflows to mobile screens. Reuse the two-device room from 2.3.
+
+- [ ] **4.1 · Landing and onboarding**
+  - [ ] Introduce Sol, explain privacy and offer open discovery or an anonymous proposal.
+- [ ] **4.2 · Create and join**
+  - [ ] Support WhatsApp links, live or later entry, avatars, recovery, entry controls and optional deadlines.
+- [ ] **4.3 · Waiting room**
+  - [ ] Show batched progress and truthful planning activity without per-person response indicators.
+- [ ] **4.4 · Private conversation**
+  - [ ] Connect voice, typing, adaptive controls and review. Verify edits preserve unrelated firm limits.
+- [ ] **4.5 · Venue discovery**
+  - [ ] Connect private saves, anonymous suggestions, source checks and coverage gaps.
+- [ ] **4.6 · Group matching**
+  - [ ] Rank feasible plans, publish safe explanations in batches and handle no viable result.
+- [ ] **4.7 · Map and recommendations**
+  - [ ] Show Best Match first and only useful alternatives. Verify equivalent map and list choices without personal routes.
+- [ ] **4.8 · Adjustments and voting**
+  - [ ] Test explicit unanimity, two private adjustment rounds, membership changes and anonymous ballots.
+  - [ ] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes.
+- [ ] **4.9 · Reveal and invitation**
+  - [ ] Share the current itinerary, directions and calendar action through one stable link.
+  - [ ] Verify separate private RSVP, reconfirmation after changes and late arrival without rewriting the plan.
+
+## Phase 5
+
+**Polish and launch · All decisions**
+Follow the [Build Break checklist](docs/build-break.md). Keep deployment and submission as separate owner decisions.
+
+- [ ] **5.1 · Quality and privacy**
+  - [ ] Run a clean install and npm run check. Test phones, keyboard, reduced motion, slow networks and provider failures.
+  - [ ] Audit shared payloads, HTML, previews, traces, recovery links and Git history for sensitive information.
+- [ ] **5.2 · Release**
+  - [ ] Confirm free hosting eligibility, usage limits and owner approval. Deploy matching frontend and backend.
+  - [ ] Verify signed-out access and rehearse the six-friend dinner, ride home, private adjustment and voting fallback.
+- [ ] **5.3 · Submission**
+  - [ ] Record verified URLs, partner evidence and source paths. Confirm the live rules, deadline and solo entry.
+  - [ ] Obtain submission authorization, submit and retain confirmation.

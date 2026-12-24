@@ -1,6 +1,6 @@
 # Huddle contributor instructions
 
-Applies across this repo. Huddle, formerly Common Ground, helps 2–12 friends plan a physical outing without social pressure. Keep the experience simple on modest phones. The current phase is repository setup. Defer screens and the full prototype until requested.
+Applies across this repo. Huddle, formerly Common Ground, helps 2–12 friends plan a physical outing without social pressure. Keep the experience simple on modest phones. Follow ROADMAP.md for phase status and update its checkboxes as work is verified. Defer screens and the full prototype until requested.
 
 ## Before editing
 
