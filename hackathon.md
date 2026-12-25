@@ -9,11 +9,11 @@
 - **Convex deployment:** https://glorious-rabbit-223.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, mastra
-- **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and a local Node action
+- **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions on local and hosted development deployments
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-25T14:45:52Z
+- **Last updated:** 2026-12-25T15:13:29Z
 
 ## Partner evidence
 
@@ -75,3 +75,7 @@ Recorded the original and revised scores in `docs/model-benchmark.md` and `docs/
 
 Ran four new synthetic conversation examples on hosted Convex development. Tightened the tone and rejected changes to explicit time and spending constraints after a backup model weakened a cap. Llama passed the four final checks on its first attempt.
 Tested stale and duplicate draft release, quota exhaustion and typed recovery (`convex/guests.ts`, `src/server/solTurn.ts`, `tests/solTurn.test.ts`). No participant traffic.
+
+### 2026-12-25 - 806c99f
+
+Connected Sol to private replies with consent, six optional preferences and editable confirmation (`src/app/room.tsx`, `convex/solCheck.ts`). Four synthetic messages passed on hosted development after fixing missing time and exclusion wording (`docs/ai-runtime.md`). Review added local tests for reversed corrections, flexible transport and older forms retaining requirements (`tests/solTurn.test.ts`, `tests/guests.test.ts`). All 38 tests and the production build passed locally. Physical phone testing remains open.
