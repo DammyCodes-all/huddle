@@ -72,10 +72,11 @@ Start after the core identity is settled. Synthetic data can support local tests
     - [ ] Prove stale rounds and duplicate attempts cannot publish. Keep one retry budget across provider and workflow.
   - [ ] **2.4.3 · Shortlist free models.**
     - [x] Check partners, recurring free allowances, billing controls, privacy and model capabilities. See [dated comparison](docs/ai-runtime.md#candidates).
-    - [ ] Verify account quotas and credit expiry, then measure latency and token use on identical prompts. Exclude configurations that could incur charges.
-  - [ ] **2.4.4 · Test Nigerian English and Pidgin.**
+    - [x] Measure latency and token use on identical prompts. See the [Cloudflare comparison](docs/model-benchmark.md).
+    - [ ] Confirm account-level quota and billing settings before participant traffic. Verify credit expiry if Baseten is reconsidered.
+  - [x] **2.4.4 · Test Nigerian English and Pidgin.**
     - [x] Prepare a [development benchmark](docs/ai-runtime.md#set-up-the-three-model-benchmark) with identical synthetic cases, strict draft and tool scoring, and [mocked tests](tests/benchmark.test.ts).
-    - [ ] Run Muse Spark Open, Llama 3.3 70B and GPT-OSS 20B with provider credentials in Convex development. Compare corrections, missing details, firm limits, transport, tool arguments and latency. Record the selection and trade-offs or the observed blocker.
+    - [x] [Compare synthetic drafts and tool arguments](docs/model-benchmark.md). Llama and GPT-OSS each passed 14/15 revised cases. Start with Cloudflare Llama for development. Baseten returned HTTP 401 twice and remains unscored.
   - [ ] **2.4.5 · Verify privacy and cost in development.** Disable payload tracing and private workflow snapshots. Check that secrets and synthetic private fields stay out of shared responses, logs and errors. Simulate quota exhaustion and confirm typed replies still work. Run `npm run check` and link the test results and development evidence.
 
 ### Phase 2.4 setup and acceptance

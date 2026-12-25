@@ -68,12 +68,16 @@ const cases = [
   string,
   z.infer<typeof draft>,
 ])[];
-const instructions = `Extract a private Lagos outing draft. Return only one JSON object with exactly these fields:
+const instructions = `Extract a private Lagos outing draft. Return raw JSON only, no Markdown fences, explanations or extra fields. Use exactly these keys and types:
 day: Saturday, Sunday or null. period: morning, afternoon, evening or null.
 amount: latest naira amount as an integer or null (k means thousand).
 limit: firm for a hard ceiling, approximate for a target, unknown when absent.
 transportIncluded: true if included, false if excluded, null if unspecified.
-ask: choose the first applicable question in priority order: budget if missing, maximum if approximate, availability if day missing, otherwise none.
+ask: a string, never null or a sentence. Apply these rules in order and stop at the first match:
+1. If amount is null return "budget".
+2. If limit is "approximate" return "maximum" even if day is missing.
+3. If day is null return "availability".
+4. Otherwise return the literal string "none".
 Never invent missing values or add transport to a stated amount.`;
 const tool = {
   type: "function",
@@ -145,11 +149,29 @@ function grade(
       ? "pass"
       : "wrong_arguments";
   }
-  const parsed = draft.safeParse(decode(message.content));
-  if (!parsed.success) return "invalid_draft";
+  // Only accept one complete object, optionally inside a single Markdown fence.
+  const text = message.content?.trim();
+  if (!text) return "missing_content";
+  const fenced = /^`{3}(?:json)?\s*([\s\S]*?)\s*`{3}$/i.exec(text);
+  const parsed = draft.safeParse(decode(fenced?.[1] ?? text));
+  if (!parsed.success) {
+    if (text.startsWith("<think>")) return "reasoning_in_content";
+    if (!text.startsWith("{") && !fenced) return "invalid_draft";
+    const fields = Object.keys(draft.shape).filter((k) =>
+      parsed.error.issues.some((issue) => issue.path[0] === k),
+    );
+    if (fields.length) return "invalid_" + fields.join("_");
+    return parsed.error.issues.some((i) => i.code === "unrecognized_keys")
+      ? "extra_fields"
+      : "invalid_json";
+  }
   const keys = Object.keys(draft.shape) as (keyof z.infer<typeof draft>)[];
   const missed = keys.filter((k) => parsed.data[k] !== item[2][k]);
-  return missed.length ? "mismatch_" + missed.join("_") : "pass";
+  return missed.length
+    ? "mismatch_" + missed.join("_")
+    : fenced
+      ? "pass_fenced"
+      : "pass";
 }
 
 // No caller-supplied prompts, domains or real room data. One attempt per case.

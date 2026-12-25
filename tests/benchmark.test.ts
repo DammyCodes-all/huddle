@@ -94,3 +94,27 @@ test("malformed drafts and unexpected private tool fields fail closed", async ()
   assert.equal(rows[0]?.status, "invalid_draft");
   assert.equal(rows[4]?.status, "wrong_arguments");
 });
+
+test("only a complete fenced object can be recovered and remains distinguishable from raw JSON", async () => {
+  const sunday = JSON.stringify({
+    day: "Sunday",
+    period: null,
+    amount: null,
+    limit: "unknown",
+    transportIncluded: null,
+    ask: "budget",
+  });
+  for (const [content, expected] of [
+    ["```json\n" + sunday + "\n```", "pass_fenced"],
+    [sunday, "pass"],
+    ["Here is " + sunday, "invalid_draft"],
+    [sunday + sunday, "invalid_json"],
+    [
+      JSON.stringify({ ...JSON.parse(sunday), privateMarker: true }),
+      "extra_fields",
+    ],
+  ]) {
+    const rows = await compare("llama", env, async () => reply({ content }));
+    assert.equal(rows[2]?.status, expected);
+  }
+});

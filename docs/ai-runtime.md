@@ -1,6 +1,6 @@
 # Sol’s AI runtime and model shortlist
 
-Research checked 24 December 2026. This is a shortlist for synthetic tests. No live model has been selected or called. The [architecture](architecture.md#mastra-from-the-first-workflow) keeps room state and publication in Convex. The current typed form works independently.
+Research checked 24 December 2026. The [live synthetic benchmark](model-benchmark.md) supports Cloudflare Workers AI for development, starting with Llama 3.3 70B. The [architecture](architecture.md#mastra-from-the-first-workflow) keeps room state and publication in Convex. The current typed form works independently.
 
 ## Reproduce the runtime check
 
@@ -12,7 +12,7 @@ CONVEX_AGENT_MODE=anonymous npx convex run solProbe:check '{}'
 
 The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local and hosted development Convex it returned true for all five checks. The [Mastra workflow](../src/server/solProbe.ts) validates a synthetic naira quote including the return trip. One failure recovers on the second attempt. A malformed payload fails immediately. A repeated exception or timeout stops after two attempts. The 100 ms timeout is a test fixture. No traces, external provider, storage adapter or room writes are configured. Snapshot persistence is disabled.
 
-This checks the runtime and mock lookup. The next publisher must reject stale rounds and make repeated attempts idempotent. Provider deadlines, live latency and quota fallback remain unverified.
+This checks the runtime and mock lookup. The next publisher must reject stale rounds and make repeated attempts idempotent. Provider deadlines and end-to-end quota fallback remain unverified.
 
 ## Candidates
 
@@ -47,7 +47,7 @@ For a later live trial, put `BASETEN_API_KEY` only in Convex development setting
 
 ## Decision test
 
-Run the [same synthetic cases](../ROADMAP.md#phase-24-setup-and-acceptance) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Select only after comparing results and confirming the $0 constraint.
+Run the [same synthetic cases](../ROADMAP.md#phase-24-setup-and-acceptance) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Confirm the $0 constraint before enabling participant traffic.
 
 ## Set up the three-model benchmark
 
