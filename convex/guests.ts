@@ -245,14 +245,23 @@ export const watch = query({
 // Compare-and-swap before inference and before releasing a private draft.
 // No model response can write a confirmed reply or a shared snapshot.
 export const beginTurn = internalMutation({
-  args: { ...access, version: v.number() },
+  args: { ...access, version: v.optional(v.number()) },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, args) => {
     const { credential } = await verify(ctx, args);
-    if ((credential.turnVersion ?? 0) !== args.version) return null;
+    const version = credential.turnVersion ?? 0;
+    if (args.version !== undefined && version !== args.version) return null;
+    // Public conversation calls reserve a short cooldown before using provider quota.
+    if (
+      args.version === undefined &&
+      credential.lastInference !== undefined &&
+      Date.now() - credential.lastInference < 10000
+    )
+      return null;
     const id = mint();
     await ctx.db.patch(credential._id, {
-      turnVersion: args.version + 1,
+      turnVersion: version + 1,
+      ...(args.version === undefined ? { lastInference: Date.now() } : {}),
       pendingTurn: { round: args.round, id },
     });
     return id;
@@ -285,13 +294,27 @@ export const save = mutation({
       (!Number.isSafeInteger(budgetNaira) || budgetNaira < 0)
     )
       throw new ConvexError("Invalid budget");
-    const answer = { availability: clean(availability, 160), budgetNaira };
+    const details = args.answer.details;
+    if (details)
+      for (const [key, item] of Object.entries(details)) {
+        if (!item || (key === "dealBreakers" && !item.firm))
+          throw new ConvexError("Invalid preference");
+        item.text = clean(item.text, 160);
+      }
+    const answer = {
+      availability: clean(availability, 160),
+      budgetNaira,
+      ...(details && Object.keys(details).length ? { details } : {}),
+    };
     const row = await ctx.db
       .query("privateReplies")
       .withIndex("by_member_round", (q) =>
         q.eq("memberId", member._id).eq("round", room.round),
       )
       .unique();
+    // Older forms omit details entirely. Only an explicit empty object clears them.
+    if (row && details === undefined && row.answer.details)
+      answer.details = row.answer.details;
     if (row) await ctx.db.patch(row._id, { answer });
     else {
       await scheduleProgress(ctx, room);

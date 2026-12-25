@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**Next up · 3.1 · Private conversation**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phase 2.4 is verified in development. Phase 2.3 still needs the two-phone check.
+**Next up · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -96,9 +96,10 @@ Finish when a server-side run demonstrates a validated tool result, bounded reco
 **Sol’s intelligence · D02, D04–D06, D08, D10**
 Requires verified private sessions and the Mastra runtime. Prototype with synthetic rooms before real participants.
 
-- [ ] **3.1 · Private conversation**
-  - [ ] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information.
-  - [ ] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
+- [x] **3.1 · Private conversation**
+  - [x] Connect [consented text drafts](docs/ai-runtime.md#private-replies) for availability and budget to the room. Local verification used simulated inference.
+  - [x] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verified optional D06 preferences and [four live synthetic cases](docs/ai-runtime.md#development-verification-for-phase-31).
+  - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
 - [ ] **3.2 · Discovery and fairness**
   - [ ] Seed verified Lagos venues. Evaluate Firecrawl against dated menus and opening hours before adopting it.
   - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
@@ -111,7 +112,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-Connect the verified workflows to mobile screens. Reuse the two-device room from 2.3.
+The current room screens are temporary. Start Phase 4 by reviewing fresh mobile design directions with the project owner. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
 - [ ] **4.1 · Landing and onboarding**
   - [ ] Introduce Sol, explain privacy and offer open discovery or an anonymous proposal.

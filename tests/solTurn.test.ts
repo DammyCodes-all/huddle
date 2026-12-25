@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api.js";
 import schema from "../convex/schema.ts";
-import { runTurn } from "../src/server/solTurn.ts";
+import { interpret, runTurn } from "../src/server/solTurn.ts";
 import { models } from "../src/server/benchmark.ts";
 
 const env = {
@@ -258,4 +258,200 @@ test("simulated quota exhaustion leaves typed confirmation available and isolate
     t.query(api.guests.resume, { roomId, session });
   assert.deepEqual((await resume(auth)).answer, answer);
   assert.equal((await resume(other)).answer, null);
+});
+
+test("private inference uses only the current message and keeps an estimate separate from a cap", async () => {
+  const cases = [
+    [
+      "Tuesday after work, around 10.5k",
+      {
+        availability: "Tuesday after work",
+        amount: 10500,
+        limit: "approximate",
+        transportIncluded: null,
+      },
+    ],
+    [
+      "Saturday evening, abeg I no wan spend pass 15k including transport.",
+      {
+        availability: "Saturday evening",
+        amount: 15000,
+        limit: "firm",
+        transportIncluded: true,
+      },
+    ],
+    [
+      "Sunday works.",
+      {
+        availability: "Sunday",
+        amount: null,
+        limit: "unknown",
+        transportIncluded: null,
+      },
+    ],
+    [
+      "Scratch the 18k, ₦11,000 max including transport.",
+      {
+        availability: null,
+        amount: 11000,
+        limit: "firm",
+        transportIncluded: true,
+      },
+    ],
+    [
+      "My budget is flexible",
+      {
+        availability: null,
+        amount: null,
+        limit: "flexible",
+        transportIncluded: null,
+      },
+    ],
+  ] as const;
+  await Promise.all(
+    cases.map(async ([message, draft]) => {
+      let sent: unknown[] = [];
+      const result = await interpret(message, env, async (_, init) => {
+        sent = JSON.parse(String(init?.body)).messages;
+        return respond(draft);
+      });
+      assert.deepEqual(result, draft);
+      assert.deepEqual(sent.slice(1), [{ role: "user", content: message }]);
+    }),
+  );
+});
+test("unsafe suggestions and exhausted quota return to typed input", async () => {
+  const message = "Tuesday morning around 15k";
+  const draft = {
+    availability: "Tuesday morning",
+    amount: 15000,
+    limit: "approximate",
+    transportIncluded: null,
+  };
+  for (const change of [
+    { availability: "Friday" },
+    { limit: "firm" },
+    { amount: 20000 },
+    { transportIncluded: true },
+    { privateHistory: "test" },
+  ]) {
+    assert.equal(
+      await interpret(message, env, async () =>
+        respond({ ...draft, ...change }),
+      ),
+      null,
+    );
+  }
+  assert.equal(
+    await interpret(
+      message,
+      env,
+      async () => new Response(null, { status: 429 }),
+    ),
+    null,
+  );
+});
+test("participant suggestions require an active session and current round, rate limit independently and never save", async () => {
+  const { t, auth, other } = await setup();
+  const args = { ...auth, message: "Saturday morning", consent: true as const };
+  await assert.rejects(t.action(api.solCheck.suggest, { ...args, round: 2 }));
+  await assert.rejects(
+    t.action(api.solCheck.suggest, { ...args, session: "invalid" }),
+  );
+  const first = await t.mutation(internal.guests.beginTurn, auth);
+  assert.ok(first);
+  assert.equal(await t.mutation(internal.guests.beginTurn, auth), null);
+  assert.ok(await t.mutation(internal.guests.beginTurn, other));
+  assert.equal(await t.action(api.solCheck.suggest, args), null);
+  assert.equal(
+    (
+      await t.query(api.guests.resume, {
+        roomId: auth.roomId,
+        session: auth.session,
+      })
+    ).answer,
+    null,
+  );
+});
+
+test("separate costs and negated flexibility require clarification", async () => {
+  for (const [message, amount, limit] of [
+    ["8k for lunch and 3k for transport", 3000, "approximate"],
+    ["My budget is not flexible", null, "flexible"],
+  ] as const) {
+    assert.equal(
+      await interpret(message, env, async () =>
+        respond({ availability: null, amount, limit, transportIncluded: null }),
+      ),
+      null,
+    );
+  }
+});
+test("Sol preserves quoted details and refuses invented needs or inferred origins", async () => {
+  const message = "Saturday, starting from Yaba, going to Lekki. No clubs.";
+  const draft = {
+    availability: "Saturday",
+    amount: null,
+    limit: "unknown",
+    transportIncluded: null,
+  };
+  const suggest = (details: object) =>
+    interpret(message, env, async () => respond({ ...draft, details }));
+  const details = {
+    origin: { text: "Yaba", firm: true },
+    dealBreakers: { text: "No clubs", firm: true },
+  };
+  assert.deepEqual(await suggest(details), { ...draft, details });
+  assert.equal(await suggest({ origin: { text: "Lekki", firm: true } }), null);
+  assert.equal(
+    await suggest({ dietary: { text: "No nuts", firm: true } }),
+    null,
+  );
+  assert.equal(
+    await suggest({ dealBreakers: { text: "No clubs", firm: false } }),
+    null,
+  );
+});
+test("a quoted opening time and exclusion survive incomplete model output", async () => {
+  const draft = await interpret(
+    "Sunday afternoon, around 10k. I love art. No clubs.",
+    env,
+    async () =>
+      respond({
+        availability: null,
+        limit: "approximate",
+        amount: 10000,
+        transportIncluded: false,
+        details: { dealBreakers: { text: "clubs", firm: true } },
+      }),
+  );
+  assert.equal(draft?.availability, "Sunday afternoon");
+  assert.equal(draft?.transportIncluded, null);
+  assert.equal(draft?.details?.dealBreakers?.text, "No clubs");
+});
+
+test("Sol rejects the superseded amount after instead of and keeps travel flexibility separate", async () => {
+  const message = "Saturday, 11k max instead of 18k including transport.";
+  const suggest = (amount: number) =>
+    interpret(message, env, async () =>
+      respond({
+        availability: "Saturday",
+        amount,
+        limit: "firm",
+        transportIncluded: true,
+      }),
+    );
+  assert.equal(await suggest(18000), null);
+  assert.equal((await suggest(11000))?.amount, 11000);
+  assert.equal(
+    await interpret("Sunday, transport is flexible.", env, async () =>
+      respond({
+        availability: "Sunday",
+        amount: null,
+        limit: "flexible",
+        transportIncluded: null,
+      }),
+    ),
+    null,
+  );
 });

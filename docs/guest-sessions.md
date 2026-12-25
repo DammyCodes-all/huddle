@@ -19,7 +19,8 @@ Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cooki
 | join | name, invite | New membership and cookie |
 | connect | — | Read-only room viewer key and expiry |
 | resume | — | Own name, role, phase, round and private answer |
-| save | round, answer | Own availability and budget in whole naira or “flexible” |
+| suggest | round, message, consent set to true | Private draft or null to use the form. Nothing is confirmed. |
+| save | round, answer | Own availability, budget in whole naira or “flexible” and optional details |
 | shared | — | Phase, round, entry status and the last published progress, initially null |
 | closeEntry | round | Host closes entry |
 | issueRecovery | — | Expiring private link |

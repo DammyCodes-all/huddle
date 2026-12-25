@@ -1,7 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { details } from "./details.ts";
 export const reply = v.object({
+  details: v.optional(details),
   availability: v.string(),
   budgetNaira: v.union(v.number(), v.literal("flexible")),
 });
@@ -30,6 +32,7 @@ export default defineSchema({
     sessionHash: v.string(),
     viewerHash: v.optional(v.string()),
     // Private sequencing only. Recovery replaces this credential and cancels pending work.
+    lastInference: v.optional(v.number()),
     turnVersion: v.optional(v.number()),
     pendingTurn: v.optional(v.object({ round: v.number(), id: v.string() })),
     expiresAt: v.number(),

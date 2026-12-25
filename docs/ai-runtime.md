@@ -16,7 +16,7 @@ The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local
 
 The owner confirmed Workers Free, 10,000 Neurons per day and no paid billing. Baseten remains disabled for Sol. Validate credit coverage again before any future trial. The [Mastra turn](../src/server/solTurn.ts) calls Llama first and permits one GPT-OSS attempt after a timeout, network failure, selected 5xx responses or an invalid draft. Each request has a 12-second deadline. HTTP 401, 403 and 429 stop immediately because both models use the same account. The action returns a typed-input signal after failure. No automatic Mastra retries, snapshot storage or tracing are configured.
 
-Run the [internal check](../convex/solCheck.ts) on development with `npx convex run --deployment huddle:dev solCheck:check '{"sample":"missing"}'`. Each run consumes quota. The only accepted inputs are the four fixed examples below. No app screen sends user messages to a provider.
+Run the [internal check](../convex/solCheck.ts) on development with `npx convex run --deployment huddle:dev solCheck:check '{"sample":"missing"}'`. Each run consumes quota. The only accepted inputs are the four fixed examples below. At the time of the Phase 2.4 check, no app screen sent user messages to a provider.
 
 | Sample | Expected behavior | Final hosted run |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Run the [internal check](../convex/solCheck.ts) on development with `npx convex 
 | flexible | Sunday afternoon, “around 10k” | Approximate ₦10,000, asks for a comfortable maximum |
 | correction | Friday night, replace 18k with 11k max including transport | Firm ₦11,000, night, transport included |
 
-All four final runs used Llama once and returned model wording. An earlier tone test produced pressure to stretch a budget. A later backup result weakened a cap and changed the time. The checks now reject conflicting drafts and substitute neutral wording for flagged questions. Example final reply: “Friday works! What budget feels comfortable, including your ride home?” These checks cover the limited fixture vocabulary only. Phase 3.1 still needs consent, broader language support, context isolation and editable confirmation.
+All four final runs used Llama once and returned model wording. An earlier tone test produced pressure to stretch a budget. A later backup result weakened a cap and changed the time. The checks now reject conflicting drafts and substitute neutral wording for flagged questions. Example final reply: “Friday works! What budget feels comfortable, including your ride home?” These checks cover the limited fixture vocabulary only. See the Phase 3.1 work below for the separate user message path.
 
 The guarded action reserves a turn using a private credential version and random ID. Only the current attempt can release its draft. A typed save, superseding turn, expired session, recovery or round change prevents late release. Neither action publishes to the room. [Regression tests](../tests/solTurn.test.ts) cover races, privacy, aborts and a simulated 429 followed by a successful private save. The final local check passed 29 tests and a production build.
 
@@ -91,3 +91,30 @@ npx convex run --deployment huddle:dev benchmark:run '{"model":"oss"}'
 An empty array means credentials are missing or the Cloudflare account ID is malformed. Results contain scenario, score or failure category, elapsed milliseconds and reported tokens. Missing usage stays unknown. Drafts use a shared plain JSON instruction and strict local validation, without vendor-specific schema enforcement. The tool case expects a single venue lookup with only area and activity. It never executes the lookup. The [tests](../tests/benchmark.test.ts) use simulated responses.
 
 Report passes out of five, any unattempted cases, median completed request latency and total reported tokens. A single run is a smoke test. Evaluate conversational tone separately. Do not enable automatic failover from these scores alone. Before any later switch, enforce the same privacy and consent boundaries, remaining budget, one shared retry limit and duplicate-publication protection.
+
+## Private replies
+
+Phase 3.1 covers D05, D06, D07 and D15. In a collecting room, choose **Reply privately**. Use synthetic messages during development. **Send to Sol** requests a draft from Cloudflare Workers AI. **Use the form without AI** skips inference. Editing an existing answer opens its private review directly.
+
+The guest route takes the session from the room cookie. The [Convex action](../convex/solCheck.ts) verifies membership and round before the call and checks the attempt again before releasing the draft. New suggestions have a ten-second cooldown per credential. The [workflow](../src/server/solTurn.ts) sends only the current message and extraction instructions to the provider. It keeps no chat history. The [validator](../src/server/preferences.ts) checks quoted availability, amounts and constraints. Unsupported wording, missing credentials, quota errors or invalid output lead back to the form. Only confirmation saves availability and a maximum including transport or explicit flexibility, along with any optional details.
+
+Try “Saturday evening, around 15k”. The maximum should stay empty until entered. Edit the day on review and verify the maximum stays unchanged. Confirm, reload and check the reply as its owner. Another guest should see only shared room information. Local checks used simulated model replies and a real local Convex instance without provider credentials. Voice belongs to Phase 3.3.
+
+The review offers starting neighbourhood, transport, interests, dietary needs, accessibility and deal-breakers. Edit one field at a time. Clearing the field removes it. Each detail has a firm flag, and deal-breakers are always firm. The model can propose exact quotes from the current message. Review these before saving. A location mentioned only as a destination must never become a starting neighbourhood.
+
+### Development verification for Phase 3.1
+
+A mobile Chromium run on local Convex exercised all six fields, typed fallback, keyboard input, reduced motion, touch and a throttled connection. After reload, an interest edit preserved the ₦16,000 maximum. The suggestion in that browser test was simulated.
+
+On hosted development Convex, the first live Cloudflare run dropped an opening day and shortened “No clubs” to “clubs”. Added a regression for both omissions and for missing transport information. The action never saved the synthetic drafts. Test rooms were closed to entry and sessions signed out.
+
+All four live synthetic cases returned the expected drafts on the repeat run through `solCheck:suggest`.
+
+| Message | Observed |
+| --- | --- |
+| Saturday evening, abeg I no wan spend pass 15k including transport. | Saturday evening, firm ₦15,000 including transport |
+| Sunday afternoon, around 10k. I love art. No clubs. | Sunday afternoon, approximate ₦10,000, unknown transport, flexible art preference, firm exclusion of clubs |
+| Friday after work, starting from Yaba. I need step-free access. | Friday after work, unknown budget, Yaba origin and firm step-free access |
+| Saturday morning. Scratch the 18k, 11k max including transport. | Saturday morning, corrected firm ₦11,000 including transport |
+
+The private answer remained empty after all four suggestions. These checks cover specific phrases. Review is required for every draft.
