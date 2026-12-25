@@ -8,6 +8,7 @@
     "allowJs": true,
     "allowImportingTsExtensions": true,
     "strict": true,
+    "types": ["node"],
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "skipLibCheck": true,

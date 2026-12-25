@@ -2,6 +2,7 @@ import { scheduleProgress } from "./batches.ts";
 import { ConvexError, v } from "convex/values";
 import {
   mutation,
+  internalMutation,
   query,
   type QueryCtx,
   type MutationCtx,
@@ -241,11 +242,43 @@ export const watch = query({
     };
   },
 });
+// Compare-and-swap before inference and before releasing a private draft.
+// No model response can write a confirmed reply or a shared snapshot.
+export const beginTurn = internalMutation({
+  args: { ...access, version: v.number() },
+  returns: v.union(v.null(), v.string()),
+  handler: async (ctx, args) => {
+    const { credential } = await verify(ctx, args);
+    if ((credential.turnVersion ?? 0) !== args.version) return null;
+    const id = mint();
+    await ctx.db.patch(credential._id, {
+      turnVersion: args.version + 1,
+      pendingTurn: { round: args.round, id },
+    });
+    return id;
+  },
+});
+export const finishTurn = internalMutation({
+  args: { ...access, id: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const { credential } = await verify(ctx, args);
+    const pending = credential.pendingTurn;
+    if (!pending || pending.round !== args.round || pending.id !== args.id)
+      return false;
+    await ctx.db.patch(credential._id, { pendingTurn: undefined });
+    return true;
+  },
+});
 export const save = mutation({
   args: { ...access, answer: reply },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { room, member } = await verify(ctx, args);
+    const { room, member, credential } = await verify(ctx, args);
+    await ctx.db.patch(credential._id, {
+      turnVersion: (credential.turnVersion ?? 0) + 1,
+      pendingTurn: undefined,
+    });
     const { availability, budgetNaira } = args.answer;
     if (
       budgetNaira !== "flexible" &&
