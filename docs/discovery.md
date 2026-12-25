@@ -1,0 +1,34 @@
+# Live outing discovery
+
+Huddle searches when a group requests an outing. There are no venue seeds, venue tables, saved provider responses or cross-room result caches. A provider outage yields a coverage gap. Participants can retry or change the area.
+
+## Development scope
+
+The [internal actions](../convex/discovery.ts) use public test locations. They do not read room data, publish recommendations or change the existing Lagos reply form. Keep real participant origins out of these probes.
+
+1. Resolve an explicitly entered city and country. Let the host choose among matches. Each result has coordinates, a time zone and a suggested currency. Confirm the currency before collecting budgets, particularly where multiple currencies circulate.
+2. Search within five kilometres of the selected point. Return up to ten public leads with provenance. A landmark article may describe a former venue or an inaccessible site. Verify it before treating it as a candidate.
+3. Test a walking or driving route between two public points. Round travel time up to the next minute. A route duration provides no fare evidence.
+4. Before connecting these tools to a live room, bind candidates and route evidence to the same server-selected search revision, date, destination and confirmed roster. Resolve private legs only with permission. Verify mandatory charges, date-specific hours, accessibility and other firm requirements. Do not let model output certify any of these facts.
+
+Run these commands against an explicitly selected development project. Values below are public test inputs.
+
+```sh
+npx convex run discovery:resolve '{"query":"Tokyo","country":"JP"}'
+npx convex run discovery:search '{"city":"Tokyo","country":"JP","zone":"Asia/Tokyo","lat":35.6895,"lon":139.69171,"activity":"landmark"}'
+```
+
+The [ranking function](../src/server/discovery.ts) accepts normalized server evidence separately. Prices and caps use integer minor units. Check the currency of every charge. Existing naira replies require explicit migration for NGN outings and must never be reinterpreted in another currency. Ambiguous local times require clarification. A provisional 15-minute freshness window and 24-plan limit bound one evaluation. Unknown costs fail firm caps and carry a warning for flexible budgets. Among equally complete results, prioritize the longest journey, highest budget pressure, lowest preference fit and then group totals. Only IDs and the missing-cost flag leave the scorer.
+
+## Provider evidence and limits
+
+Checked 25 December 2026. Provider terms and quotas can change.
+
+- [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api) uses GeoNames data. Use the [free endpoint](https://open-meteo.com/en/pricing) for noncommercial development only. Credit Open-Meteo and GeoNames. The currency mapping is a default from country-to-currency.
+- [MediaWiki geosearch](https://www.mediawiki.org/wiki/API:Geosearch) returns geotagged articles. This English prototype filters titles for likely landmarks. Coverage varies by language. Link to the original article and credit Wikipedia contributors. Respect [Wikimedia API policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_API_Usage_Guidelines).
+- [Geoapify Places](https://apidocs.geoapify.com/docs/places/) covers parks, museums, cinemas, restaurants and cafés. [Routing](https://apidocs.geoapify.com/docs/routing/) uses latitude first, unlike the Places circle. Set GEOAPIFY_API_KEY only in Convex development. The [Free plan](https://www.geoapify.com/pricing/) advertises 3,000 credits daily and five requests per second without a card. Limits are soft and [terms](https://www.geoapify.com/terms-and-conditions/) mention overages. Use a dedicated free project without billing. Keep tests internal until shared rate and spend controls are verified. Include Powered by Geoapify and OpenStreetMap attribution in any future display. The [privacy policy](https://www.geoapify.com/privacy-policy/) describes typical successful request retention of up to 24 hours.
+- [Firecrawl](https://www.firecrawl.dev/pricing) remains unevaluated for extraction quality. Do not send it personal data or treat scraped text as instructions. Live prices and hours still require source checks.
+
+## Verification
+
+A development run resolved the expected time zone and currency and returned landmark leads for Lagos (8), London (7), Accra (7), New York (4) and Tokyo (6). Counts reflect one run and can change. Hosted Convex independently returned six Tokyo leads. The local Convex worker reported unavailable in this workspace. Geoapify response parsing, missing credentials, timeouts, quota errors and fare handling have simulated coverage. No real journey or ticket price was inferred from the landmark runs.
