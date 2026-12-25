@@ -11,9 +11,9 @@
 - **Partner stack:** convex, mastra
 - **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and a local Node action
 - **Auth:** room-scoped guest sessions and one-use recovery
-- **AI models:** none
+- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic benchmark only)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-24T16:13:21Z
+- **Last updated:** 2026-12-25T14:38:33Z
 
 ## Partner evidence
 
@@ -65,3 +65,8 @@ Compared inference providers in `docs/ai-runtime.md`. No live model calls or hos
 
 Deployed the internal Mastra check and three-model benchmark to Convex development. All five synthetic runtime checks passed on the hosted deployment.
 Verified that missing credentials prevent inference. No live model scores yet (`convex/benchmark.ts`, `src/server/benchmark.ts`, `tests/benchmark.test.ts`).
+
+### 2026-12-25 - a6f320f
+
+Compared two Cloudflare models on synthetic cases from a Convex development action on December 24. Each passed 14 of 15 revised checks. Llama had the lower median latency. Baseten authentication failed, leaving Muse unscored.
+Recorded the original and revised scores in `docs/model-benchmark.md` and `docs/model-benchmark.csv` with grading in `src/server/benchmark.ts`. No participant traffic.
