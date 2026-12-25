@@ -10,6 +10,13 @@ import { useQuery, useConvexConnectionState } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import {
+  categories,
+  questions,
+  defaultFirm,
+  type Details,
+  type Category,
+} from "../details";
 import s from "./room.module.css";
 
 const icons = {
@@ -308,7 +315,7 @@ function Room({ me }: { me: Identity }) {
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
   const [step, setStep] = useState<
-    "sol" | "room" | "time" | "budget" | "review"
+    "detail" | "sol" | "room" | "time" | "budget" | "review"
   >("room");
   const [availability, setTime] = useState(me.answer?.availability ?? "");
   const [amount, setAmount] = useState(
@@ -319,6 +326,17 @@ function Room({ me }: { me: Identity }) {
   const [flexible, setFlexible] = useState(
     me.answer?.budgetNaira === "flexible",
   );
+  const [details, setDetails] = useState<Details>({});
+  const [category, setCategory] = useState<Category>("origin");
+  const [description, setDescription] = useState("");
+  const [firm, setFirm] = useState(false);
+  function editDetail(key: Category) {
+    setCategory(key);
+    setDescription(details[key]?.text ?? "");
+    setFirm(details[key]?.firm ?? defaultFirm(key));
+    setError("");
+    setStep("detail");
+  }
   const [saved, setSaved] = useState(me.answer);
   const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
@@ -330,6 +348,7 @@ function Room({ me }: { me: Identity }) {
     setMessage("");
     setError("");
     setRecovery("");
+    setDetails(saved?.details ?? {});
     setTime(saved?.availability ?? "");
     setAmount(
       typeof saved?.budgetNaira === "number" ? String(saved.budgetNaira) : "",
@@ -362,6 +381,7 @@ function Room({ me }: { me: Identity }) {
     const { availability, limit, amount, transportIncluded } = draft;
     const ready =
       limit === "flexible" || (limit === "firm" && transportIncluded === true);
+    setDetails(draft.details ?? {});
     setTime(availability ?? "");
     setFlexible(limit === "flexible");
     setCompleteBudget(ready);
@@ -440,14 +460,26 @@ function Room({ me }: { me: Identity }) {
       setCompleteBudget(true);
       setHint("");
       setStep("review");
+    } else if (step === "detail") {
+      const changed = { ...details };
+      if (description.trim())
+        changed[category] = { text: description.trim(), firm };
+      else delete changed[category];
+      setDetails(changed);
+      setStep("review");
     } else if (step === "review")
       void perform(async () => {
+        const answer = {
+          availability: availability.trim(),
+          budgetNaira: budget as number | "flexible",
+          details,
+        };
         await send("save", {
           roomId,
           round,
-          answer: { availability: availability.trim(), budgetNaira: budget },
+          answer,
         });
-        setSaved({ availability: availability.trim(), budgetNaira: budget });
+        setSaved(answer);
         setStep("room");
         setMessage("Your private reply is saved.");
       });
@@ -604,7 +636,32 @@ function Room({ me }: { me: Identity }) {
             </span>
             <span>Sol</span>
           </div>
-          {step === "sol" ? (
+          {step === "detail" ? (
+            <>
+              <h2>{questions[category][0]}</h2>
+              <label>
+                {questions[category][1]}
+                <input
+                  maxLength={160}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </label>
+              {category === "dealBreakers" ? (
+                <p>These are always firm.</p>
+              ) : (
+                <label className={s.check}>
+                  <input
+                    type="checkbox"
+                    checked={firm}
+                    onChange={(e) => setFirm(e.target.checked)}
+                  />
+                  This is a firm requirement
+                </label>
+              )}
+              <p>Clear the field to remove it. Only you see this answer.</p>
+            </>
+          ) : step === "sol" ? (
             <>
               <h2>What works for you?</h2>
               <p>
@@ -708,6 +765,28 @@ function Room({ me }: { me: Identity }) {
                   </button>
                 </dd>
               </dl>
+              <h3>Anything else? (optional)</h3>
+              <p>Tap a detail to add or change it.</p>
+              {categories.map((key) => (
+                <button
+                  className={s.detail}
+                  type="button"
+                  key={key}
+                  disabled={pending}
+                  onClick={() => editDetail(key)}
+                >
+                  <span>
+                    {questions[key][0]}
+                    {details[key] && (
+                      <small>
+                        {details[key].text} ·{" "}
+                        {details[key].firm ? "Firm" : "Flexible"}
+                      </small>
+                    )}
+                  </span>
+                  <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
+                </button>
+              ))}
             </>
           )}
           <Action pending={pending || !editable}>
@@ -736,7 +815,13 @@ function Room({ me }: { me: Identity }) {
             className={s.text}
             disabled={pending}
             onClick={() => {
-              setStep(step === "budget" && !editing ? "time" : "room");
+              setStep(
+                step === "detail"
+                  ? "review"
+                  : step === "budget" && !editing
+                    ? "time"
+                    : "room",
+              );
               setMessage("");
               setError("");
               setNote("");

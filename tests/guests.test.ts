@@ -244,3 +244,38 @@ test("concurrent applicants compete for a single final place", async () => {
     12,
   );
 });
+test("private optional details survive edits without changing a cap or appearing in the room", async () => {
+  const { t, host, member } = await setup();
+  const details = {
+    interests: { text: "Art", firm: false },
+    origin: { text: "Yaba", firm: true },
+    dealBreakers: { text: "No clubs", firm: true },
+  };
+  const save = () =>
+    t.mutation(guest.save, {
+      ...member,
+      round: 1,
+      answer: { ...answer, details },
+    });
+  await save();
+  details.interests.text = "Music";
+  await save();
+  assert.deepEqual((await t.query(guest.resume, member)).answer, {
+    ...answer,
+    details,
+  });
+  assert.equal((await t.query(guest.resume, host)).answer, null);
+  assert.doesNotMatch(
+    JSON.stringify(await t.query(guest.shared, host)),
+    /Music|Yaba|clubs|details/,
+  );
+  details.dealBreakers.firm = false;
+  await assert.rejects(save());
+  details.dealBreakers.firm = true;
+  details.origin.text = "x".repeat(161);
+  await assert.rejects(save());
+  assert.equal(
+    (await t.query(guest.resume, member)).answer?.details?.origin?.text,
+    "Yaba",
+  );
+});

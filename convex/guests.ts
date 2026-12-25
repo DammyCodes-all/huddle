@@ -294,7 +294,18 @@ export const save = mutation({
       (!Number.isSafeInteger(budgetNaira) || budgetNaira < 0)
     )
       throw new ConvexError("Invalid budget");
-    const answer = { availability: clean(availability, 160), budgetNaira };
+    const details = args.answer.details;
+    if (details)
+      for (const [key, item] of Object.entries(details)) {
+        if (!item || (key === "dealBreakers" && !item.firm))
+          throw new ConvexError("Invalid preference");
+        item.text = clean(item.text, 160);
+      }
+    const answer = {
+      availability: clean(availability, 160),
+      budgetNaira,
+      ...(details && Object.keys(details).length ? { details } : {}),
+    };
     const row = await ctx.db
       .query("privateReplies")
       .withIndex("by_member_round", (q) =>

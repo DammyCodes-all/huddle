@@ -167,6 +167,7 @@ export async function POST(request: NextRequest) {
           answer: {
             availability: answer.availability,
             budgetNaira: answer.budgetNaira,
+            details: answer.details,
           },
         });
         break;

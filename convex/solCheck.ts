@@ -1,5 +1,6 @@
 "use node";
 import type { Preferences } from "../src/server/preferences.ts";
+import { details } from "./details.ts";
 import { action, internalAction } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
 import { v } from "convex/values";
@@ -79,6 +80,7 @@ export const suggest = action({
   returns: v.union(
     v.null(),
     v.object({
+      details: v.optional(details),
       availability: v.union(v.null(), v.string()),
       amount: v.union(v.null(), v.number()),
       limit: v.union(

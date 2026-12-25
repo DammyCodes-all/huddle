@@ -1,7 +1,9 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+import { details } from "./details.ts";
 export const reply = v.object({
+  details: v.optional(details),
   availability: v.string(),
   budgetNaira: v.union(v.number(), v.literal("flexible")),
 });

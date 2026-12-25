@@ -387,3 +387,45 @@ test("separate costs and negated flexibility require clarification", async () =>
     );
   }
 });
+test("Sol preserves quoted details and refuses invented needs or inferred origins", async () => {
+  const message = "Saturday, starting from Yaba, going to Lekki. No clubs.";
+  const draft = {
+    availability: "Saturday",
+    amount: null,
+    limit: "unknown",
+    transportIncluded: null,
+  };
+  const suggest = (details: object) =>
+    interpret(message, env, async () => respond({ ...draft, details }));
+  const details = {
+    origin: { text: "Yaba", firm: true },
+    dealBreakers: { text: "No clubs", firm: true },
+  };
+  assert.deepEqual(await suggest(details), { ...draft, details });
+  assert.equal(await suggest({ origin: { text: "Lekki", firm: true } }), null);
+  assert.equal(
+    await suggest({ dietary: { text: "No nuts", firm: true } }),
+    null,
+  );
+  assert.equal(
+    await suggest({ dealBreakers: { text: "No clubs", firm: false } }),
+    null,
+  );
+});
+test("a quoted opening time and exclusion survive incomplete model output", async () => {
+  const draft = await interpret(
+    "Sunday afternoon, around 10k. I love art. No clubs.",
+    env,
+    async () =>
+      respond({
+        availability: null,
+        limit: "approximate",
+        amount: 10000,
+        transportIncluded: false,
+        details: { dealBreakers: { text: "clubs", firm: true } },
+      }),
+  );
+  assert.equal(draft?.availability, "Sunday afternoon");
+  assert.equal(draft?.transportIncluded, null);
+  assert.equal(draft?.details?.dealBreakers?.text, "No clubs");
+});

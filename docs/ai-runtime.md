@@ -96,6 +96,25 @@ Report passes out of five, any unattempted cases, median completed request laten
 
 Phase 3.1 covers D05, D06, D07 and D15. In a collecting room, choose **Reply privately**. Use synthetic messages during development. **Send to Sol** requests a draft from Cloudflare Workers AI. **Use the form without AI** skips inference. Editing an existing answer opens its private review directly.
 
-The guest route takes the session from the room cookie. The [Convex action](../convex/solCheck.ts) verifies membership and round before the call and checks the attempt again before releasing the draft. New suggestions have a ten-second cooldown per credential. The [workflow](../src/server/solTurn.ts) sends only the current message and extraction instructions to the provider. It keeps no chat history. The [validator](../src/server/preferences.ts) checks quoted availability, amounts and constraints. Unsupported wording, missing credentials, quota errors or invalid output lead back to the form. Only confirmation saves availability and a maximum including transport or explicit flexibility.
+The guest route takes the session from the room cookie. The [Convex action](../convex/solCheck.ts) verifies membership and round before the call and checks the attempt again before releasing the draft. New suggestions have a ten-second cooldown per credential. The [workflow](../src/server/solTurn.ts) sends only the current message and extraction instructions to the provider. It keeps no chat history. The [validator](../src/server/preferences.ts) checks quoted availability, amounts and constraints. Unsupported wording, missing credentials, quota errors or invalid output lead back to the form. Only confirmation saves availability and a maximum including transport or explicit flexibility, along with any optional details.
 
-Try “Saturday evening, around 15k”. The maximum should stay empty until entered. Edit the day on review and verify the maximum stays unchanged. Confirm, reload and check the reply as its owner. Another guest should see only shared room information. Local checks used simulated model replies and a real local Convex instance without provider credentials. Live provider verification of this path, optional preferences and voice remain open.
+Try “Saturday evening, around 15k”. The maximum should stay empty until entered. Edit the day on review and verify the maximum stays unchanged. Confirm, reload and check the reply as its owner. Another guest should see only shared room information. Local checks used simulated model replies and a real local Convex instance without provider credentials. Voice belongs to Phase 3.3.
+
+The review offers starting neighbourhood, transport, interests, dietary needs, accessibility and deal-breakers. Edit one field at a time. Clearing the field removes it. Each detail has a firm flag, and deal-breakers are always firm. The model can propose exact quotes from the current message. Review these before saving. A location mentioned only as a destination must never become a starting neighbourhood.
+
+### Development verification for Phase 3.1
+
+A mobile Chromium run on local Convex exercised all six fields, typed fallback, keyboard input, reduced motion, touch and a throttled connection. After reload, an interest edit preserved the ₦16,000 maximum. The suggestion in that browser test was simulated.
+
+On hosted development Convex, the first live Cloudflare run dropped an opening day and shortened “No clubs” to “clubs”. Added a regression for both omissions and for missing transport information. The action never saved the synthetic drafts. Test rooms were closed to entry and sessions signed out.
+
+All four live synthetic cases returned the expected drafts on the repeat run through `solCheck:suggest`.
+
+| Message | Observed |
+| --- | --- |
+| Saturday evening, abeg I no wan spend pass 15k including transport. | Saturday evening, firm ₦15,000 including transport |
+| Sunday afternoon, around 10k. I love art. No clubs. | Sunday afternoon, approximate ₦10,000, unknown transport, flexible art preference, firm exclusion of clubs |
+| Friday after work, starting from Yaba. I need step-free access. | Friday after work, unknown budget, Yaba origin and firm step-free access |
+| Saturday morning. Scratch the 18k, 11k max including transport. | Saturday morning, corrected firm ₦11,000 including transport |
+
+The private answer remained empty after all four suggestions. These checks cover specific phrases. Review is required for every draft.

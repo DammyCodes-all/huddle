@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**In progress · 3.1 · Private conversation**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phase 2.4 is verified in development. Phase 2.3 still needs the two-phone check.
+**Next up · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -96,9 +96,9 @@ Finish when a server-side run demonstrates a validated tool result, bounded reco
 **Sol’s intelligence · D02, D04–D06, D08, D10**
 Requires verified private sessions and the Mastra runtime. Prototype with synthetic rooms before real participants.
 
-- [ ] **3.1 · Private conversation**
+- [x] **3.1 · Private conversation**
   - [x] Connect [consented text drafts](docs/ai-runtime.md#private-replies) for availability and budget to the room. Local verification used simulated inference.
-  - [ ] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verify the new message path with live synthetic inputs and cover optional D06 preferences.
+  - [x] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verified optional D06 preferences and [four live synthetic cases](docs/ai-runtime.md#development-verification-for-phase-31).
   - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
 - [ ] **3.2 · Discovery and fairness**
   - [ ] Seed verified Lagos venues. Evaluate Firecrawl against dated menus and opening hours before adopting it.

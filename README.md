@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 3.1 in progress.** Choose Reply privately to try [Sol’s draft](docs/ai-runtime.md#private-replies) or use the form without AI. Use synthetic data only.
+**Build Break Week 3 · Phase 3.1 verified in development.** Choose Reply privately to try [Sol’s draft](docs/ai-runtime.md#private-replies) or use the form without AI. Use synthetic data only.
 
 The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local and development Convex. See the [three-model benchmark setup](docs/ai-runtime.md#set-up-the-three-model-benchmark).
 
