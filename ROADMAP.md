@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**Next up · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
+**In progress · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -101,7 +101,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verified optional D06 preferences and [four live synthetic cases](docs/ai-runtime.md#development-verification-for-phase-31).
   - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
 - [ ] **3.2 · Discovery and fairness**
-  - [ ] Seed verified Lagos venues. Evaluate Firecrawl against dated menus and opening hours before adopting it.
+  - [ ] Query live providers without storing venues. Evaluate sources for prices and opening hours before adopting them.
   - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
   - [ ] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**

@@ -86,11 +86,11 @@ An original animated mascot greets friends, helps them answer questions, keeps t
 
 **Check** · Declining an option must never trigger public mascot feedback.
 
-## D08 · Start testing in Lagos
+## D08 · Discover outings worldwide
 
-Design for different cities, currencies and time zones. Begin with Lagos and expand where venue, price and travel information is reliable. Clearly label estimates and gaps in coverage.
+Design for different cities, currencies and time zones. Resolve the outing location dynamically. Use live results only and disclose missing price or travel coverage. Never maintain a venue catalogue. Clearly label estimates and gaps in coverage.
 
-**Check** · Check NGN, Lagos time and missing travel coverage.
+**Check** · Test Lagos, London, Accra, New York and Tokyo, including missing travel coverage.
 
 ## D16 · Keep the first release focused
 

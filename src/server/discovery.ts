@@ -1,10 +1,16 @@
+import { elapsed, localDay, location } from "./location.ts";
 import { z } from "zod";
 
 // Private server inputs only. The planner can select IDs from a trusted pool.
-// Times are minutes from midnight in Africa/Lagos. Money is integer kobo.
+// Times are local wall minutes. All costs use the outing currency’s minor units.
 const id = z.string().regex(/^[a-z0-9_-]{1,64}$/);
 const minute = z.int().min(0).max(1440);
-const price = z.int().nonnegative().nullable();
+const price = z
+  .strictObject({
+    currency: z.string().length(3),
+    minor: z.int().nonnegative(),
+  })
+  .nullable();
 const leg = z.strictObject({ minutes: minute, fare: price });
 const plan = z.strictObject({
   id,
@@ -25,33 +31,35 @@ const plan = z.strictObject({
   ),
 });
 export type Plan = z.infer<typeof plan>;
-export type Venue = {
-  name: string;
-  source: string;
-  checked: string;
-  // Reviewed standard adult admission only. No ticketed events or optional extras.
-  admission: number | null;
-  hours: Partial<Record<number, readonly [number, number]>>;
-};
+const venueEvidence = z.strictObject({
+  revision: id,
+  source: z.url({ protocol: /^https$/ }),
+  checked: z.int().nonnegative(),
+  admission: price,
+  day: z.iso.date(),
+  hours: z.tuple([minute, minute]).nullable(),
+});
+export type Venue = z.infer<typeof venueEvidence>;
 const group = z.strictObject({
   revision: id,
   day: z.iso.date(),
-  today: z.iso.date(),
+  place: location,
   members: z.record(
     id,
     z.strictObject({
       from: minute,
       until: minute,
-      budgetNaira: z.union([z.int().nonnegative(), z.literal("flexible")]),
+      budgetMinor: z.union([z.int().nonnegative(), z.literal("flexible")]),
     }),
   ),
 });
-export type Group = z.infer<typeof group>;
+export type Group = z.input<typeof group>;
 
 function evaluate(
   candidate: Plan,
   room: Group,
-  catalogue: ReadonlyMap<string, Venue>,
+  evidence: ReadonlyMap<string, Venue>,
+  now: number,
 ) {
   const people = Object.entries(room.members);
   const { stops, journeys } = candidate;
@@ -60,27 +68,29 @@ function evaluate(
     Object.keys(journeys).length !== people.length
   )
     return;
-  const weekday = new Date(room.day).getUTCDay();
+  const place = location.parse(room.place);
+  if (!place) return;
+  const at = (minute: number) => elapsed(room.day, place.zone, minute);
+  const schedule = [];
   let admission = 0,
     gap = false;
   for (const stop of stops) {
-    const venue = catalogue.get(stop.venue);
-    const hours = venue?.hours[weekday];
+    const venue = venueEvidence.safeParse(evidence.get(stop.venue)).data;
     if (
-      !venue ||
-      !hours ||
-      !venue.source.startsWith("https://") ||
-      !z.iso.date().safeParse(venue.checked).success ||
-      venue.checked > room.today ||
-      Date.parse(room.day) - Date.parse(venue.checked) > 30 * 86400000 ||
-      stop.start < hours[0] ||
-      stop.start + stop.duration > hours[1]
+      !venue?.hours ||
+      venue.revision !== room.revision ||
+      venue.day !== room.day ||
+      venue.checked > now ||
+      now - venue.checked > 15 * 60_000
     )
       return;
+    const start = at(stop.start);
+    const end = start + stop.duration;
+    if (start < at(venue.hours[0]) || end > at(venue.hours[1])) return;
+    schedule.push({ start, end });
     if (venue.admission === null) gap = true;
-    else if (!Number.isSafeInteger(venue.admission) || venue.admission < 0)
-      return;
-    else admission += venue.admission;
+    else if (venue.admission.currency !== place.currency) return;
+    else admission += venue.admission.minor;
   }
   let missing = false,
     longest = 0,
@@ -90,8 +100,13 @@ function evaluate(
     fit = 0;
   for (const [key, person] of people) {
     const journey = journeys[key];
-    if (!journey || journey.legs.length !== stops.length + 1) return;
-    let time = person.from,
+    if (
+      !Object.hasOwn(journeys, key) ||
+      !journey ||
+      journey.legs.length !== stops.length + 1
+    )
+      return;
+    let time = at(person.from),
       cost = admission,
       unknown = gap,
       minutes = 0;
@@ -99,16 +114,17 @@ function evaluate(
       minutes += leg.minutes;
       time += leg.minutes;
       if (leg.fare === null) unknown = true;
-      else cost += leg.fare;
-      const stop = stops[i];
+      else if (leg.fare.currency !== place.currency) return;
+      else cost += leg.fare.minor;
+      const stop = schedule[i];
       if (stop) {
         if (time > stop.start) return;
-        time = stop.start + stop.duration;
+        time = stop.end;
       }
     }
-    if (time > person.until || !Number.isSafeInteger(cost)) return;
-    if (person.budgetNaira !== "flexible") {
-      const cap = person.budgetNaira * 100;
+    if (time > at(person.until) || !Number.isSafeInteger(cost)) return;
+    if (person.budgetMinor !== "flexible") {
+      const cap = person.budgetMinor;
       if (unknown || !Number.isSafeInteger(cap) || cost > cap) return;
       pressure = Math.max(pressure, cap === 0 ? 0 : cost / cap);
     }
@@ -133,11 +149,21 @@ function evaluate(
 // Never expose participant data, rejection reasons or scores to the planner.
 export function shortlist(
   room: Group,
-  catalogue: ReadonlyMap<string, Venue>,
+  evidence: ReadonlyMap<string, Venue>,
+  now: number,
   pool: readonly Plan[],
 ) {
   const parsed = group.safeParse(room);
-  if (!parsed.success || room.day < room.today || pool.length > 24) return [];
+  if (
+    !parsed.success ||
+    !parsed.data.place ||
+    !Number.isSafeInteger(now) ||
+    now < 0 ||
+    now > 8640000000000000 ||
+    room.day < localDay(parsed.data.place.zone, now) ||
+    pool.length > 24
+  )
+    return [];
   const count = Object.keys(room.members).length;
   if (count < 2 || count > 12) return [];
   const seen = new Set<string>();
@@ -147,8 +173,13 @@ export function shortlist(
     if (!candidate) continue;
     if (seen.has(candidate.id)) return [];
     seen.add(candidate.id);
-    const score = evaluate(candidate, room, catalogue);
-    if (score) approved.push(score);
+    try {
+      const score = evaluate(candidate, room, evidence, now);
+      if (score) approved.push(score);
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+      // The local time falls in a clock transition.
+    }
   }
   return approved
     .sort(
