@@ -429,3 +429,29 @@ test("a quoted opening time and exclusion survive incomplete model output", asyn
   assert.equal(draft?.transportIncluded, null);
   assert.equal(draft?.details?.dealBreakers?.text, "No clubs");
 });
+
+test("Sol rejects the superseded amount after instead of and keeps travel flexibility separate", async () => {
+  const message = "Saturday, 11k max instead of 18k including transport.";
+  const suggest = (amount: number) =>
+    interpret(message, env, async () =>
+      respond({
+        availability: "Saturday",
+        amount,
+        limit: "firm",
+        transportIncluded: true,
+      }),
+    );
+  assert.equal(await suggest(18000), null);
+  assert.equal((await suggest(11000))?.amount, 11000);
+  assert.equal(
+    await interpret("Sunday, transport is flexible.", env, async () =>
+      respond({
+        availability: "Sunday",
+        amount: null,
+        limit: "flexible",
+        transportIncluded: null,
+      }),
+    ),
+    null,
+  );
+});

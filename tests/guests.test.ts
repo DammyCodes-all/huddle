@@ -279,3 +279,18 @@ test("private optional details survive edits without changing a cap or appearing
     "Yaba",
   );
 });
+
+test("legacy saves retain private requirements while an explicit reset clears them", async () => {
+  const { t, member } = await setup();
+  const details = { dietary: { text: "No nuts", firm: true } };
+  const save = (value: typeof answer & { details?: typeof details | {} }) =>
+    t.mutation(guest.save, { ...member, round: 1, answer: value });
+  await save({ ...answer, details });
+  await save({ ...answer, availability: "Sunday" });
+  assert.deepEqual(
+    (await t.query(guest.resume, member)).answer?.details,
+    details,
+  );
+  await save({ ...answer, details: {} });
+  assert.deepEqual((await t.query(guest.resume, member)).answer, answer);
+});

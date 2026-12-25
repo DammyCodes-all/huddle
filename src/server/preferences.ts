@@ -68,17 +68,30 @@ export function extract(
       !/\b(scratch|instead|actually|i mean)\b/i.test(message))
   )
     return;
-  const last = figures.at(-1);
-  if (last) {
+  // In "11k instead of 18k" the second amount is the rejected one.
+  const between =
+    figures.length === 2
+      ? message.slice(
+          figures[0]!.index + figures[0]![0].length,
+          figures[1]!.index,
+        )
+      : "";
+  const selected = /\binstead of\b/i.test(between)
+    ? figures[0]
+    : figures.at(-1);
+  if (selected) {
     const expected =
-      Number(last[1]!.replaceAll(",", "") + (last[2] ?? "")) *
-      (/^(k|thousand)$/i.test(last[3] ?? "") ? 1000 : 1);
+      Number(selected[1]!.replaceAll(",", "") + (selected[2] ?? "")) *
+      (/^(k|thousand)$/i.test(selected[3] ?? "") ? 1000 : 1);
     if (amount !== expected) return;
   } else if (amount !== null) return;
   if (amount === null) {
     if (
       limit === "flexible" &&
-      (!/\b(flexible|no (?:budget )?limit)\b/i.test(message) ||
+      ((!/\b(?:budget(?: is|’s|'s)? flexible|flexible (?:budget|on (?:my |the )?budget)|no budget limit)\b/i.test(
+        message,
+      ) &&
+        !/^(?:i(?: am|['’]m) )?flexible[.!]?$/i.test(message.trim())) ||
         /\b(not|isn.t|never|time is flexible|dates? (?:is|are) flexible)\b/i.test(
           message,
         ))

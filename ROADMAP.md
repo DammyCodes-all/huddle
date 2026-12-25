@@ -112,7 +112,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-Connect the verified workflows to mobile screens. Reuse the two-device room from 2.3.
+The current room screens are temporary. Start Phase 4 by reviewing fresh mobile design directions with the project owner. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
 - [ ] **4.1 · Landing and onboarding**
   - [ ] Introduce Sol, explain privacy and offer open discovery or an anonymous proposal.

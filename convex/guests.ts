@@ -312,6 +312,9 @@ export const save = mutation({
         q.eq("memberId", member._id).eq("round", room.round),
       )
       .unique();
+    // Older forms omit details entirely. Only an explicit empty object clears them.
+    if (row && details === undefined && row.answer.details)
+      answer.details = row.answer.details;
     if (row) await ctx.db.patch(row._id, { answer });
     else {
       await scheduleProgress(ctx, room);
