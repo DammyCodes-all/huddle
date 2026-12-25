@@ -29,6 +29,9 @@ export default defineSchema({
     memberId: v.id("members"),
     sessionHash: v.string(),
     viewerHash: v.optional(v.string()),
+    // Private sequencing only. Recovery replaces this credential and cancels pending work.
+    turnVersion: v.optional(v.number()),
+    pendingTurn: v.optional(v.object({ round: v.number(), id: v.string() })),
     expiresAt: v.number(),
     recoveryHash: v.optional(v.string()),
     recoveryExpiresAt: v.optional(v.number()),
