@@ -103,6 +103,24 @@ export async function POST(request: NextRequest) {
     if (!session) return fail(403);
     const auth = { roomId, session };
     switch (op) {
+      case "suggest": {
+        if (
+          data.consent !== true ||
+          typeof data.message !== "string" ||
+          data.message.length > 480 ||
+          !Number.isSafeInteger(round)
+        )
+          return fail(400);
+        return NextResponse.json(
+          await db.action(api.solCheck.suggest, {
+            ...auth,
+            round,
+            message: data.message,
+            consent: true,
+          }),
+          { headers },
+        );
+      }
       case "connect":
         return NextResponse.json(await db.mutation(guests.connect, auth), {
           headers,

@@ -64,7 +64,7 @@ async function send<T>(op: string, data: object): Promise<T> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ op, ...data }),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(op === "suggest" ? 30000 : 12000),
   });
   if (!response.ok) throw new RequestError(response.status);
   return response.json();
@@ -211,7 +211,7 @@ export default function Huddle() {
           {loading ? (
             <p role="status">Opening your room…</p>
           ) : me ? (
-            <Room me={me} />
+            <Room key={me.viewer} me={me} />
           ) : (
             <>
               <img className={s.sticker} src="/brand/sol-welcome.svg" alt="" />
@@ -307,9 +307,9 @@ function Room({ me }: { me: Identity }) {
   const data = useQuery(api.guests.watch, { roomId, viewer });
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
-  const [step, setStep] = useState<"room" | "time" | "budget" | "review">(
-    "room",
-  );
+  const [step, setStep] = useState<
+    "sol" | "room" | "time" | "budget" | "review"
+  >("room");
   const [availability, setTime] = useState(me.answer?.availability ?? "");
   const [amount, setAmount] = useState(
     typeof me.answer?.budgetNaira === "number"
@@ -319,7 +319,69 @@ function Room({ me }: { me: Identity }) {
   const [flexible, setFlexible] = useState(
     me.answer?.budgetNaira === "flexible",
   );
-  const [saved, setSaved] = useState(!!me.answer);
+  const [saved, setSaved] = useState(me.answer);
+  const [note, setNote] = useState("");
+  const [hint, setHint] = useState("");
+  const [completeBudget, setCompleteBudget] = useState(false);
+  const [editing, setEditing] = useState(false);
+  function startReply() {
+    setNote("");
+    setHint("");
+    setMessage("");
+    setError("");
+    setRecovery("");
+    setTime(saved?.availability ?? "");
+    setAmount(
+      typeof saved?.budgetNaira === "number" ? String(saved.budgetNaira) : "",
+    );
+    setFlexible(saved?.budgetNaira === "flexible");
+    setCompleteBudget(!!saved);
+    setEditing(false);
+    setStep(saved ? "review" : "sol");
+  }
+  async function askSol() {
+    let draft: FunctionReturnType<typeof api.solCheck.suggest> = null;
+    try {
+      draft = await send("suggest", {
+        roomId,
+        round: me.round,
+        message: note.trim(),
+        consent: true,
+      });
+    } catch {
+      /* The structured form is independent of inference. */
+    }
+    setNote("");
+    if (!draft) {
+      setMessage(
+        "Sol couldn’t draft that. You can still answer one step at a time.",
+      );
+      setStep("time");
+      return;
+    }
+    const { availability, limit, amount, transportIncluded } = draft;
+    const ready =
+      limit === "flexible" || (limit === "firm" && transportIncluded === true);
+    setTime(availability ?? "");
+    setFlexible(limit === "flexible");
+    setCompleteBudget(ready);
+    if (amount !== null) {
+      if (limit === "firm" && transportIncluded !== false)
+        setAmount(String(amount));
+      if (!ready)
+        setHint(
+          "You mentioned " +
+            (limit === "approximate" ? "around " : "") +
+            "₦" +
+            amount.toLocaleString("en-NG") +
+            ". " +
+            (transportIncluded === false
+              ? "Please include your ride home in the total."
+              : ""),
+        );
+    }
+    setStep(!availability ? "time" : ready ? "review" : "budget");
+  }
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -365,12 +427,18 @@ function Room({ me }: { me: Identity }) {
   function next(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
-    if (step === "time") {
+    setMessage("");
+    if (step === "sol") {
+      if (!note.trim()) return setError("Write a message or use the form.");
+      void perform(askSol);
+    } else if (step === "time") {
       if (!availability.trim()) return setError("Enter when you’re free.");
-      setStep("budget");
+      setStep(completeBudget ? "review" : "budget");
     } else if (step === "budget") {
       if (!flexible && !/^\d{1,9}$/.test(amount))
         return setError("Enter a whole amount or choose flexible.");
+      setCompleteBudget(true);
+      setHint("");
       setStep("review");
     } else if (step === "review")
       void perform(async () => {
@@ -379,7 +447,7 @@ function Room({ me }: { me: Identity }) {
           round,
           answer: { availability: availability.trim(), budgetNaira: budget },
         });
-        setSaved(true);
+        setSaved({ availability: availability.trim(), budgetNaira: budget });
         setStep("room");
         setMessage("Your private reply is saved.");
       });
@@ -463,15 +531,7 @@ function Room({ me }: { me: Identity }) {
             <p>Entry is closed.</p>
           ) : null}
           {editable ? (
-            <button
-              className={s.primary}
-              onClick={() => {
-                setStep("time");
-                setMessage("");
-                setError("");
-                setRecovery("");
-              }}
-            >
+            <button className={s.primary} onClick={startReply}>
               <Icon name="lock" />
               {saved ? "Edit my reply" : "Reply privately"}
               <Icon name="arrow" />
@@ -536,15 +596,38 @@ function Room({ me }: { me: Identity }) {
           </details>
         </>
       ) : (
-        <form onSubmit={next}>
+        <form onSubmit={next} key={step} autoComplete="off">
           <div className={s.banner}>
             <span className={s.badge}>
               <Icon name="lock" />
               Only you
             </span>
-            <span>{step === "time" ? 1 : step === "budget" ? 2 : 3} / 3</span>
+            <span>Sol</span>
           </div>
-          {step === "time" ? (
+          {step === "sol" ? (
+            <>
+              <h2>What works for you?</h2>
+              <p>
+                Tell me when you’re free and a comfortable budget, including
+                your ride home.
+              </p>
+              <label>
+                Your message
+                <textarea
+                  value={note}
+                  disabled={pending}
+                  maxLength={480}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Saturday evening, 15k max including transport."
+                />
+              </label>
+              <p className={s.consent}>
+                “Send to Sol” shares this message with Cloudflare AI for a
+                draft. Leave out names and addresses. You’ll check it before
+                saving.
+              </p>
+            </>
+          ) : step === "time" ? (
             <>
               <h2>When are you free?</h2>
               <p>Use Lagos time. You can give a day or a range.</p>
@@ -561,8 +644,11 @@ function Room({ me }: { me: Identity }) {
             </>
           ) : step === "budget" ? (
             <>
-              <h2>What’s your limit?</h2>
-              <p>Include your ride home. Your friends won’t see this amount.</p>
+              <h2>What’s your maximum?</h2>
+              <p>
+                {hint} Include your ride home. Your friends won’t see this
+                amount.
+              </p>
               <label>
                 Budget (₦)
                 <input
@@ -589,34 +675,74 @@ function Room({ me }: { me: Identity }) {
               <dl>
                 <dt>Availability</dt>
                 <dd>{availability}</dd>
-                <dt>Budget including transport</dt>
+                <dd>
+                  <button
+                    className={s.text}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setEditing(true);
+                      setStep("time");
+                    }}
+                  >
+                    Edit availability
+                  </button>
+                </dd>
+                <dt>Maximum including transport</dt>
                 <dd>
                   {flexible
                     ? "Flexible"
                     : "₦" + Number(amount).toLocaleString("en-NG")}
                 </dd>
+                <dd>
+                  <button
+                    className={s.text}
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setEditing(true);
+                      setStep("budget");
+                    }}
+                  >
+                    Edit budget
+                  </button>
+                </dd>
               </dl>
             </>
           )}
           <Action pending={pending || !editable}>
-            {step === "review" ? "Confirm private reply" : "Continue"}
+            {step === "sol"
+              ? "Send to Sol"
+              : step === "review"
+                ? "Confirm private reply"
+                : "Continue"}
           </Action>
+          {step === "sol" && (
+            <button
+              type="button"
+              className={s.text}
+              disabled={pending}
+              onClick={() => {
+                setNote("");
+                setError("");
+                setStep("time");
+              }}
+            >
+              Use the form without AI
+            </button>
+          )}
           <button
             type="button"
-            disabled={pending}
             className={s.text}
+            disabled={pending}
             onClick={() => {
-              setStep(
-                step === "review"
-                  ? "budget"
-                  : step === "budget"
-                    ? "time"
-                    : "room",
-              );
+              setStep(step === "budget" && !editing ? "time" : "room");
+              setMessage("");
               setError("");
+              setNote("");
             }}
           >
-            Back
+            {step === "budget" && !editing ? "Back" : "Cancel"}
           </button>
         </form>
       )}

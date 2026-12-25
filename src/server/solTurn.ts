@@ -1,8 +1,8 @@
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { models } from "./benchmark.ts";
+import { extract, preferences, prompt } from "./preferences.ts";
 
-// The only messages reachable from the development action are synthetic.
 const samples = {
   missing: "Friday after work dey fine for me.",
   firm: "Abeg, no pass 8k for everything, ride home join. Saturday morning works.",
@@ -11,7 +11,7 @@ const samples = {
     "Friday night works. Scratch the 18k, 11k max including transport.",
 };
 const input = z.strictObject({
-  sample: z.enum(["missing", "firm", "flexible", "correction"]),
+  privateTurn: z.boolean(),
 });
 type Sample = keyof typeof samples;
 const fields = z.strictObject({
@@ -23,6 +23,7 @@ const fields = z.strictObject({
 });
 const question = z.enum(["budget", "maximum", "confirm"]);
 const result = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("preferences"), draft: preferences }),
   z.strictObject({ status: z.literal("typed"), attempts: z.number() }),
   z.strictObject({
     status: z.literal("draft"),
@@ -57,7 +58,7 @@ function matchesMessage(message: string, draft: z.infer<typeof fields>) {
   return when.includes(draft.day.toLowerCase()) && when.includes(draft.period);
 }
 
-function parseDraft(value: unknown, message: string) {
+function decode(value: unknown) {
   const text = z
     .object({
       choices: z.array(
@@ -75,6 +76,9 @@ function parseDraft(value: unknown, message: string) {
   } catch {
     return;
   }
+  return raw;
+}
+function parseDraft(raw: unknown, message: string) {
   const parsed = fields
     .extend({
       limit: fields.shape.limit.nullish(),
@@ -129,6 +133,36 @@ export async function runTurn(
   env: Record<string, string | undefined>,
   request: typeof fetch = fetch,
   timeoutMs = 12000,
+) {
+  const outcome = await executeTurn(
+    samples[sample],
+    false,
+    env,
+    request,
+    timeoutMs,
+  );
+  if (outcome.status === "preferences")
+    throw new Error("Unexpected workflow result");
+  return outcome;
+}
+
+export async function interpret(
+  message: string,
+  env: Record<string, string | undefined>,
+  request: typeof fetch = fetch,
+) {
+  if (!message.trim() || message.length > 480) return null;
+  const outcome = await executeTurn(message, true, env, request, 9000);
+  return outcome.status === "preferences" ? outcome.draft : null;
+}
+
+// Keep private text in this invocation's closure, outside workflow input and snapshots.
+async function executeTurn(
+  message: string,
+  privateTurn: boolean,
+  env: Record<string, string | undefined>,
+  request: typeof fetch = fetch,
+  timeoutMs = 12000,
 ): Promise<Result> {
   const id = env.CLOUDFLARE_ACCOUNT_ID?.trim(),
     token = env.CLOUDFLARE_API_TOKEN?.trim();
@@ -158,8 +192,11 @@ export async function runTurn(
               body: JSON.stringify({
                 model: models[model],
                 messages: [
-                  { role: "system", content: system },
-                  { role: "user", content: samples[inputData.sample] },
+                  {
+                    role: "system",
+                    content: inputData.privateTurn ? prompt : system,
+                  },
+                  { role: "user", content: message },
                 ],
                 max_tokens: 1024,
                 stream: false,
@@ -171,10 +208,13 @@ export async function runTurn(
             if ([500, 502, 503, 504].includes(response.status)) continue;
             break;
           }
-          const parsed = parseDraft(
-            await response.json().catch(() => null),
-            samples[inputData.sample],
-          );
+          const raw = decode(await response.json().catch(() => null));
+          if (inputData.privateTurn) {
+            const draft = extract(raw, message);
+            if (draft) return { status: "preferences", draft };
+            continue;
+          }
+          const parsed = parseDraft(raw, message);
           if (parsed) return { status: "draft", ...parsed, model, attempts };
         } catch {
           // Never pass provider bodies, credentials or transport exceptions into workflow traces.
@@ -195,7 +235,7 @@ export async function runTurn(
     .then(step)
     .commit();
   const run = await workflow.createRun();
-  const outcome = await run.start({ inputData: { sample } });
+  const outcome = await run.start({ inputData: { privateTurn } });
   return outcome.status === "success"
     ? outcome.result
     : { status: "typed", attempts: 2 };

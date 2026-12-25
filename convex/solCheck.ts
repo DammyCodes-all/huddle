@@ -1,8 +1,9 @@
 "use node";
-import { internalAction } from "./_generated/server.js";
+import type { Preferences } from "../src/server/preferences.ts";
+import { action, internalAction } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
 import { v } from "convex/values";
-import { runTurn } from "../src/server/solTurn.ts";
+import { interpret, runTurn } from "../src/server/solTurn.ts";
 
 // Internal, fixed examples only. No client-supplied text or membership identifiers.
 const samples = {
@@ -62,5 +63,48 @@ export const guarded = internalAction({
       { ...auth, id },
     );
     return accepted ? result : null;
+  },
+});
+
+// One consented message per request. No shared history, name, or prior answer
+// is passed to the provider. Only the participant can confirm via guests.save.
+export const suggest = action({
+  args: {
+    roomId: v.id("rooms"),
+    session: v.string(),
+    round: v.number(),
+    message: v.string(),
+    consent: v.literal(true),
+  },
+  returns: v.union(
+    v.null(),
+    v.object({
+      availability: v.union(v.null(), v.string()),
+      amount: v.union(v.null(), v.number()),
+      limit: v.union(
+        v.literal("firm"),
+        v.literal("approximate"),
+        v.literal("flexible"),
+        v.literal("unknown"),
+      ),
+      transportIncluded: v.union(v.null(), v.boolean()),
+    }),
+  ),
+  handler: async (
+    ctx,
+    { message, consent, ...auth },
+  ): Promise<Preferences | null> => {
+    if (!consent || !message.trim() || message.length > 480) return null;
+    const id: string | null = await ctx.runMutation(
+      internal.guests.beginTurn,
+      auth,
+    );
+    if (!id) return null;
+    const draft = await interpret(message, process.env).catch(() => null);
+    const accepted: boolean = await ctx.runMutation(
+      internal.guests.finishTurn,
+      { ...auth, id },
+    );
+    return accepted ? draft : null;
   },
 });

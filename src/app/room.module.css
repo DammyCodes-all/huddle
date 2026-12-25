@@ -490,3 +490,28 @@
       box-shadow 0.12s;
   }
 }
+.panel textarea {
+  display: block;
+  width: 100%;
+  min-height: 100px;
+  resize: vertical;
+  margin-top: 6px;
+  padding: 12px;
+  background: white;
+  color: var(--ink);
+  font: 400 17px var(--body);
+  border: var(--edge);
+  border-radius: 15px;
+}
+.panel textarea:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+.panel .consent {
+  font-size: 14px;
+}
+.panel dd .text {
+  margin: 0;
+  padding: 0;
+  min-height: 48px;
+}
