@@ -11,14 +11,14 @@
 - **Partner stack:** convex, mastra
 - **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and a local Node action
 - **Auth:** room-scoped guest sessions and one-use recovery
-- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic benchmark only)
+- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-25T14:38:33Z
+- **Last updated:** 2026-12-25T14:45:52Z
 
 ## Partner evidence
 
 - **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). Convex scheduled mutations publish group progress to a read-only subscription (`convex/batches.ts`, `src/app/room.tsx`). The frontend runs in a private workspace preview.
-- **Mastra:** a typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a Convex Node action on local and hosted development deployments (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
+- **Mastra:** the private-turn workflow validates synthetic Cloudflare drafts and limits fallback to one additional call (`src/server/solTurn.ts`, `convex/solCheck.ts`). A typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a Convex Node action on local and hosted development deployments (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
 
 ## Log
 
@@ -70,3 +70,8 @@ Verified that missing credentials prevent inference. No live model scores yet (`
 
 Compared two Cloudflare models on synthetic cases from a Convex development action on December 24. Each passed 14 of 15 revised checks. Llama had the lower median latency. Baseten authentication failed, leaving Muse unscored.
 Recorded the original and revised scores in `docs/model-benchmark.md` and `docs/model-benchmark.csv` with grading in `src/server/benchmark.ts`. No participant traffic.
+
+### 2026-12-25 - 81c76f4
+
+Ran four new synthetic conversation examples on hosted Convex development. Tightened the tone and rejected changes to explicit time and spending constraints after a backup model weakened a cap. Llama passed the four final checks on its first attempt.
+Tested stale and duplicate draft release, quota exhaustion and typed recovery (`convex/guests.ts`, `src/server/solTurn.ts`, `tests/solTurn.test.ts`). No participant traffic.

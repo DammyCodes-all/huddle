@@ -12,7 +12,22 @@ CONVEX_AGENT_MODE=anonymous npx convex run solProbe:check '{}'
 
 The [internal Node action](../convex/solProbe.ts) accepts no arguments. On local and hosted development Convex it returned true for all five checks. The [Mastra workflow](../src/server/solProbe.ts) validates a synthetic naira quote including the return trip. One failure recovers on the second attempt. A malformed payload fails immediately. A repeated exception or timeout stops after two attempts. The 100 ms timeout is a test fixture. No traces, external provider, storage adapter or room writes are configured. Snapshot persistence is disabled.
 
-This checks the runtime and mock lookup. The next publisher must reject stale rounds and make repeated attempts idempotent. Provider deadlines and end-to-end quota fallback remain unverified.
+## Development verification · 25 December 2026
+
+The owner confirmed Workers Free, 10,000 Neurons per day and no paid billing. Baseten remains disabled for Sol. Validate credit coverage again before any future trial. The [Mastra turn](../src/server/solTurn.ts) calls Llama first and permits one GPT-OSS attempt after a timeout, network failure, selected 5xx responses or an invalid draft. Each request has a 12-second deadline. HTTP 401, 403 and 429 stop immediately because both models use the same account. The action returns a typed-input signal after failure. No automatic Mastra retries, snapshot storage or tracing are configured.
+
+Run the [internal check](../convex/solCheck.ts) on development with `npx convex run --deployment huddle:dev solCheck:check '{"sample":"missing"}'`. Each run consumes quota. The only accepted inputs are the four fixed examples below. No app screen sends user messages to a provider.
+
+| Sample | Expected behavior | Final hosted run |
+| --- | --- | --- |
+| missing | Friday after work, no amount | Evening, unknown limit, asks for a comfortable budget including the ride home |
+| firm | Saturday morning, “no pass 8k”, ride home included | Firm ₦8,000, asks for confirmation |
+| flexible | Sunday afternoon, “around 10k” | Approximate ₦10,000, asks for a comfortable maximum |
+| correction | Friday night, replace 18k with 11k max including transport | Firm ₦11,000, night, transport included |
+
+All four final runs used Llama once and returned model wording. An earlier tone test produced pressure to stretch a budget. A later backup result weakened a cap and changed the time. The checks now reject conflicting drafts and substitute neutral wording for flagged questions. Example final reply: “Friday works! What budget feels comfortable, including your ride home?” These checks cover the limited fixture vocabulary only. Phase 3.1 still needs consent, broader language support, context isolation and editable confirmation.
+
+The guarded action reserves a turn using a private credential version and random ID. Only the current attempt can release its draft. A typed save, superseding turn, expired session, recovery or round change prevents late release. Neither action publishes to the room. [Regression tests](../tests/solTurn.test.ts) cover races, privacy, aborts and a simulated 429 followed by a successful private save. The final local check passed 29 tests and a production build.
 
 ## Candidates
 

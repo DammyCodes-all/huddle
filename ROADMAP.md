@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**In progress · 2.4 · AI runtime**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). The two-phone check remains open and can run alongside the synthetic AI tests.
+**Next up · 3.1 · Private conversation**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phase 2.4 is verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -65,19 +65,19 @@ Start after the core identity is settled. Synthetic data can support local tests
   - [x] Create and join a [room](src/app/room.tsx), confirm typed replies and receive [scheduled counts](convex/batches.ts). Verified in separate Chromium and Firefox sessions against local and hosted development Convex.
   - [ ] Repeat the [two-device check](docs/guest-sessions.md#verification) on two physical phones. Browser checks used mobile viewports.
   - [x] Inspect raw responses as host, guest and outsider. Test concurrent joins and a thirteenth participant. See [access and concurrency tests](tests/guests.test.ts) and [verification notes](hackathon.md).
-- [ ] **2.4 · AI runtime** · [Mastra architecture](docs/architecture.md#mastra-from-the-first-workflow)
+- [x] **2.4 · AI runtime** · [Mastra architecture](docs/architecture.md#mastra-from-the-first-workflow)
   - [x] **2.4.1 · Run Mastra on the server.** The [internal Convex Node action](convex/solProbe.ts) bundled and ran a [typed Mastra workflow](src/server/solProbe.ts) with synthetic fixtures. [Reproduction steps](docs/ai-runtime.md#reproduce-the-runtime-check).
-  - [ ] **2.4.2 · Test failures and retries.**
+  - [x] **2.4.2 · Test failures and retries.**
     - [x] Verify successful recovery, malformed output rejection, timeouts and bounded retries in [the mock lookup tests](tests/solProbe.test.ts).
-    - [ ] Prove stale rounds and duplicate attempts cannot publish. Keep one retry budget across provider and workflow.
-  - [ ] **2.4.3 · Shortlist free models.**
+    - [x] Reject stale and duplicate [draft releases](convex/guests.ts). Verify the [single retry budget](tests/solTurn.test.ts).
+  - [x] **2.4.3 · Shortlist free models.**
     - [x] Check partners, recurring free allowances, billing controls, privacy and model capabilities. See [dated comparison](docs/ai-runtime.md#candidates).
     - [x] Measure latency and token use on identical prompts. See the [Cloudflare comparison](docs/model-benchmark.md).
-    - [ ] Confirm account-level quota and billing settings before participant traffic. Verify credit expiry if Baseten is reconsidered.
+    - [x] Owner confirmed [Workers Free and no paid billing](docs/ai-runtime.md#development-verification--25-december-2026). Baseten remains disabled.
   - [x] **2.4.4 · Test Nigerian English and Pidgin.**
     - [x] Prepare a [development benchmark](docs/ai-runtime.md#set-up-the-three-model-benchmark) with identical synthetic cases, strict draft and tool scoring, and [mocked tests](tests/benchmark.test.ts).
     - [x] [Compare synthetic drafts and tool arguments](docs/model-benchmark.md). Llama and GPT-OSS each passed 14/15 revised cases. Start with Cloudflare Llama for development. Baseten returned HTTP 401 twice and remains unscored.
-  - [ ] **2.4.5 · Verify privacy and cost in development.** Disable payload tracing and private workflow snapshots. Check that secrets and synthetic private fields stay out of shared responses, logs and errors. Simulate quota exhaustion and confirm typed replies still work. Run `npm run check` and link the test results and development evidence.
+  - [x] **2.4.5 · Verify privacy and cost in development.** [Four live synthetic checks](docs/ai-runtime.md#development-verification--25-december-2026) and [regression tests](tests/solTurn.test.ts) verified fallback, private typed confirmation and stale turn rejection. No participant traffic.
 
 ### Phase 2.4 setup and acceptance
 
