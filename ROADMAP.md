@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**Next up · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
+**In progress · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -101,11 +101,15 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verified optional D06 preferences and [four live synthetic cases](docs/ai-runtime.md#development-verification-for-phase-31).
   - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
 - [ ] **3.2 · Discovery and fairness**
-  - [ ] Seed verified Lagos venues. Evaluate Firecrawl against dated menus and opening hours before adopting it.
-  - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
-  - [ ] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
+  - [x] Resolve destinations, use local dates and currency precision, and test [live landmark discovery](docs/discovery.md) in five cities without storing venues.
+  - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
+  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use. [Source review and provider checks](docs/discovery.md#verification-review-on-26-december-2026) cover examples and explicit date rules. Still need per-outing verification of missing exceptions, prices, fares and access, plus Geoapify account confirmation.
+  - [x] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
+  - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
+  - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).
+  - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**
-  - [ ] Owner creates the AssemblyAI account when needed. Verify free access, retention and consent before sending audio.
+  - [ ] AssemblyAI key present in development. Verify free access, retention and consent before sending audio.
   - [ ] Correct a real transcription of synthetic place names and amounts. Test denial, timeout and switching to taps.
   - [ ] Test optional warm spoken replies with silent default and private playback controls.
 

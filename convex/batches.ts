@@ -59,6 +59,14 @@ export const publish = internalMutation({
         q.eq("roomId", roomId).eq("round", round),
       )
       .unique();
+    if (previous?.reveal && room.destination) {
+      const run = await ctx.db
+        .query("searches")
+        .withIndex("by_room", (q) => q.eq("roomId", roomId))
+        .unique();
+      if (!run || run.state !== "done")
+        await ctx.db.patch(previous._id, { reveal: undefined });
+    }
     if (!previous)
       await ctx.db.insert("snapshots", { roomId, round, ...counts });
     else if (previous.ready !== counts.ready || previous.total !== counts.total)

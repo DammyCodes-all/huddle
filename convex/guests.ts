@@ -8,7 +8,8 @@ import {
   type MutationCtx,
 } from "./_generated/server.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
-import { reply } from "./schema.ts";
+import currencies, { type Countries } from "country-to-currency";
+import { reply, destination, reveal } from "./schema.ts";
 import { publicProgress } from "./progress.ts";
 
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -57,7 +58,7 @@ async function identity(
   if (!room) deny();
   return { room, member };
 }
-async function verify(
+export async function verify(
   ctx: QueryCtx,
   args: { roomId: Id<"rooms">; session: string; round?: number },
 ) {
@@ -103,11 +104,34 @@ async function addMember(
   return { roomId, session, expiresAt };
 }
 export const create = mutation({
-  args: { name: v.string(), title: v.optional(v.string()) },
+  args: {
+    name: v.string(),
+    title: v.optional(v.string()),
+    destination: v.optional(destination),
+  },
   returns: v.object({ ...auth, expiresAt: v.number(), invite: v.string() }),
-  handler: async (ctx, { name, title }) => {
+  handler: async (ctx, { name, title, destination }) => {
+    if (destination) {
+      const { city, country, currency, digits, zone, day, lat, lon } =
+        destination;
+      if (
+        clean(city, 120) !== city ||
+        !/^[A-Z]{2}$/.test(country) ||
+        currencies[country as Countries] !== currency ||
+        !Number.isInteger(digits) ||
+        digits < 0 ||
+        digits > 4 ||
+        !/^[-A-Za-z0-9_+/]{1,80}$/.test(zone) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+        !Number.isFinite(Date.parse(day)) ||
+        new Date(day).toISOString().slice(0, 10) !== day ||
+        !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+      )
+        deny();
+    }
     const invite = mint();
     const roomId = await ctx.db.insert("rooms", {
+      ...(destination ? { destination } : {}),
       title: clean(title ?? "Our day out", 48),
       inviteHash: await digest("invite", invite),
       phase: "collecting",
@@ -145,6 +169,7 @@ export const resume = query({
     role: v.union(v.literal("host"), v.literal("guest")),
     phase: v.string(),
     round: v.number(),
+    destination: v.optional(destination),
     answer: v.union(reply, v.null()),
   }),
   handler: async (ctx, args) => {
@@ -160,11 +185,13 @@ export const resume = query({
       role: member.role,
       phase: room.phase,
       round: room.round,
+      ...(room.destination ? { destination: room.destination } : {}),
       answer: own?.answer ?? null,
     };
   },
 });
 const sharedFields = {
+  reveal: v.optional(reveal),
   phase: v.string(),
   round: v.number(),
   entryOpen: v.boolean(),
@@ -184,6 +211,9 @@ async function readSnapshot(ctx: QueryCtx, room: Doc<"rooms">) {
     phase: room.phase,
     round: room.round,
     entryOpen: room.entryOpen,
+    ...(snapshot?.reveal && snapshot.reveal.expires > Date.now()
+      ? { reveal: snapshot.reveal }
+      : {}),
     progress: snapshot ? publicProgress(snapshot) : null,
   };
 }
@@ -288,8 +318,32 @@ export const save = mutation({
       turnVersion: (credential.turnVersion ?? 0) + 1,
       pendingTurn: undefined,
     });
-    const { availability, budgetNaira } = args.answer;
+    const { availability, budgetNaira, trip } = args.answer;
+    if (room.destination) {
+      if (
+        !trip ||
+        budgetNaira !== undefined ||
+        trip.currency !== room.destination.currency ||
+        !Number.isInteger(trip.from) ||
+        !Number.isInteger(trip.until) ||
+        trip.from < 0 ||
+        trip.until > 1440 ||
+        trip.from >= trip.until ||
+        (trip.budgetMinor !== "flexible" &&
+          (!Number.isSafeInteger(trip.budgetMinor) || trip.budgetMinor < 0))
+      )
+        deny();
+      if (trip.travel) {
+        const { lat, lon, area } = trip.travel;
+        if (
+          !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) ||
+          clean(area, 120) !== area
+        )
+          deny();
+      }
+    } else if (trip || budgetNaira === undefined) deny();
     if (
+      budgetNaira !== undefined &&
       budgetNaira !== "flexible" &&
       (!Number.isSafeInteger(budgetNaira) || budgetNaira < 0)
     )
@@ -303,7 +357,7 @@ export const save = mutation({
       }
     const answer = {
       availability: clean(availability, 160),
-      budgetNaira,
+      ...(trip ? { trip } : { budgetNaira }),
       ...(details && Object.keys(details).length ? { details } : {}),
     };
     const row = await ctx.db
@@ -315,13 +369,25 @@ export const save = mutation({
     // Older forms omit details entirely. Only an explicit empty object clears them.
     if (row && details === undefined && row.answer.details)
       answer.details = row.answer.details;
-    if (row) await ctx.db.patch(row._id, { answer });
+    if (room.destination) {
+      const run = await ctx.db
+        .query("searches")
+        .withIndex("by_room", (q) => q.eq("roomId", room._id))
+        .unique();
+      if (run) {
+        await ctx.db.patch(run._id, { state: "cancelled" });
+        await scheduleProgress(ctx, room);
+      }
+    }
+    const revision = mint();
+    if (row) await ctx.db.patch(row._id, { answer, revision });
     else {
       await scheduleProgress(ctx, room);
       await ctx.db.insert("privateReplies", {
         memberId: member._id,
         round: room.round,
         answer,
+        revision,
       });
     }
     return null;

@@ -1,0 +1,34 @@
+"use node";
+import { v } from "convex/values";
+import { internal } from "./_generated/api.js";
+import { internalAction } from "./_generated/server.js";
+import {
+  discover,
+  type Suggestion,
+  type Input,
+} from "../src/server/itineraries.ts";
+export const run = internalAction({
+  args: { id: v.id("searches"), revision: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args): Promise<null> => {
+    const input: Input | null = await ctx.runQuery(
+      internal.planning.load,
+      args,
+    );
+    if (!input) return null;
+    let options: Suggestion[] = [];
+    try {
+      options = await discover(input, process.env, () =>
+        ctx.runQuery(internal.planning.current, args),
+      );
+    } catch {
+      /* Publish a generic gap without private inputs. */
+    }
+    const boundary = (Math.floor(Date.now() / 15000) + 1) * 15000;
+    await ctx.scheduler.runAt(boundary, internal.planning.release, {
+      ...args,
+      options,
+    });
+    return null;
+  },
+});

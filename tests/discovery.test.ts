@@ -1,0 +1,144 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  location,
+  minorUnits,
+  localDay,
+  elapsed,
+} from "../src/server/location.ts";
+import {
+  shortlist,
+  type Group,
+  type Plan,
+  type Venue,
+} from "../src/server/discovery.ts";
+
+const now = Date.parse("2026-12-25T20:00:00Z");
+const place = {
+  city: "Lagos",
+  country: "NG",
+  zone: "Africa/Lagos",
+  lat: 6.45,
+  lon: 3.39,
+};
+test("local dates and currency precision follow the destination", () => {
+  for (const [city, country, zone, currency] of [
+    ["Lagos", "NG", "Africa/Lagos", "NGN"],
+    ["London", "GB", "Europe/London", "GBP"],
+    ["Accra", "GH", "Africa/Accra", "GHS"],
+    ["New York", "US", "America/New_York", "USD"],
+    ["Tokyo", "JP", "Asia/Tokyo", "JPY"],
+  ] as const) {
+    const p = location.parse({ ...place, city, country, zone })!;
+    assert.equal(p.currency, currency);
+    assert.equal(
+      localDay(zone, now),
+      country === "JP" ? "2026-12-26" : "2026-12-25",
+    );
+    assert.equal(minorUnits("10.25", p), country === "JP" ? null : 1025);
+    assert.equal(minorUnits("10", p), country === "JP" ? 10 : 1000);
+  }
+  assert.equal(location.parse({ ...place, country: "XX" }), null);
+  assert.throws(() => elapsed("2026-03-08", "America/New_York", 150));
+  assert.throws(() => elapsed("2026-11-01", "America/New_York", 90));
+  assert.equal(elapsed("2026-03-08", "America/New_York", 210), 150);
+});
+const day = "2026-12-27",
+  revision = "r1";
+const money = (minor: number) => ({ currency: "NGN", minor });
+const keys = ["a", "b", "c", "d", "e", "f"];
+function fixture() {
+  const room: Group = {
+    place,
+    revision,
+    day,
+    members: Object.fromEntries(
+      keys.map((k) => [k, { from: 600, until: 1100, budgetMinor: 1000000 }]),
+    ),
+  };
+  const venue: Venue = {
+    revision,
+    day,
+    source: "https://example.org/test",
+    admission: money(800000),
+    checked: now,
+    hours: [600, 1100],
+  };
+  const evidence = new Map([["stop", venue]]);
+  function plan(id: string, times = [75, 15, 15, 15, 15, 15]): Plan {
+    return {
+      id,
+      revision,
+      stops: [{ venue: "stop", start: 750, duration: 60 }],
+      journeys: Object.fromEntries(
+        keys.map((k, i) => [
+          k,
+          {
+            requirementsMet: true,
+            fit: 90,
+            legs: [
+              { minutes: 5, fare: money(100000) },
+              { minutes: times[i]! - 5, fare: money(100000) },
+            ],
+          },
+        ]),
+      ),
+    };
+  }
+  return {
+    room,
+    venue,
+    plan,
+    rank: (...plans: Plan[]) => shortlist(room, evidence, now, plans),
+  };
+}
+test("rank the 40-minute worst trip above a better average with a 75-minute outlier; no private scores", () => {
+  const { rank, plan } = fixture();
+  assert.deepEqual(rank(plan("a"), plan("b", [40, 28, 28, 28, 28, 28])), [
+    { id: "b", costIncomplete: false },
+    { id: "a", costIncomplete: false },
+  ]);
+});
+test("₦8,000 entry and ₦3,000 travel fail a ₦10,000 cap; unknown fares and mixed currencies fail closed", () => {
+  const { rank, plan, room } = fixture(),
+    p = plan("a");
+  const home = p.journeys.a!.legs[1]!;
+  home.fare = money(200000);
+  assert.deepEqual(rank(p), []);
+  home.fare = { currency: "JPY", minor: 1 };
+  assert.deepEqual(rank(p), []);
+  home.fare = null;
+  assert.deepEqual(rank(p), []);
+  room.members.a!.budgetMinor = "flexible";
+  assert.deepEqual(rank(p), [{ id: "a", costIncomplete: true }]);
+});
+test("three stops require four legs, opening hours, availability through return and current evidence", () => {
+  const { rank, plan, venue, room } = fixture(),
+    p = plan("a");
+  venue.admission = money(0);
+  p.stops = [750, 825, 900].map((start) => ({
+    venue: "stop",
+    start,
+    duration: 60,
+  }));
+  assert.deepEqual(rank(p), []);
+  for (const j of Object.values(p.journeys))
+    j.legs.splice(
+      1,
+      0,
+      ...[1, 2].map(() => ({ minutes: 15, fare: money(1000) })),
+    );
+  assert.equal(rank(p).length, 1);
+  room.members.a!.until = 1029;
+  assert.deepEqual(rank(p), []);
+  room.members.a!.until = 1030;
+  assert.equal(rank(p).length, 1);
+  venue.hours = [600, 959];
+  assert.deepEqual(rank(p), []);
+  venue.hours = [600, 1100];
+  venue.checked -= 901000;
+  assert.deepEqual(rank(p), []);
+  venue.checked = now;
+  p.revision = "old";
+  assert.deepEqual(rank(p), []);
+});

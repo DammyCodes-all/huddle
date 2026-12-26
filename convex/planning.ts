@@ -1,0 +1,182 @@
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api.js";
+import type { Id } from "./_generated/dataModel.js";
+import {
+  internalQuery,
+  internalMutation,
+  mutation,
+  type QueryCtx,
+} from "./_generated/server.js";
+import { verify } from "./guests.ts";
+import { reply, destination, recommendation } from "./schema.ts";
+
+const runArgs = { id: v.id("searches"), revision: v.string() };
+async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
+  const room = await ctx.db.get(roomId);
+  if (
+    !room?.destination ||
+    room.entryOpen ||
+    room.phase !== "collecting" ||
+    room.round !== round
+  )
+    return null;
+  const members = (
+    await ctx.db
+      .query("members")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(13)
+  ).filter((m) => m.active);
+  if (members.length < 2 || members.length > 12) return null;
+  const revisions = [],
+    answers = [];
+  for (const m of members) {
+    const row = await ctx.db
+      .query("privateReplies")
+      .withIndex("by_member_round", (q) =>
+        q.eq("memberId", m._id).eq("round", round),
+      )
+      .unique();
+    if (!row?.revision || !row.answer.trip) return null;
+    revisions.push([m._id, row.revision]);
+    answers.push(row.answer);
+  }
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([roomId, round, room.destination, revisions]),
+  );
+  const revision = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (x) => x.toString(16).padStart(2, "0"),
+  ).join("");
+  return { revision, destination: room.destination, answers };
+}
+export const request = mutation({
+  args: { roomId: v.id("rooms"), session: v.string(), round: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    if (member.role !== "host") throw new ConvexError("Access unavailable");
+    const { roomId, round } = args;
+    const snapshot = await ctx.db
+      .query("snapshots")
+      .withIndex("by_room_round", (q) =>
+        q.eq("roomId", roomId).eq("round", round),
+      )
+      .unique();
+    if (!snapshot || snapshot.ready !== snapshot.total)
+      throw new ConvexError("Wait for group progress");
+    const input = await participants(ctx, roomId, round);
+    if (!input) throw new ConvexError("Close entry and collect replies first");
+    const previous = await ctx.db
+      .query("searches")
+      .withIndex("by_room", (q) => q.eq("roomId", room._id))
+      .unique();
+    const started = Date.now(),
+      day = new Date(started).toISOString().slice(0, 10);
+    const usage = await ctx.db
+      .query("searchUsage")
+      .withIndex("by_day", (q) => q.eq("day", day))
+      .unique();
+    // Development quota shared across rooms. Serialize runs and bound rechecks.
+    if (
+      (previous && started - previous.started < 120000) ||
+      (usage && (usage.runs >= 8 || started - usage.last < 120000))
+    )
+      throw new ConvexError("Search limit");
+    if (usage)
+      await ctx.db.patch(usage._id, { runs: usage.runs + 1, last: started });
+    else await ctx.db.insert("searchUsage", { day, runs: 1, last: started });
+    if (previous) await ctx.db.delete(previous._id);
+    const revision = input.revision;
+    const id = await ctx.db.insert("searches", {
+      roomId,
+      round,
+      revision,
+      started,
+      state: "pending",
+    });
+    await ctx.scheduler.runAfter(0, internal.planWorker.run, { id, revision });
+    // A failed worker must leave a visible outcome on the next batch tick.
+    await ctx.scheduler.runAt(
+      Math.ceil((started + 120000) / 15000) * 15000,
+      internal.planning.release,
+      { id, revision, options: [] },
+    );
+    return null;
+  },
+});
+async function active(
+  ctx: QueryCtx,
+  id: Id<"searches">,
+  revision: string,
+  maxAge = 120000,
+) {
+  const run = await ctx.db.get(id);
+  if (
+    !run ||
+    run.revision !== revision ||
+    run.state !== "pending" ||
+    Date.now() - run.started > maxAge
+  )
+    return null;
+  const input = await participants(ctx, run.roomId, run.round);
+  return input?.revision === revision ? { input, run } : null;
+}
+export const load = internalQuery({
+  args: runArgs,
+  returns: v.union(
+    v.null(),
+    v.object({ revision: v.string(), destination, answers: v.array(reply) }),
+  ),
+  handler: async (ctx, { id, revision }) =>
+    (await active(ctx, id, revision))?.input ?? null,
+});
+export const current = internalQuery({
+  args: runArgs,
+  returns: v.boolean(),
+  handler: async (ctx, { id, revision }) => !!(await active(ctx, id, revision)),
+});
+export const release = internalMutation({
+  args: { ...runArgs, options: v.array(recommendation) },
+  returns: v.boolean(),
+  handler: async (ctx, { id, revision, options }) => {
+    const state = await active(
+      ctx,
+      id,
+      revision,
+      options.length ? 120000 : 15 * 60000,
+    );
+    if (!state || options.length > 3) return false;
+    const { roomId, round, started } = state.run;
+    const row = await ctx.db
+      .query("snapshots")
+      .withIndex("by_room_round", (q) =>
+        q.eq("roomId", roomId).eq("round", round),
+      )
+      .unique();
+    if (!row) return false;
+    const expires = started + 15 * 60000;
+    await ctx.db.patch(row._id, { reveal: { options, expires } });
+    await ctx.db.patch(id, { state: "done" });
+    await ctx.scheduler.runAt(expires, internal.planning.expire, {
+      roomId,
+      round,
+      expires,
+    });
+    return true;
+  },
+});
+export const expire = internalMutation({
+  args: { roomId: v.id("rooms"), round: v.number(), expires: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { roomId, round, expires }) => {
+    const row = await ctx.db
+      .query("snapshots")
+      .withIndex("by_room_round", (q) =>
+        q.eq("roomId", roomId).eq("round", round),
+      )
+      .unique();
+    if (row?.reveal?.expires === expires)
+      await ctx.db.patch(row._id, { reveal: undefined });
+    return null;
+  },
+});

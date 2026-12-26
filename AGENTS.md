@@ -29,6 +29,10 @@ December 28, 2026 through January 3, 2027. Convex plus an additional official pa
 
 Run npm run check. Add regression tests for changed behaviour. For UI work test touch, keyboard, reduced motion, low bandwidth and the map-free path. Report verification, remaining gaps and any untested services.
 
+## Publishing commits
+
+Push each commit to its GitHub feature branch immediately after committing, including work in progress. Set the upstream on the first push. Verify the remote tip matches the commit. If a push fails, resolve it or tell the owner promptly. Do not wait for a pull request to publish commits.
+
 ## Branch cleanup
 
 After a merge, fetch and prune origin. Remove old local and remote feature branches whose tips are verified ancestors of origin/main. Protect the default branch, active worktrees and any branches with unmerged changes. Check the remote tip again before deletion.

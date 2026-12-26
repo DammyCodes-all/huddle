@@ -2,6 +2,8 @@
 
 Phases 2.2 and 2.3 cover D01, D06, D07 and D09. A guest has a separate session for each room. A duplicate display name creates a separate membership. An invite permits admission while entry is open. It cannot unlock an existing participant’s answers.
 
+[Dated rooms](discovery.md#dated-rooms) store starting area, travel mode and permission with the private reply. Withdrawing permission by editing and saving clears the stored starting point and stops future routing checks. It cannot retract requests already sent to the routing services. Shared results omit personal journeys, scores and rejection reasons.
+
 ## Boundaries
 
 - [Convex mutations and queries](../convex/guests.ts) independently verify room, active membership, expiry and session. Only a host can close entry. Reply edits and closing entry require the current collecting round. Joining is currently limited to collecting rooms with fewer than twelve memberships.
