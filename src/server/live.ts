@@ -122,7 +122,7 @@ export async function cities(
   }
   return value.length ? { status: "ok", value } : { status: "empty" };
 }
-function nearby(a: Point, b: Point, radius = 5000) {
+export function nearby(a: Point, b: Point, radius = 5000) {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +

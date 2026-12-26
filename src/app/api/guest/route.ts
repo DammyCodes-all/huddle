@@ -167,6 +167,10 @@ export async function POST(request: NextRequest) {
       case "signOut":
         await db.mutation(guests.signOut, auth);
         return setSession({ roomId, session: "", expiresAt: 0 });
+      case "plan":
+        if (!Number.isSafeInteger(round)) return fail(400);
+        await db.mutation(api.planning.request, { ...auth, round });
+        break;
       case "closeEntry":
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(guests.closeEntry, { ...auth, round });
@@ -198,6 +202,8 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true }, { headers });
   } catch (error) {
+    if (error instanceof ConvexError && error.data === "Search limit")
+      return fail(429);
     // Convex validation errors may contain input. Keep them out of responses and logs.
     return fail(error instanceof ConvexError ? 403 : 503);
   }

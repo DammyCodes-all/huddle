@@ -2,6 +2,18 @@
 
 Huddle searches when a group requests an outing. There are no venue seeds, venue tables, saved provider responses or cross-room result caches. A provider outage yields a coverage gap. Participants can retry or change the area.
 
+## Dated rooms
+
+Use synthetic participants and public points in development. Choose a city, country code and date, then confirm the currency. Each person enters local availability, a total budget or flexible spending, and an activity. Travel permission is optional. A plan requires permission from everyone. Close entry and wait for the ready count before the host chooses **Find a plan**.
+
+The [room job](../convex/planning.ts) binds the destination, round, active roster and private reply revisions together. The [planner](../src/server/itineraries.ts) checks for changes before routing each leg. Editing and confirming a reply cancels pending work and removes previous results in a batch. The server checks again when releasing the result. The shared snapshot holds only public option summaries, a possible missing-cost warning and expiry for up to 15 minutes. Private replies persist separately. No provider payload or route is saved.
+
+- Search up to two popular activities within 5 km of the destination centre. Inspect up to four leads per activity. Match details by name, country and proximity within 25 metres. Only use a single clear interval for the weekday. Reject ambiguous rules, holiday clauses and clock changes. Ordinary hours may still miss a special closure.
+- Compare both directions on Geoapify and OpenRouteService. Take the slower estimate for each leg. Rank up to two separate one-hour visits, or one for groups of 9–12. The scorer supports three stops but live generation currently builds single-stop options.
+- Require explicit free entry for parks or museums and a walk with no paid legs to pass a firm budget. Label unknown charges for flexible spending. A firm written need blocks publication pending evidence. Check official hours, mandatory fees, menus, accessibility and route costs before real use.
+- Development allows eight searches per UTC day across rooms with a two-minute cooldown and up to 32 directed calls per routing service per run. These are application limits. Verify actual account allowances, other usage and rate limits before rollout.
+- A hosted Convex development check with two synthetic London walkers and flexible budgets returned two museum options. A park search yielded no verified option. Results vary by area and evidence. Two simulated phone sessions also saw the same coverage gap with unconfigured routing services.
+
 ## Development scope
 
 The [internal actions](../convex/discovery.ts) use public test locations. They do not read room data, publish recommendations or change the existing Lagos reply form. Keep real participant origins out of these probes.
@@ -9,7 +21,7 @@ The [internal actions](../convex/discovery.ts) use public test locations. They d
 1. Resolve an explicitly entered city and country. Let the host choose among matches. Each result has coordinates, a time zone and a suggested currency. Confirm the currency before collecting budgets, particularly where multiple currencies circulate.
 2. Search within five kilometres of the selected point. Return up to ten public leads with provenance. A landmark article may describe a former venue or an inaccessible site. Verify it before treating it as a candidate.
 3. Test a walking or driving route between two public points. Round travel time up to the next minute. A route duration provides no fare evidence.
-4. Before connecting these tools to a live room, bind candidates and route evidence to the same server-selected search revision, date, destination and confirmed roster. Resolve private legs only with permission. Verify mandatory charges, date-specific hours, accessibility and other firm requirements. Do not let model output certify any of these facts.
+4. Keep these probes separate from private journeys. Model output cannot certify facts about venues or routes.
 
 Run these commands against an explicitly selected development project. Values below are public test inputs.
 

@@ -81,6 +81,8 @@ async function send<T>(op: string, data: object): Promise<T> {
 }
 function errorMessage(error: unknown) {
   if (error instanceof RequestError) {
+    if (error.status === 429)
+      return "Search is cooling down or today’s development limit was reached. Try again later.";
     if (error.status === 403)
       return "This link or session is unavailable. Check with the host or use your private recovery link.";
     if (error.status === 409)
@@ -649,6 +651,66 @@ function Room({ me }: { me: Identity }) {
               )}
             </div>
           </div>
+          {dest && data.reveal && (
+            <section aria-live="polite">
+              {data.reveal.options.length ? (
+                <>
+                  <h3>Best Match</h3>
+                  {data.reveal.options.map((option, i) => (
+                    <p key={option.url}>
+                      {i > 0 && "Alternative · "}
+                      <a href={option.url} target="_blank" rel="noreferrer">
+                        {option.name}
+                      </a>
+                      <br />
+                      {clock(option.start)}–
+                      {clock(option.start + option.duration)} · {dest.zone}
+                      <br />
+                      {option.costIncomplete ? "Some costs are unknown. " : ""}
+                      Check special opening hours before leaving.
+                    </p>
+                  ))}
+                  <small>
+                    Powered by <a href="https://www.geoapify.com/">Geoapify</a>{" "}
+                    ·{" "}
+                    <a href="https://www.openstreetmap.org/copyright">
+                      © OpenStreetMap contributors
+                    </a>{" "}
+                    ·{" "}
+                    <a href="https://openrouteservice.org/">OpenRouteService</a>
+                  </small>
+                </>
+              ) : (
+                <p>
+                  We couldn’t verify a plan for this group. Try another date or
+                  activity.
+                </p>
+              )}
+            </section>
+          )}
+          {dest &&
+            me.role === "host" &&
+            editable &&
+            count === data.names.length &&
+            count >= 2 &&
+            (data.entryOpen ? (
+              <p>Close entry in Room settings to search with these replies.</p>
+            ) : (
+              <button
+                className={s.primary}
+                disabled={pending}
+                onClick={() =>
+                  perform(async () => {
+                    await send("plan", { roomId, round });
+                    setMessage(
+                      "Search requested. Results update in batches. If replies change, search again.",
+                    );
+                  })
+                }
+              >
+                Find a plan
+              </button>
+            ))}
           {data.entryOpen && me.invite ? (
             <>
               <div className={s.links}>
@@ -837,7 +899,7 @@ function Room({ me }: { me: Identity }) {
                       value={mode}
                       onChange={(e) => setMode(e.target.value as typeof mode)}
                     >
-                      <option value="walk">Walking</option>
+                      <option value="walk">Walking only, no paid legs</option>
                       <option value="drive">Driving</option>
                     </select>
                   </label>
@@ -864,8 +926,9 @@ function Room({ me }: { me: Identity }) {
                 </>
               )}
               <p>
-                Without permission we’ll skip routing. You can withdraw by
-                editing and confirming again.
+                You can reply without permission. A group plan needs a route for
+                everyone. Withdraw permission for future checks by editing and
+                confirming again.
               </p>
             </>
           ) : step === "detail" ? (

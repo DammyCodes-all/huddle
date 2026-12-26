@@ -9,7 +9,7 @@ import {
 } from "./_generated/server.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import currencies, { type Countries } from "country-to-currency";
-import { reply, destination } from "./schema.ts";
+import { reply, destination, reveal } from "./schema.ts";
 import { publicProgress } from "./progress.ts";
 
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -58,7 +58,7 @@ async function identity(
   if (!room) deny();
   return { room, member };
 }
-async function verify(
+export async function verify(
   ctx: QueryCtx,
   args: { roomId: Id<"rooms">; session: string; round?: number },
 ) {
@@ -191,6 +191,7 @@ export const resume = query({
   },
 });
 const sharedFields = {
+  reveal: v.optional(reveal),
   phase: v.string(),
   round: v.number(),
   entryOpen: v.boolean(),
@@ -210,6 +211,9 @@ async function readSnapshot(ctx: QueryCtx, room: Doc<"rooms">) {
     phase: room.phase,
     round: room.round,
     entryOpen: room.entryOpen,
+    ...(snapshot?.reveal && snapshot.reveal.expires > Date.now()
+      ? { reveal: snapshot.reveal }
+      : {}),
     progress: snapshot ? publicProgress(snapshot) : null,
   };
 }
@@ -365,6 +369,16 @@ export const save = mutation({
     // Older forms omit details entirely. Only an explicit empty object clears them.
     if (row && details === undefined && row.answer.details)
       answer.details = row.answer.details;
+    if (room.destination) {
+      const run = await ctx.db
+        .query("searches")
+        .withIndex("by_room", (q) => q.eq("roomId", room._id))
+        .unique();
+      if (run) {
+        await ctx.db.patch(run._id, { state: "cancelled" });
+        await scheduleProgress(ctx, room);
+      }
+    }
     const revision = mint();
     if (row) await ctx.db.patch(row._id, { answer, revision });
     else {

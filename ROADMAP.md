@@ -103,10 +103,10 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 - [ ] **3.2 · Discovery and fairness**
   - [x] Resolve destinations, use local dates and currency precision, and test [live landmark discovery](docs/discovery.md) in five cities without storing venues.
   - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
-  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use.
-  - [ ] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the discovery workflow.
+  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use. [Development limits](docs/discovery.md#dated-rooms) and regular weekday hours are in place. Confirm provider allowances and authoritative evidence for exceptions, charges and firm needs.
+  - [x] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
-  - [ ] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication.
+  - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).
   - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**
   - [ ] AssemblyAI key present in development. Verify free access, retention and consent before sending audio.

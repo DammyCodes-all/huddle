@@ -2,9 +2,9 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 3.2 in progress.** [Live discovery](docs/discovery.md) is under development on the server. The current room form still uses Lagos time and naira.
+**Build Break Week 3 · Phase 3.2 in progress.** Choose **Plan for a specific city** to try [live discovery](docs/discovery.md#dated-rooms) in development. Dated rooms use the selected city’s time zone and confirmed currency. The original form still uses Lagos time and naira.
 
-Phase 3.1 is verified in development. Choose Reply privately to try [Sol’s draft](docs/ai-runtime.md#private-replies) or use the form without AI. Use synthetic data only.
+Phase 3.1 is verified in development. In the original form, choose Reply privately to try [Sol’s draft](docs/ai-runtime.md#private-replies) or use the form without AI. Use synthetic data only.
 
 The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local and development Convex. See the [three-model benchmark setup](docs/ai-runtime.md#set-up-the-three-model-benchmark).
 

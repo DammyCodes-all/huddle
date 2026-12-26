@@ -43,6 +43,17 @@ export const reply = v.object({
   trip: v.optional(trip),
 });
 
+export const recommendation = v.object({
+  name: v.string(),
+  url: v.string(),
+  start: v.number(),
+  duration: v.number(),
+  costIncomplete: v.boolean(),
+});
+export const reveal = v.object({
+  options: v.array(recommendation),
+  expires: v.number(),
+});
 export default defineSchema({
   rooms: defineTable({
     destination: v.optional(destination),
@@ -84,6 +95,22 @@ export default defineSchema({
     answer: reply,
     revision: v.optional(v.string()),
   }).index("by_member_round", ["memberId", "round"]),
+  searches: defineTable({
+    roomId: v.id("rooms"),
+    round: v.number(),
+    revision: v.string(),
+    started: v.number(),
+    state: v.union(
+      v.literal("pending"),
+      v.literal("done"),
+      v.literal("cancelled"),
+    ),
+  }).index("by_room", ["roomId"]),
+  searchUsage: defineTable({
+    day: v.string(),
+    runs: v.number(),
+    last: v.number(),
+  }).index("by_day", ["day"]),
   pendingBatches: defineTable({
     roomId: v.id("rooms"),
     round: v.number(),
@@ -92,6 +119,7 @@ export default defineSchema({
   snapshots: defineTable({
     roomId: v.id("rooms"),
     round: v.number(),
+    reveal: v.optional(reveal),
     ready: v.number(),
     total: v.number(),
   }).index("by_room_round", ["roomId", "round"]),

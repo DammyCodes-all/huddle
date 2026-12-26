@@ -1,0 +1,244 @@
+import { test, mock, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { convexTest } from "convex-test";
+import schema from "../convex/schema.ts";
+import { api, internal } from "../convex/_generated/api.js";
+import {
+  regularHours,
+  discover,
+  evaluateListings,
+  type Input,
+} from "../src/server/itineraries.ts";
+
+const now = Date.parse("2026-12-26T06:00:00Z");
+const destination = {
+  city: "London",
+  country: "GB",
+  zone: "Europe/London",
+  currency: "GBP",
+  digits: 2,
+  day: "2027-01-07",
+  lat: 51.51,
+  lon: -0.12,
+};
+const trip = {
+  currency: "GBP",
+  from: 600,
+  until: 900,
+  interest: "park" as const,
+  budgetMinor: 2750,
+  travel: {
+    area: "Private area",
+    lat: 51.52,
+    lon: -0.12,
+    mode: "walk" as const,
+    consent: true as const,
+  },
+};
+const answer = { availability: "morning", trip };
+const option = {
+  name: "Test park",
+  url: "https://www.openstreetmap.org/way/123",
+  start: 630,
+  duration: 60,
+  costIncomplete: false,
+};
+afterEach(() => mock.timers.reset());
+async function ready() {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now });
+  const t = convexTest(schema, {
+    "./_generated/api.js": () => import("../convex/_generated/api.js"),
+    "./batches.ts": () => import("../convex/batches.ts"),
+    "./guests.ts": () => import("../convex/guests.ts"),
+    "./planning.ts": () => import("../convex/planning.ts"),
+    "./planWorker.ts": () => import("../convex/planWorker.ts"),
+  });
+  const { roomId, session, invite } = await t.mutation(api.guests.create, {
+    name: "Alex",
+    destination,
+  });
+  const other = await t.mutation(api.guests.join, {
+    name: "Other",
+    roomId,
+    invite,
+  });
+  const host = { roomId, session, round: 1 },
+    guest = { roomId, session: other.session, round: 1 };
+  for (const auth of [host, guest])
+    await t.mutation(api.guests.save, { ...auth, answer });
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  await assert.rejects(t.mutation(api.planning.request, host));
+  await t.mutation(api.guests.closeEntry, host);
+  await assert.rejects(t.mutation(api.planning.request, guest));
+  await t.mutation(api.planning.request, host);
+  const run = await t.run((ctx) => ctx.db.query("searches").unique());
+  assert.ok(run);
+  const args = { id: run._id, revision: run.revision };
+  const release = () =>
+    t.mutation(internal.planning.release, { ...args, options: [option] });
+  return {
+    t,
+    args,
+    release,
+    host,
+    guest,
+    read: () => t.query(api.guests.shared, { roomId, session }),
+  };
+}
+test("closed roster, host-only request, atomic current revision and one-use reveal", async () => {
+  const { t, host, guest, args, release, read } = await ready();
+  await assert.rejects(t.mutation(api.planning.request, host));
+  assert.equal(
+    (await t.query(internal.planning.load, args))?.answers.length,
+    2,
+  );
+  assert.equal(await release(), true);
+  assert.equal(await release(), false);
+  const snapshot = await read();
+  assert.deepEqual(snapshot.reveal?.options, [option]);
+  assert.doesNotMatch(
+    JSON.stringify(snapshot),
+    /Private area|2750|consent|51.52|revision|journey/,
+  );
+  await t.mutation(api.guests.save, {
+    ...guest,
+    answer: { ...answer, trip: { ...trip, travel: null } },
+  });
+  assert.deepEqual(await read(), snapshot);
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  assert.equal((await read()).reveal, undefined);
+});
+test("withdrawal revokes a running job before routing and release", async () => {
+  const { t, guest, args, release, read } = await ready();
+  await t.mutation(api.guests.save, {
+    ...guest,
+    answer: { ...answer, trip: { ...trip, travel: null } },
+  });
+  assert.equal(await t.query(internal.planning.current, args), false);
+  assert.equal(await release(), false);
+  assert.equal((await read()).reveal, undefined);
+});
+test("simple opening windows are accepted, exceptions and split hours are not guessed", () => {
+  assert.deepEqual(regularHours("Mo-Su 09:00-17:00"), [540, 1020]);
+  assert.deepEqual(regularHours("24/7"), [0, 1440]);
+  for (const s of [
+    "Mo-Su 09:00-17:00; PH off",
+    "09:00-13:00,14:00-17:00",
+    "22:00-03:00",
+    "24/7 except holidays",
+  ])
+    assert.equal(regularHours(s), null);
+});
+test("check private windows against slower estimates and refuse unsupported constraints or missing consent", async () => {
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [answer, answer],
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    checked: now,
+  };
+  const measure = async (minutes: number) => ({
+    status: "ok" as const,
+    value: { minutes, meters: 100, fare: null },
+  });
+  const evaluate = () =>
+    evaluateListings(
+      input,
+      [listing],
+      async () => true,
+      [() => measure(12), () => measure(21)],
+      now,
+    );
+  assert.deepEqual(await evaluate(), [option]);
+  listing.free = false;
+  assert.deepEqual(await evaluate(), []);
+  listing.free = true;
+  input.answers[0] = {
+    ...answer,
+    details: { accessibility: { text: "Step-free", firm: true } },
+  };
+  assert.deepEqual(await evaluate(), []);
+  input.answers[0] = { ...answer, trip: { ...trip, travel: null } };
+  assert.deepEqual(await evaluate(), []);
+});
+
+test("select the outing weekday, including ranges across Sunday", () => {
+  const hours = "Tu-Fr 09:00-16:30; Sa-Mo 12:00-17:00";
+  assert.deepEqual(regularHours(hours, "2027-01-07"), [540, 990]);
+  assert.deepEqual(regularHours(hours, "2027-01-10"), [720, 1020]);
+  for (const rule of [
+    "Mo-We 09:00-18:00",
+    "Mo-Su 09:00-18:00; Th off",
+    "Mo-Su 09:00-18:00; PH off",
+    "Th 09:00-18:00; Dec 25 off",
+  ])
+    assert.equal(regularHours(rule, "2027-01-07"), null);
+});
+test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a mismatched venue", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [answer, answer],
+  };
+  const env = { GEOAPIFY_API_KEY: "fake", OPENROUTESERVICE_API_KEY: "fake" };
+  const poi = {
+    lat: 51.51,
+    lon: -0.12,
+    name: option.name,
+    country_code: "gb",
+    categories: ["leisure.park"],
+    place_id: "search",
+  };
+  let name = poi.name,
+    routes = 0;
+  const request: typeof fetch = async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/v2/places")
+      return Response.json({ features: [{ properties: poi }] });
+    if (path === "/v2/place-details")
+      return Response.json({
+        features: [
+          {
+            properties: {
+              ...poi,
+              name,
+              place_id: "canonical",
+              opening_hours: "Tu-Fr 09:00-17:00",
+              datasource: { raw: { osm_type: "w", osm_id: 123, fee: "no" } },
+            },
+          },
+        ],
+      });
+    routes++;
+    return Response.json(
+      path === "/v1/routing"
+        ? { features: [{ properties: { time: 1200, distance: 1000 } }] }
+        : { routes: [{ summary: { duration: 600, distance: 800 } }] },
+    );
+  };
+  const search = () => discover(input, env, async () => true, request);
+  assert.deepEqual(await search(), [option]);
+  assert.equal(routes, 8);
+  name = "Different park";
+  assert.deepEqual(await search(), []);
+  assert.equal(routes, 8);
+});
+
+test("a timed-out job gives a batched gap and rejects late results", async () => {
+  const { t, release, read } = await ready();
+  mock.timers.tick(121000);
+  assert.equal(await release(), false);
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  assert.deepEqual((await read()).reveal?.options, []);
+});
