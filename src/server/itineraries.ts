@@ -13,13 +13,13 @@ export type Input = {
   answers: Answer[];
   revision: string;
 };
-export type Suggestion = {
+type Visit = {
   name: string;
   url: string;
   start: number;
   duration: number;
-  costIncomplete: boolean;
 };
+export type Suggestion = Visit & { onward?: Visit[]; costIncomplete: boolean };
 type Listing = {
   name: string;
   url: string;
@@ -234,46 +234,65 @@ export async function discover(
       return [];
     votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
-  // At most 32 directed requests per routing service for a room.
-  const limit = input.answers.length > 8 ? 1 : 2;
+  const requested = input.destination.stops ?? 1;
+  const limit = requested > 1 ? 3 : input.answers.length > 8 ? 1 : 2;
   const listings: Listing[] = [];
   const seen = new Set<string>();
   const activities = [...votes]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 2);
-  for (const [activity] of activities) {
-    if (listings.length >= limit) break;
-    if (!(await current())) return [];
-    const hits = await places(place, activity, key, request);
-    if (hits.status === "empty") continue;
-    if (hits.status !== "ok") return [];
-    for (const hit of hits.value.slice(0, 4)) {
-      await pause();
+    .slice(0, Math.max(2, requested));
+  let detailsLeft = 9;
+  const examined = new Set<string>();
+  // Give every interest a first pass before widening the search.
+  for (const radius of [5000, 10000] as const) {
+    for (const [activity] of activities) {
+      if (listings.length >= limit || !detailsLeft) break;
       if (!(await current())) return [];
-      const item = await inspect(
-        hit,
-        input.destination,
-        activity,
-        key,
-        request,
-      );
-      if (item === "stop") return [];
-      if (!item || seen.has(item.url)) continue;
-      if (
-        input.answers.some(
-          ({ trip }) =>
-            trip &&
-            ((trip.budgetMinor !== "flexible" &&
-              (!item.free || trip.travel?.mode !== "walk")) ||
-              Math.max(item.hours[0], trip.from) + 60 >
-                Math.min(item.hours[1], trip.until)),
+      if (examined.size) await pause();
+      const hits = await places(place, activity, key, request, radius);
+      if (hits.status === "empty") continue;
+      if (hits.status !== "ok") return [];
+      let inspected = 0;
+      for (const hit of hits.value) {
+        if (examined.has(hit.source)) continue;
+        if (!detailsLeft || inspected++ >= (activities.length === 3 ? 3 : 4))
+          break;
+        examined.add(hit.source);
+        detailsLeft--;
+        await pause();
+        if (!(await current())) return [];
+        const item = await inspect(
+          hit,
+          input.destination,
+          activity,
+          key,
+          request,
+        );
+        if (item === "stop") return [];
+        if (!item || seen.has(item.url)) continue;
+        if (
+          input.answers.some(
+            ({ trip }) =>
+              trip &&
+              ((trip.budgetMinor !== "flexible" &&
+                (!item.free ||
+                  (trip.travel?.mode !== "walk" &&
+                    trip.travel?.fixedFareMinor === undefined))) ||
+                Math.max(item.hours[0], trip.from) + 60 >
+                  Math.min(item.hours[1], trip.until)),
+          )
         )
-      )
-        continue;
-      seen.add(item.url);
-      listings.push(item);
-      if (listings.length >= limit || activities.length === 2) break;
+          continue;
+        seen.add(item.url);
+        listings.push(item);
+        if (
+          listings.length >= limit ||
+          (activities.length > 1 && radius === 5000)
+        )
+          break;
+      }
     }
+    if (listings.length >= requested) break;
   }
   return evaluateListings(input, listings, current, routing(env, request));
 }
@@ -313,6 +332,20 @@ export async function evaluateListings(
   const evidence = new Map<string, Venue>(),
     plans: Plan[] = [];
   const options = new Map<string, Omit<Suggestion, "costIncomplete">>();
+  const best = () => {
+    const seen = new Set<string>();
+    return shortlist(room, evidence, now, plans).flatMap(
+      ({ id, costIncomplete }) => {
+        const option = options.get(id)!;
+        const key = JSON.stringify(
+          [option, ...(option.onward ?? [])].map((s) => s.url).sort(),
+        );
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ ...option, costIncomplete }];
+      },
+    );
+  };
   const today = localDay(zone, now);
   // Same-day runs must leave time to depart after publication. Reject local
   // clock changes until the UI can disambiguate them.
@@ -320,59 +353,117 @@ export async function evaluateListings(
   const instant =
     Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone);
   const localNow = day === today ? instant.hour * 60 + instant.minute + 15 : 0;
-  for (const [index, item] of listings.slice(0, 2).entries()) {
-    if (item.checked > now || now - item.checked > 15 * 60_000) continue;
-    const id = "p" + index;
-    const journeys: Plan["journeys"] = {};
-    let earliest = item.hours[0];
-    for (const [i, answer] of answers.entries()) {
-      const { travel, from, interest, budgetMinor } = answer.trip!;
-      const { mode, lat, lon } = travel!;
-      if (budgetMinor !== "flexible" && (!item.free || mode !== "walk")) break;
+  // Share identical directed legs only within this revision. Each lookup
+  // still passes the consent check in roundTrip, even on cache hits.
+  const bounded = (measure: (typeof providers)[0]): typeof measure => {
+    const cache = new Map<string, ReturnType<typeof measure>>();
+    return async (a, b, mode) => {
+      const key = JSON.stringify([mode, a.lat, a.lon, b.lat, b.lon]);
+      const cached = cache.get(key);
+      if (cached) return cached;
+      if (cache.size >= 32) return { status: "quota" };
       await pause();
-      if (!(await current())) return [];
-      const route = await roundTrip(
-        { lat, lon },
-        [item],
-        mode,
-        providers,
-        current,
-      );
-      if (route.status !== "ok") return [];
-      const legs = route.legs.map(({ minutes }) => ({
-        minutes,
-        fare: mode === "walk" ? { currency, minor: 0 } : null,
-      }));
-      earliest = Math.max(
-        earliest,
-        Math.max(from, localNow) + legs[0]!.minutes,
-      );
-      journeys["m" + i] = {
-        legs,
-        requirementsMet: true,
-        fit: interest === item.activity ? 100 : 0,
-      };
+      if (!(await current())) return { status: "unavailable" };
+      const result = measure(a, b, mode);
+      cache.set(key, result);
+      return result;
+    };
+  };
+  const services: typeof providers = [
+    bounded(providers[0]),
+    bounded(providers[1]),
+  ];
+  const pool = listings
+    .filter((item) => item.checked <= now && now - item.checked <= 15 * 60000)
+    .slice(0, 3);
+  const requested = place.stops ?? 1;
+  // Prefer the requested length. Fall back to shorter itineraries only
+  // when none fit every member, including the last leg home.
+  for (let size = Math.min(requested, pool.length); size > 0; size--) {
+    const candidates = pool.map((_, i) =>
+      [...pool.slice(i), ...pool.slice(0, i)].slice(0, size),
+    );
+    if (pool.length === 3 && size > 1)
+      candidates.push(...candidates.map((items) => [...items].reverse()));
+    for (const [index, items] of candidates.entries()) {
+      const id = "p" + size + "_" + index;
+      const journeys: Plan["journeys"] = {};
+      const arrivals = items.map((item) => item.hours[0]);
+      for (const [i, answer] of answers.entries()) {
+        const { travel, from, interest, budgetMinor } = answer.trip!;
+        const { mode, lat, lon, fixedFareMinor } = travel!;
+        const fare = mode === "walk" ? 0 : fixedFareMinor;
+        if (
+          budgetMinor !== "flexible" &&
+          (fare === undefined ||
+            fare * (size + 1) > budgetMinor ||
+            items.some((item) => !item.free))
+        )
+          break;
+        if (!(await current())) return [];
+        const route = await roundTrip(
+          { lat, lon },
+          items,
+          mode,
+          services,
+          current,
+          true,
+        );
+        if (route.status === "quota" || route.status === "configuration")
+          return best();
+        if (route.status !== "ok") break;
+        const legs = route.legs.map(({ minutes }) => ({
+          minutes,
+          fare: fare === undefined ? null : { currency, minor: fare },
+        }));
+        arrivals[0] = Math.max(
+          arrivals[0]!,
+          Math.max(from, localNow) + legs[0]!.minutes,
+        );
+        journeys["m" + i] = {
+          legs,
+          requirementsMet: true,
+          fit: items.some((item) => item.activity === interest) ? 100 : 0,
+        };
+      }
+      if (Object.keys(journeys).length !== answers.length) continue;
+      const visits: Visit[] = [];
+      const stops: Plan["stops"] = [];
+      for (const [j, item] of items.entries()) {
+        const venue = id + "_" + j;
+        const previous = visits[j - 1];
+        const transfer = previous
+          ? previous.start +
+            previous.duration +
+            Math.max(...Object.values(journeys).map((x) => x.legs[j]!.minutes))
+          : 0;
+        const start = Math.ceil(Math.max(arrivals[j]!, transfer) / 15) * 15,
+          duration = 60;
+        evidence.set(venue, {
+          day,
+          revision,
+          source: item.url,
+          checked: item.checked,
+          admission: item.free ? { minor: 0, currency } : null,
+          hours: item.hours,
+        });
+        stops.push({ venue, start, duration });
+        visits.push({ name: item.name, url: item.url, start, duration });
+      }
+      plans.push({ id, revision, stops, journeys });
+      options.set(id, {
+        ...visits[0]!,
+        ...(size > 1 ? { onward: visits.slice(1) } : {}),
+      });
+      if (
+        size > 1 &&
+        answers.length > 4 &&
+        shortlist(room, evidence, now, plans).length
+      )
+        break;
     }
-    if (Object.keys(journeys).length !== answers.length) continue;
-    const start = Math.ceil(earliest / 15) * 15,
-      duration = 60;
-    evidence.set(id, {
-      day,
-      revision,
-      source: item.url,
-      checked: item.checked,
-      admission: item.free ? { minor: 0, currency } : null,
-      hours: item.hours,
-    });
-    plans.push({
-      id,
-      revision,
-      stops: [{ venue: id, start, duration }],
-      journeys,
-    });
-    options.set(id, { name: item.name, url: item.url, start, duration });
+    const approved = best();
+    if (approved.length) return approved;
   }
-  return shortlist(room, evidence, now, plans).map(
-    ({ id, costIncomplete }) => ({ ...options.get(id)!, costIncomplete }),
-  );
+  return [];
 }

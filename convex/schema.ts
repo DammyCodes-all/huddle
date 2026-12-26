@@ -11,6 +11,7 @@ export const destination = v.object({
   currency: v.string(),
   digits: v.number(),
   day: v.string(),
+  stops: v.optional(v.union(v.literal(1), v.literal(2), v.literal(3))),
 });
 export const activity = v.union(
   v.literal("restaurant"),
@@ -32,6 +33,7 @@ export const trip = v.object({
       lat: v.number(),
       lon: v.number(),
       area: v.string(),
+      fixedFareMinor: v.optional(v.number()),
       mode: v.union(v.literal("walk"), v.literal("drive")),
     }),
   ),
@@ -43,11 +45,15 @@ export const reply = v.object({
   trip: v.optional(trip),
 });
 
-export const recommendation = v.object({
+const stop = {
   name: v.string(),
   url: v.string(),
   start: v.number(),
   duration: v.number(),
+};
+export const recommendation = v.object({
+  ...stop,
+  onward: v.optional(v.array(v.object(stop))),
   costIncomplete: v.boolean(),
 });
 export const reveal = v.object({

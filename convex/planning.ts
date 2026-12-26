@@ -76,10 +76,16 @@ export const request = mutation({
       .query("searchUsage")
       .withIndex("by_day", (q) => q.eq("day", day))
       .unique();
+    const latest = await ctx.db
+      .query("searchUsage")
+      .withIndex("by_day")
+      .order("desc")
+      .first();
     // Development quota shared across rooms. Serialize runs and bound rechecks.
     if (
       (previous && started - previous.started < 120000) ||
-      (usage && (usage.runs >= 8 || started - usage.last < 120000))
+      (usage && usage.runs >= 8) ||
+      (latest && started - latest.last < 120000)
     )
       throw new ConvexError("Search limit");
     if (usage)

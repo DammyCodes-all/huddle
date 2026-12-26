@@ -28,6 +28,7 @@ export async function roundTrip(
   mode: TravelMode,
   providers: [Measure, Measure],
   current: () => Promise<boolean> = async () => true,
+  pacedProviders = false,
 ) {
   if (
     stops.length < 1 ||
@@ -38,7 +39,8 @@ export async function roundTrip(
   const legs = [];
   let from = start;
   for (const to of [...stops, start]) {
-    if (legs.length) await new Promise((resolve) => setTimeout(resolve, 300));
+    if (!pacedProviders && legs.length)
+      await new Promise((resolve) => setTimeout(resolve, 300));
     if (!(await current())) return { status: "unavailable" as const };
     const [left, right] = await Promise.all(
       providers.map((measure) => measure(from, to, mode)),

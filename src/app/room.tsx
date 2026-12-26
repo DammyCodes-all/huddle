@@ -180,7 +180,13 @@ export default function Huddle() {
         link = await send<Invite>("create", {
           name,
           title,
-          destination: planning ? { ...city, day: form.get("day") } : undefined,
+          destination: planning
+            ? {
+                ...city,
+                day: form.get("day"),
+                stops: Number(form.get("stops")),
+              }
+            : undefined,
         });
       }
       history.replaceState(null, "", invitation(link));
@@ -323,6 +329,16 @@ export default function Huddle() {
                               Outing date
                               <input type="date" required name="day" />
                             </label>
+                            <label>
+                              Preferred outing length
+                              <select name="stops" defaultValue="1">
+                                <option value="1">One stop</option>
+                                <option value="2">Two stops</option>
+                                <option value="3">Three stops</option>
+                              </select>
+                              Allow an hour per stop plus travel. We may suggest
+                              a shorter outing.
+                            </label>
                             <label className={s.check}>
                               <input type="checkbox" required />
                               Use {city.currency} for everyone’s budget
@@ -396,6 +412,7 @@ function Room({ me }: { me: Identity }) {
   const [trip, setTrip] = useState<Trip>();
   const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
   const [mode, setMode] = useState<"walk" | "drive">("walk");
+  const [fare, setFare] = useState("");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
   const [note, setNote] = useState("");
@@ -421,6 +438,12 @@ function Room({ me }: { me: Identity }) {
       setTrip(old);
       setConsent(!!old?.travel);
       setMode(old?.travel?.mode ?? "walk");
+      const fixed = old?.travel?.fixedFareMinor;
+      setFare(
+        fixed === undefined
+          ? ""
+          : (fixed / 10 ** dest.digits).toFixed(dest.digits),
+      );
       setArea(
         old?.travel
           ? {
@@ -545,6 +568,16 @@ function Room({ me }: { me: Identity }) {
             dest.digits +
             " decimal places.",
         );
+      const fixedFareMinor =
+        consent && area && mode === "drive" && fare !== ""
+          ? minorUnits(fare, dest)
+          : undefined;
+      if (fixedFareMinor === null)
+        return setError(
+          "Enter the confirmed fare in " +
+            dest.currency +
+            " or leave it blank.",
+        );
       setTrip({
         from,
         until,
@@ -555,6 +588,7 @@ function Room({ me }: { me: Identity }) {
           area && consent
             ? {
                 consent: true,
+                ...(fixedFareMinor !== undefined ? { fixedFareMinor } : {}),
                 mode,
                 lat: area.lat,
                 lon: area.lon,
@@ -656,20 +690,41 @@ function Room({ me }: { me: Identity }) {
               {data.reveal.options.length ? (
                 <>
                   <h3>Best Match</h3>
-                  {data.reveal.options.map((option, i) => (
-                    <p key={option.url}>
-                      {i > 0 && "Alternative · "}
-                      <a href={option.url} target="_blank" rel="noreferrer">
-                        {option.name}
-                      </a>
-                      <br />
-                      {clock(option.start)}–
-                      {clock(option.start + option.duration)} · {dest.zone}
-                      <br />
-                      {option.costIncomplete ? "Some costs are unknown. " : ""}
-                      Check special opening hours before leaving.
-                    </p>
-                  ))}
+                  {data.reveal.options.map((option, i) => {
+                    const visits = [option, ...(option.onward ?? [])];
+                    return (
+                      <div key={JSON.stringify(visits.map((x) => x.url))}>
+                        {i > 0 && <strong>Alternative</strong>}
+                        {visits.length < (dest.stops ?? 1) && (
+                          <p>
+                            Shorter option · {visits.length} of {dest.stops}{" "}
+                            stops
+                          </p>
+                        )}
+                        {visits.map((visit, index) => (
+                          <p key={visit.url}>
+                            {visits.length > 1 && String(index + 1) + ". "}
+                            <a
+                              href={visit.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {visit.name}
+                            </a>
+                            <br />
+                            {clock(visit.start)}–
+                            {clock(visit.start + visit.duration)} · {dest.zone}
+                          </p>
+                        ))}
+                        <p>
+                          {option.costIncomplete
+                            ? "Some costs are unknown. "
+                            : ""}
+                          Check special opening hours before leaving.
+                        </p>
+                      </div>
+                    );
+                  })}
                   <small>
                     Powered by <a href="https://www.geoapify.com/">Geoapify</a>{" "}
                     ·{" "}
@@ -824,7 +879,8 @@ function Room({ me }: { me: Identity }) {
             <>
               <h2>What works for you?</h2>
               <p>
-                {dest.city} · {dest.day} · {dest.zone}
+                {dest.city} · {dest.day} · {dest.zone} · Up to {dest.stops ?? 1}{" "}
+                stops
               </p>
               <label>
                 Free from
@@ -888,6 +944,7 @@ function Room({ me }: { me: Identity }) {
                     className={s.text}
                     onClick={() => {
                       setArea(undefined);
+                      setFare("");
                       setConsent(false);
                     }}
                   >
@@ -903,6 +960,18 @@ function Room({ me }: { me: Identity }) {
                       <option value="drive">Driving</option>
                     </select>
                   </label>
+                  {mode === "drive" && (
+                    <label>
+                      Confirmed flat fare per ride ({dest.currency}, optional)
+                      <input
+                        value={fare}
+                        inputMode="decimal"
+                        onChange={(e) => setFare(e.target.value)}
+                      />
+                      Only enter a guaranteed all-inclusive rate that applies to
+                      every leg, including home. Leave blank for variable fares.
+                    </label>
+                  )}
                   <label className={s.check}>
                     <input
                       type="checkbox"
@@ -1073,6 +1142,16 @@ function Room({ me }: { me: Identity }) {
                       trip.travel.area +
                       " (sharing enabled)"
                     : "No route sharing"}
+                  {trip.travel?.fixedFareMinor !== undefined && (
+                    <>
+                      {" "}
+                      · {dest.currency}{" "}
+                      {(trip.travel.fixedFareMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per ride, including the return
+                    </>
+                  )}
                 </p>
               )}
               <h3>Anything else? (optional)</h3>

@@ -231,7 +231,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   };
   const search = () => discover(input, env, async () => true, request);
   assert.deepEqual(await search(), [option]);
-  assert.equal(routes, 8);
+  assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
     "charge",
@@ -245,7 +245,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   }
   name = "Different park";
   assert.deepEqual(await search(), []);
-  assert.equal(routes, 8);
+  assert.equal(routes, 4);
 });
 
 test("a timed-out job gives a batched gap and rejects late results", async () => {
@@ -268,4 +268,52 @@ test("explicit closures and shorter special openings can only restrict the norma
     regularHours("Mo 10:00-17:00; Jan 01 10:00-12:00", "2027-01-01"),
     null,
   );
+});
+
+test("three stops include transfers, all four flat fares and a shorter fallback", async () => {
+  const traveler = {
+    ...answer,
+    trip: {
+      ...trip,
+      until: 1080,
+      travel: { ...trip.travel, mode: "drive" as const, fixedFareMinor: 700 },
+      budgetMinor: 2800,
+    },
+  };
+  const input: Input = {
+    destination: { ...destination, stops: 3 },
+    revision: "test",
+    answers: [traveler, traveler],
+  };
+  const venues = [0, 1, 2].map((i) => ({
+    name: "Museum " + i,
+    url: option.url + i,
+    activity: "museum" as const,
+    lat: 51.5 + i / 100,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1100] as [number, number],
+    checked: now,
+  }));
+  const route = async () => ({
+    status: "ok" as const,
+    value: { minutes: 12, meters: 100, fare: null },
+  });
+  const search = () =>
+    evaluateListings(input, venues, async () => true, [route, route], now);
+  const results = await search();
+  assert.equal(results.length, 1);
+  const result = results[0]!;
+  assert.deepEqual(
+    [result.start, ...result.onward!.map((s) => s.start)],
+    [615, 690, 765],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /fixedFare|2800|700|Private area/,
+  );
+  traveler.trip.budgetMinor = 2799;
+  assert.equal((await search())[0]?.onward?.length, 1);
+  traveler.trip.budgetMinor = 1399;
+  assert.deepEqual(await search(), []);
 });
