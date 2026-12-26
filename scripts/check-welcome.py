@@ -35,9 +35,15 @@ with sync_playwright() as playwright:
     def fits():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-    for width, height in [(320, 568), (390, 844), (768, 1024), (1024, 768), (1440, 900)]:
+    for width, height in [(320, 568), (360, 713), (390, 844), (430, 932), (768, 1024), (1024, 768), (1440, 900)]:
         page.set_viewport_size({"width": width, "height": height})
         fits()
+        if width <= 430:
+            primary = button("Plan something for us").bounding_box()
+            assert 48 <= primary["height"] <= 50
+            assert primary["width"] <= width * 0.82
+            more = button("How it works").bounding_box()
+            assert more["y"] + more["height"] <= height
         if os.getenv("SCREENSHOTS"):
             page.screenshot(path=f"/tmp/landing-{width}.png", full_page=True, animations="disabled")
         button("Plan something for us").tap()
