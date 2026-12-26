@@ -10,16 +10,20 @@ The [room job](../convex/planning.ts) binds the destination, round, active roste
 
 ### Search and itinerary checks
 
-- Request one, two or three one-hour stops. Search up to three popular categories within 5 km, widening to 10 km when there are too few candidates. Compare a maximum of nine details against the lead’s name, country and location within 25 metres. Only a single clear opening interval qualifies. An explicit closure or shorter special window takes priority. Unsupported holiday rules and clock changes block the option.
+- Request one, two or three one-hour stops. Start with up to three popular categories within 5 km. For eight or more valid first-page leads, sample the next page across the remaining detail budget. Sparse searches can widen to 10 km. Additional categories must come from participant requests. Compare a maximum of nine details against the lead’s name, country and location within 25 metres. Only a single clear opening interval qualifies. An explicit closure or shorter special window takes priority. Unsupported holiday rules and clock changes block the option.
 - The [planner](../src/server/itineraries.ts) checks outbound, intermediate and return legs with Geoapify and OpenRouteService. It uses the slower time and longer distance for each directed leg. It reuses identical legs within a search. It tries shorter itineraries when necessary and shows only the highest ranked order for a set of venues. Large groups can reach the request limit before every order is compared.
 - The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. If a listing lacks a usable page, a bounded web search can look for hours or a menu. Only the venue name, locality and country from the public listing enter a search. Scrapes send public URLs and settings. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
 - A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
 
 ### Mastra discovery tools
 
-Set `HUDDLE_RESEARCH_AGENT=on` in Convex to let Sol choose a follow-up when the first search finds too few places with published hours. Enabled in hosted development only. Leave it unset or set it to `off` for the rule-based search.
+Set `HUDDLE_RESEARCH_AGENT=on` in Convex to let Sol choose a follow-up when the initial pool cannot fill the requested schedule within known limits. Enabled in hosted development only. Leave it unset or set it to `off` for the rule-based search.
 
-Sol can inspect nearby leads (`inspectNearby`) or expand a search (`searchWider`). Cloudflare receives anonymous group numbers, counts and available moves. Room replies, coordinates, budgets and venue text stay out of the prompt. Each turn uses fresh counts and checks the room revision before acting. The server rejects repeat moves, shares provider limits with the fallback and keeps control of routing, affordability and publication.
+The [discovery agent](../src/server/researchAgent.ts) can inspect nearby leads (`inspectNearby`), expand a radius (`searchWider`), sample page two (`nextPage`), try another requested group (`searchByCategory`) or check the lead closest to a candidate (`verifyVenue`). The [server](../src/server/itineraries.ts) compares opening windows, combined cost and proximity (`compareCandidates`). A terminal `checkFeasibility` runs the same private routing and ranking checks as the rule-based planner. A submitted pool can still return a shorter plan or no plan.
+
+Cloudflare receives anonymous group numbers, page yields, coarse distance bands, local opening windows, evidence flags, remaining limits and prior tool choices. Each candidate carries a group cost signal for a single visit including travel home. A known charge exceeding any cap gives `overBudget`. Unverified admission or travel under a firm cap gives `unverified`. Verified costs within all caps give `fits`. With no firm cap the signal is `flexible`. A single visit fitting does not establish that a whole outing fits. The server recomputes the combined charges including intermediate rides. Metered estimates cannot satisfy a firm cap.
+
+Private conversation can extract a person's own budget for confirmation. Discovery receives no individual amount, reply, identity, venue text, exact coordinates or private route. The server checks the revision before acting, rejects repeated moves on a group and shares provider limits with fallback. The group sees only approved summaries.
 
 Allow up to three model requests with 96 output tokens each, a 5.5-second request timeout and an 18-second window to start new actions. An in-flight provider call may run longer. On failure or incomplete coverage, continue with the remaining rule-based work.
 
@@ -46,7 +50,7 @@ Options count distinct itineraries. Stops gives the longest itinerary. Seconds i
 
 Both modes returned options in three cities, four options total and a full two-stop itinerary only in London. No option had complete pricing. With the agent, the five runs took 55.55 seconds and 88 requests, including nine model calls. Rules took 46.89 seconds and 81 requests. London saved a search and twelve direction calls but returned one fewer option. Lagos gained one shorter option. No HTTP errors were observed. This single paired sample cannot establish typical latency or a general model advantage.
 
-The planner stops asking the model once enough public listings have hours. In Lagos the agent reached that threshold but the planner could only recommend one stop at a time. Tokyo, New York and Bath exhausted all nine detail checks. Each trial had only one activity group, so the agent could choose the order of two actions but could not change the query or request another page. Keep the agent opt-in. Test candidate diversity, public schedule compatibility and evidence gaps before spending more on inference. Keep individual restrictions and routing private.
+The initial planner stopped asking the model once enough public listings had hours. In Lagos the agent reached that threshold but the planner could only recommend one stop at a time. Tokyo, New York and Bath exhausted all nine detail checks. Each trial had only one activity group, so the agent could choose the order of two actions but could not change the query or request another page. This motivated testing pagination and richer candidate evidence.
 
 A separate diagnostic compared the first ten results at 5 km and 10 km with the next page at 5 km. It checked public listing identity and a one-hour window between 08:00 and 22:00, without pricing or routing. Positions count accepted leads after filtering and deduplication. The extra detail requests were confined to the development probe. Room limits stayed unchanged.
 
@@ -57,6 +61,20 @@ A separate diagnostic compared the first ten results at 5 km and 10 km with the 
 | Lagos | 3 | 7 | 0 | None |
 
 The two New York leads warrant route checks before recommending a plan. For the next experiment, compare pagination in dense results with widening in sparse results under the same detail budget. Test this rule directly against an agent with access to the same moves and public evidence.
+
+### Expanded tool comparison
+
+The 26 December development rerun used the same two-person restaurant scenario and fresh live listing and routing requests. The temporary internal probe counted provider calls and tool names. Firecrawl stayed off. Both modes gained pagination and combined cost and schedule screening. The first attempt spent all remaining detail checks on page two and London lost a stop. The revised search checks up to two more first-page leads when it can reserve three checks for the next page. It samples the middle of each remaining segment. Lagos used the sparse branch throughout, so its original expanded-tool measurement is retained.
+
+| City | Longest plan, rules / agent | Seconds, rules / agent | Model calls | Selected tools |
+| --- | ---: | ---: | ---: | --- |
+| New York | 2 / 2 | 11.08 / 13.90 | 3 | nextPage, compareCandidates, checkFeasibility |
+| Lagos | 1 / 1 | 10.82 / 13.63 | 3 | searchWider, inspectNearby, compareCandidates |
+| Tokyo | 0 / 0 | 7.78 / 9.70 | 1 | nextPage |
+| London | 2 / 2 | 8.95 / 10.62 | 3 | nextPage, compareCandidates, checkFeasibility |
+| Bath | 1 / 1 | 8.83 / 11.58 | 1 | nextPage |
+
+Selecting `nextPage` first checks the nearby reserve. London needed only six details and no additional search. New York required page two. Both modes returned five options across four cities, with nine searches, 42 details and 40 direction calls each. The agent added 11 model calls. Combined elapsed time was 59.43 seconds with the agent and 47.47 seconds for rules. Keep the agent opt-in. These single runs used flexible budgets and do not establish meal prices. [Simulated cases](../tests/agent.test.ts) cover firm caps and information sent to the model.
 
 ### Costs and limits
 
