@@ -105,6 +105,26 @@ with sync_playwright() as playwright:
     assert page.evaluate("scrollY === 0 && document.activeElement.tagName === 'H1'")
     assert page.evaluate("document.getAnimations().length === 0")
     page.set_viewport_size({"width":360,"height":713})
+    # A lookup from an abandoned outing must not populate the next form.
+    delayed = []
+    def hold_lookup(route):
+        delayed.append(route)
+
+    page.route("**/api/guest", hold_lookup)
+    button("Plan something for us").tap()
+    page.get_by_label("Country").fill("NG")
+    page.get_by_label("Outing city").fill("Lagos")
+    with page.expect_request("**/api/guest"):
+        button("Search locations").tap()
+    button("Back to home").tap()
+    button("I have something in mind").tap()
+    page.get_by_label("Outing city").wait_for()
+    delayed[0].fulfill(json={"status": "ok", "value": [city]})
+    page.wait_for_timeout(300)
+    assert page.get_by_label("Outing city").is_visible(), "Stale location from abandoned form"
+    page.unroute("**/api/guest", hold_lookup)
+    button("Back to home").tap()
+
     for label in ["I have something in mind", "Plan something for us"]:
         width = 360 if label.startswith("I") else 1280
         page.set_viewport_size({"width":width,"height":730})

@@ -1,6 +1,6 @@
 "use client";
 import { countryName, countryCode } from "../countries";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Location } from "../server/location";
 import { CountryPicker } from "./country-picker";
 import s from "./room.module.css";
@@ -17,8 +17,14 @@ export function FindArea({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const lookup = useRef<AbortController | null>(null);
+  useEffect(() => () => lookup.current?.abort(), []);
+
   async function search() {
     if (!code || busy || query.trim().length < 2) return;
+    const controller = new AbortController();
+    lookup.current = controller;
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
     setBusy(true);
     setError("");
     try {
@@ -26,7 +32,7 @@ export function FindArea({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ op: "cities", query, country: code }),
-        signal: AbortSignal.timeout(10000),
+        signal: controller.signal,
       });
       if (!response.ok) {
         setError(
@@ -37,6 +43,7 @@ export function FindArea({
         return;
       }
       const data = await response.json();
+      if (controller.signal.aborted) return;
       if (data.status === "ok" && data.value.length) {
         onPick(data.value[0]);
       } else
@@ -52,6 +59,8 @@ export function FindArea({
     } catch {
       setError("Couldn’t reach city search. Check your connection and retry.");
     } finally {
+      window.clearTimeout(timeout);
+      lookup.current = null;
       setBusy(false);
     }
   }
