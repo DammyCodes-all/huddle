@@ -108,6 +108,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Check structured venue hours, date exceptions, admission, menu examples and accessibility. See [source tests](tests/site.test.ts) and [public source review](docs/discovery.md#verification-review-on-26-december-2026).
   - [x] Add bounded web search for missing venue pages and a [five-city coverage benchmark](docs/discovery.md#web-research-benchmark). [Linked menu checks](tests/site.test.ts) have simulated coverage.
   - [x] Compare [Mastra discovery tools](docs/discovery.md#mastra-discovery-tools) with nearby-first rules on four synthetic scenarios in development.
+  - [x] Compare [live agent and rule-based searches](docs/discovery.md#live-agent-comparison) in five cities and check pagination against wider searches in three.
   - [ ] Before real use, validate live per-outing coverage for meal totals, last admission, special closures, accessible routes and variable fares. Tokyo returned insufficient evidence. Unknown prices and unverified firm needs still block approval.
   - [x] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).

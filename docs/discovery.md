@@ -25,6 +25,39 @@ Allow up to three model requests with 96 output tokens each, a 5.5-second reques
 
 Run `npx convex run benchmark:research '{}'` against development to compare live Cloudflare decisions with a nearby-first rule using simulated provider results. Both solved all four cases in three consecutive runs after filtering unavailable moves. The covered case skipped inference. The other cases took 0.59–2.51 seconds with the agent, including one two-step search. This tests tool selection only. Compare real outing coverage, latency and credit usage before enabling it more widely.
 
+### Live agent comparison
+
+On 26 December 2026, a temporary internal Convex development action called `discover` twice per city at commit `4b5c6e1`. Both synthetic participants walked from the same public centre, had flexible budgets and requested two restaurant stops between 08:00 and 22:00 local time on Tuesday 5 January 2027. The agent ran first in Lagos and New York. Each run used fresh live requests. Firecrawl was disabled to isolate listing discovery. This exercised the planner and return routing outside the room scheduler and UI.
+
+Options count distinct itineraries. Stops gives the longest itinerary. Seconds include provider calls and pacing. Request counts show category searches, detail lookups, directions across both providers and Cloudflare calls, in that order. These are HTTP requests, not billed credits.
+
+| City | Mode | Options | Stops | Seconds | Search / detail / route / model |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tokyo | Rules | 0 | 0 | 7.36 | 2 / 8 / 0 / 0 |
+| Tokyo | Agent enabled | 0 | 0 | 10.44 | 2 / 9 / 0 / 2 |
+| Lagos | Rules | 1 | 1 | 6.97 | 2 / 7 / 4 / 0 |
+| Lagos | Agent enabled | 2 | 1 | 13.00 | 2 / 9 / 12 / 2 |
+| London | Rules | 2 | 2 | 15.04 | 2 / 8 / 24 / 0 |
+| London | Agent enabled | 1 | 2 | 10.21 | 1 / 6 / 12 / 1 |
+| New York | Rules | 0 | 0 | 7.78 | 2 / 8 / 0 / 0 |
+| New York | Agent enabled | 0 | 0 | 10.62 | 2 / 9 / 0 / 2 |
+| Bath | Rules | 1 | 1 | 9.74 | 2 / 8 / 4 / 0 |
+| Bath | Agent enabled | 1 | 1 | 11.29 | 2 / 9 / 4 / 2 |
+
+Both modes returned options in three cities, four options total and a full two-stop itinerary only in London. No option had complete pricing. With the agent, the five runs took 55.55 seconds and 88 requests, including nine model calls. Rules took 46.89 seconds and 81 requests. London saved a search and twelve direction calls but returned one fewer option. Lagos gained one shorter option. No HTTP errors were observed. This single paired sample cannot establish typical latency or a general model advantage.
+
+The planner stops asking the model once enough public listings have hours. In Lagos the agent reached that threshold but the planner could only recommend one stop at a time. Tokyo, New York and Bath exhausted all nine detail checks. Each trial had only one activity group, so the agent could choose the order of two actions but could not change the query or request another page. Keep the agent opt-in. Test candidate diversity, public schedule compatibility and evidence gaps before spending more on inference. Keep individual restrictions and routing private.
+
+A separate diagnostic compared the first ten results at 5 km and 10 km with the next page at 5 km. It checked public listing identity and a one-hour window between 08:00 and 22:00, without pricing or routing. Positions count accepted leads after filtering and deduplication. The extra detail requests were confined to the development probe. Room limits stayed unchanged.
+
+| City | First page | New leads at 10 km | New leads on page two at 5 km | Usable positions across the two 5 km pages |
+| --- | ---: | ---: | ---: | --- |
+| New York | 10 | 0 | 10 | 12 and 18 |
+| Tokyo | 9 | 0 | 10 | None |
+| Lagos | 3 | 7 | 0 | None |
+
+The two New York leads warrant route checks before recommending a plan. For the next experiment, compare pagination in dense results with widening in sparse results under the same detail budget. Test this rule directly against an agent with access to the same moves and public evidence.
+
 ### Costs and limits
 
 A participant can choose walking with no paid legs, give a guaranteed all-inclusive flat fare per ride, or supply a starting charge and a per-kilometre rate. The [metered estimate](../src/server/travel.ts) rounds each leg up in local minor units. A variable rate can never satisfy a firm spending cap. No live taxi prices are available from the routing APIs. The private cost view marks any missing activity or travel total unknown.
