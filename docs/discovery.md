@@ -12,7 +12,7 @@ The [room job](../convex/planning.ts) binds the destination, round, active roste
 
 - Request one, two or three one-hour stops. Search up to three popular categories within 5 km, widening to 10 km when there are too few candidates. Compare a maximum of nine details against the lead’s name, country and location within 25 metres. Only a single clear opening interval qualifies. An explicit closure or shorter special window takes priority. Unsupported holiday rules and clock changes block the option.
 - The [planner](../src/server/itineraries.ts) checks outbound, intermediate and return legs with Geoapify and OpenRouteService. It uses the slower time and longer distance for each directed leg. It reuses identical legs within a search. It tries shorter itineraries when necessary and shows only the highest ranked order for a set of venues. Large groups can reach the request limit before every order is compared.
-- The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. It sends the public URL and scraper settings only. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
+- The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. If a listing lacks a usable page, a bounded web search can look for hours or a menu. Only the venue name, locality and country from the public listing enter a search. Scrapes send public URLs and settings. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
 - A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
 
 ### Costs and limits
@@ -21,13 +21,35 @@ A participant can choose walking with no paid legs, give a guaranteed all-inclus
 
 [Convex](../convex/planning.ts) stores only derived cost summaries with the current search for up to 15 minutes. The private endpoint requires the session, current revision, round and matching expiry. It returns only the caller’s figures. The shared subscription cannot request costs. A reply edit invalidates the figures immediately.
 
-The owner confirmed Geoapify Free with paid billing disabled. Eight runs per UTC day share a two-minute cooldown, including at midnight. Each run permits six category requests, nine detail requests, 32 directed requests per routing service and three basic scrapes with one credit held in reserve. These limits cover dated rooms. Separate development probes and other consumers can also use the accounts.
+The owner confirmed Geoapify Free with paid billing disabled. Eight runs per UTC day share a two-minute cooldown, including at midnight. Each run permits six category requests, nine detail requests, 32 directed requests per routing service and up to one web search plus three basic scrapes with one credit held in reserve. A linked menu uses the same scrape budget. These limits cover dated rooms. Separate development probes and other consumers can also use the accounts.
 
 ### Development results
 
 - In hosted Convex development, a synthetic London room produced a three-stop museum plan. A Lagos restaurant search for Sunday found no verified option. Two of six sampled leads supplied hours and both excluded Sunday. A weekday run produced two stops. Different participants received the expected metered estimate and flat fare total, including their ride home. Neither figure appeared in the shared response.
 - The Tokyo restaurant search returned a coverage gap. Six sampled listings lacked both hours and website links. This is a local sample and says nothing about the rest of Tokyo.
 - [Automated tests](../tests/site.test.ts) exercise simulated provider responses for Lagos, London, Accra, New York and Tokyo. They cover currency precision, conflicting evidence, closures, menus, access and the credit ceiling. [Room tests](../tests/planning.test.ts) cover private cost isolation, cancellation and shorter itineraries. Real structured website coverage remains unproven across these cities.
+
+### Web research benchmark
+
+Use the internal [research action](../convex/discovery.ts) on a development backend with public city centres only. It inspects up to four live restaurant or activity leads and returns aggregate counts. It does not load a room or plan a private journey.
+
+```sh
+npx convex run discovery:research '{"city":"Tokyo","country":"JP","lat":35.6895,"lon":139.69171,"zone":"Asia/Tokyo","activity":"restaurant","day":"2027-01-05"}'
+```
+
+The initial hosted run on 26 December 2026 tested restaurants for Tuesday 5 January 2027. Each city returned a successful Firecrawl Search response. The scrape column counts HTTP successes and the hours column counts usable windows from either source. These are samples from the first search implementation, before following linked menus.
+
+| City | Leads | Checked | Pages fetched | Usable hours |
+| --- | ---: | ---: | ---: | ---: |
+| Tokyo | 9 | 4 | 0 | 0 |
+| Lagos | 10 | 4 | 1 | 2 |
+| London | 10 | 4 | 3 | 1 |
+| Accra | 8 | 4 | 1 | 1 |
+| New York | 9 | 4 | 1 | 1 |
+
+All five hours came from listing data. No website supplied qualifying hours, menu prices or accessibility facts in this run. Search snippets cannot verify a claim. A newly found page must match a single venue’s name and coordinates and declare its own site origin. The checker can also follow one same-origin HTML menu explicitly linked by the matching venue. It treats a named menu item as an example only. [Tests](../tests/site.test.ts) cover mismatches, pricing and the credit ceiling. PDF and image parsing remain disabled.
+
+[Firecrawl search pricing](https://docs.firecrawl.dev/features/search) lists two credits for up to ten standard web results. Huddle requests five without automatic scraping. A search requires enough reported credits for the search, a basic scrape and one spare credit. Quota and authorization failures stop further Firecrawl requests. These are call limits, not a billing guarantee. Check dashboard usage for different provider rates and simultaneous activity.
 
 ## Development scope
 

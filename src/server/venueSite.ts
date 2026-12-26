@@ -185,6 +185,84 @@ function price(offer: Row, d: Day) {
     return;
   return minorUnits(String(offer.price), d) ?? undefined;
 }
+// Standalone and embedded Schema.org menus use the same currency and date rules.
+function sample(menus: Row[], d: Day) {
+  for (const menu of menus) {
+    for (const section of [menu, ...rows(menu.hasMenuSection)]) {
+      for (const item of rows(section.hasMenuItem)) {
+        if (
+          item["@type"] !== "MenuItem" ||
+          typeof item.name !== "string" ||
+          !item.name.trim()
+        )
+          continue;
+        for (const offer of rows(item.offers)) {
+          const amount = price(offer, d);
+          if (amount) return amount;
+        }
+      }
+    }
+  }
+}
+
+function sameSiteMenu(value: unknown, page: string) {
+  const ref = row(value) ? (value.url ?? value["@id"]) : value;
+  if (typeof ref !== "string" || !URL.canParse(ref, page)) return;
+  const link = new URL(ref, page);
+  if (link.href === page || link.origin !== new URL(page).origin) return;
+  return siteUrl(link.href);
+}
+
+// An identified venue must explicitly link to this menu. Ignore generic
+// price ranges, other merchants, and pages with multiple menu owners.
+function linkedPrice(html: string, target: Target, d: Day) {
+  const records = entities(html);
+  const menus = records.filter((e) => e["@type"] === "Menu");
+  if (menus.length !== 1) return;
+  const menu = menus[0]!;
+  const owners = rows(menu.provider);
+  if (menu.provider !== undefined && owners.length !== 1) return;
+  for (const owner of [
+    ...owners,
+    ...records.filter((item) =>
+      ["Restaurant", "CafeOrCoffeeShop", "FoodEstablishment"].includes(
+        String(item["@type"]),
+      ),
+    ),
+  ]) {
+    if (
+      typeof owner.name !== "string" ||
+      normalize(owner.name) !== normalize(target.name)
+    )
+      return;
+    if (owner.geo !== undefined && !matchesLocation(owner, target)) return;
+  }
+  return sample(menus, d);
+}
+
+function matchesLocation(entity: Row, target: Target) {
+  const geo = entity.geo;
+  if (
+    typeof entity.name !== "string" ||
+    normalize(entity.name) !== normalize(target.name) ||
+    !row(geo)
+  )
+    return false;
+  for (const field of [geo.latitude, geo.longitude]) {
+    if (
+      typeof field !== "number" &&
+      !(typeof field === "string" && /^-?\d+(?:\.\d+)?$/.test(field))
+    )
+      return false;
+  }
+  const lat = Number(geo.latitude),
+    lon = Number(geo.longitude);
+  return (
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180 &&
+    nearby(target, { lat, lon }, 50)
+  );
+}
 // Only structured statements from one matching venue can constrain a visit.
 // Page prose, model output and venue names alone cannot establish identity.
 export function inspectPage(
@@ -192,30 +270,11 @@ export function inspectPage(
   target: Target,
   d: Day,
   discoveredOrigin?: string,
+  menuLink?: (ref: unknown) => void,
 ): Facts | "closed" | undefined {
-  const matches = entities(html).filter((entity) => {
-    const geo = entity.geo;
-    if (
-      typeof entity.name !== "string" ||
-      normalize(entity.name) !== normalize(target.name) ||
-      !row(geo)
-    )
-      return false;
-    for (const field of [geo.latitude, geo.longitude]) {
-      if (
-        typeof field !== "number" &&
-        !(typeof field === "string" && /^-?\d+(?:\.\d+)?$/.test(field))
-      )
-        return false;
-    }
-    const lat = Number(geo.latitude),
-      lon = Number(geo.longitude);
-    return (
-      Math.abs(lat) <= 90 &&
-      Math.abs(lon) <= 180 &&
-      nearby(target, { lat, lon }, 50)
-    );
-  });
+  const matches = entities(html).filter((entity) =>
+    matchesLocation(entity, target),
+  );
   if (matches.length !== 1) return;
   const entity = matches[0]!;
   if (discoveredOrigin) {
@@ -253,19 +312,10 @@ export function inspectPage(
   }
   // A single listed dish is an example, never the price of a full meal.
   if (["restaurant", "cafe"].includes(target.activity)) {
-    const menus = rows(entity.hasMenu);
-    for (const menu of menus) {
-      for (const section of [menu, ...rows(menu.hasMenuSection)]) {
-        for (const item of rows(section.hasMenuItem)) {
-          if (item["@type"] !== "MenuItem" || typeof item.name !== "string")
-            continue;
-          for (const offer of rows(item.offers)) {
-            const amount = price(offer, d);
-            if (amount && facts.menu === undefined) facts.menu = amount;
-          }
-        }
-      }
-    }
+    const ref = entity.hasMenu ?? entity.menu;
+    const amount = sample(rows(ref), d);
+    if (amount) facts.menu = amount;
+    else menuLink?.(ref);
   }
   return facts;
 }
@@ -323,7 +373,8 @@ export function siteReader(
 ) {
   let balance: number | undefined,
     searches = 1,
-    scrapes = 3;
+    scrapes = 3,
+    linkedMenus = 1;
   const headers = {
     Authorization: "Bearer " + key,
     "Content-Type": "application/json",
@@ -347,12 +398,7 @@ export function siteReader(
     balance -= cost;
     return true;
   }
-  async function scrape(
-    url: string,
-    target: Target,
-    d: Day,
-    discovered: boolean,
-  ) {
+  async function fetchPage(url: string) {
     if (!scrapes || !(await reserve(1))) return;
     scrapes--;
     const page = await read(
@@ -384,12 +430,33 @@ export function siteReader(
       siteUrl(metadata.url ?? metadata.sourceURL) !== url
     )
       return;
-    return inspectPage(
-      rawHtml,
+    return rawHtml;
+  }
+  async function scrape(
+    url: string,
+    target: Target,
+    d: Day,
+    discovered: boolean,
+  ) {
+    const html = await fetchPage(url);
+    if (!html) return;
+    let menu: string | undefined;
+    const facts = inspectPage(
+      html,
       target,
       d,
       discovered ? new URL(url).origin : undefined,
+      (ref) => {
+        menu = sameSiteMenu(ref, url);
+      },
     );
+    if (facts && facts !== "closed" && menu && linkedMenus && scrapes) {
+      linkedMenus--;
+      const page = await fetchPage(menu);
+      const amount = page && linkedPrice(page, target, d);
+      if (amount) facts.menu = amount;
+    }
+    return facts;
   }
   return async (website: unknown, target: Target, d: Day) => {
     if (!key || !scrapes) return;
@@ -400,8 +467,6 @@ export function siteReader(
     }
     const query = searchInput(target);
     if (!query || !searches || !scrapes || !(await reserve(2, 1))) return;
-    // Require room for a page check as well as two search credits.
-
     searches--;
     const results = await read(
       new URL("https://api.firecrawl.dev/v2/search"),

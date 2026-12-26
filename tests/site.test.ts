@@ -356,3 +356,53 @@ test("low credits, stale consent, or throttling prevent further web research", a
     );
   }
 });
+
+test("follow a venue's same-origin menu once and reject foreign currency or another owner", async () => {
+  const cafe = { ...target, activity: "cafe" as const };
+  for (const [link, owner, currency, price] of [
+    ["/menu", cafe.name, "NGN", 120000],
+    ["/menu", "Unrelated Cafe", "NGN", undefined],
+    ["/menu", cafe.name, "GBP", undefined],
+    ["https://other.example.org/menu", cafe.name, "NGN", undefined],
+    ["/menu.pdf", cafe.name, "NGN", undefined],
+  ] as const) {
+    const seen: string[] = [];
+    const reader = siteReader("fake", async (_, init) => {
+      if (!init?.body) return credits(4);
+      const { url } = JSON.parse(String(init.body));
+      seen.push(url);
+      const data =
+        url === website
+          ? {
+              ...venue,
+              "@type": "CafeOrCoffeeShop",
+              offers: undefined,
+              hasMenu: link,
+            }
+          : {
+              "@type": "Menu",
+              provider: { name: owner },
+              hasMenuItem: {
+                "@type": "MenuItem",
+                name: "Rice",
+                offers: { priceCurrency: currency, price: 1200 },
+              },
+            };
+      return Response.json({
+        success: true,
+        data: {
+          rawHtml: page(data),
+          metadata: { sourceURL: url, statusCode: 200 },
+        },
+      });
+    });
+    const result = await reader(website, cafe, d);
+    assert.ok(result && result !== "closed");
+    assert.equal(result.menu, price);
+    assert.equal(result.admission, undefined);
+    assert.deepEqual(
+      seen,
+      link === "/menu" ? [website, "https://example.org/menu"] : [website],
+    );
+  }
+});
