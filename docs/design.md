@@ -28,7 +28,7 @@ Welcome subtitle · “Bring your favourite people together and let Sol find som
 
 ### Sol’s conversation
 
-Keep availability, budget and follow-ups in one private thread. Give Sol a fixed space above scrolling messages without a navbar or Peekaboo logo. Keep Sol visible as a character throughout. Animate the eyes, gaze, smile and posture for listening, considering a reply and acknowledging confirmation. Keep idle motion gentle. Respect reduced motion. Avoid reactions that judge an amount or a refusal. Keep “Only you” visible. Ask about the ride home in the budget prompt and clarify firm versus approximate in context. Offer quick replies alongside typed and optional voice input. Let people edit before confirming without sending them to a separate budget page.
+Keep availability, budget and follow-ups in one private thread. Give Sol a fixed space above scrolling messages without a navbar or Peekaboo logo. Keep Sol visible as a character throughout. Animate the eyes, gaze, smile and posture for listening, considering a reply and acknowledging confirmation. Keep idle motion gentle. While thinking, Sol glances up toward three small dots above the head. Clear them and nod as the reply appears. Skip the motion when reduced motion is enabled. Keep the larger full-body poses for welcome and reveal. Respect reduced motion. Avoid reactions that judge an amount or a refusal. Keep “Only you” visible. Ask about the ride home in the budget prompt and clarify firm versus approximate in context. Offer quick replies alongside typed and optional voice input. Let people edit before confirming without sending them to a separate budget page.
 
 ## Responsive design
 
