@@ -379,6 +379,83 @@ export default function Huddle() {
   );
 }
 
+function PrivateCost({
+  roomId,
+  round,
+  expires,
+  index,
+  dest,
+}: {
+  roomId: Id<"rooms">;
+  round: number;
+  expires: number;
+  index: number;
+  dest: { currency: string; digits: number };
+}) {
+  type Response = FunctionReturnType<typeof api.planning.mine>;
+  const [cost, setCost] = useState<NonNullable<Response>[number] | null>();
+  const [busy, setBusy] = useState(false);
+  const amount = (n: number | null) =>
+    n === null
+      ? "Unknown"
+      : dest.currency + " " + (n / 10 ** dest.digits).toFixed(dest.digits);
+  async function read() {
+    if (cost) {
+      setCost(undefined);
+      return;
+    }
+    setBusy(true);
+    try {
+      const prices = await send<Response>("myCosts", {
+        roomId,
+        round,
+        expires,
+      });
+      setCost(prices?.[index] ?? null);
+    } catch {
+      setCost(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const sum =
+    cost && cost.travelMinor !== null && cost.admissionMinor !== null
+      ? cost.travelMinor + cost.admissionMinor
+      : null;
+  return (
+    <>
+      <button className={s.text} disabled={busy} onClick={read}>
+        {cost ? "Hide my costs" : "View my private costs"}
+      </button>
+      {cost === null && (
+        <p>Cost details unavailable. Check for a newer plan.</p>
+      )}
+      {cost && (
+        <p>
+          Only you can see this.
+          <br />
+          Travel including home · {amount(cost.travelMinor)}
+          <br />
+          Entry and activities · {amount(cost.admissionMinor)}
+          <br />
+          {sum !== null && Number.isSafeInteger(sum) ? (
+            <>Total · {amount(sum)}</>
+          ) : (
+            "Total unknown"
+          )}
+          {cost.estimated && (
+            <>
+              <br />
+              Estimate using your rate. Traffic, tolls and other charges can
+              change it.
+            </>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Room({ me }: { me: Identity }) {
   const { roomId, viewer } = me;
   const data = useQuery(api.guests.watch, { roomId, viewer });
@@ -412,6 +489,8 @@ function Room({ me }: { me: Identity }) {
   const [trip, setTrip] = useState<Trip>();
   const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
   const [mode, setMode] = useState<"walk" | "drive">("walk");
+  const [base, setBase] = useState("");
+  const [km, setKm] = useState("");
   const [fare, setFare] = useState("");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
@@ -439,6 +518,13 @@ function Room({ me }: { me: Identity }) {
       setConsent(!!old?.travel);
       setMode(old?.travel?.mode ?? "walk");
       const fixed = old?.travel?.fixedFareMinor;
+      const rate = old?.travel?.rate;
+      setBase(
+        rate ? (rate.baseMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
+      );
+      setKm(
+        rate ? (rate.kmMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
+      );
       setFare(
         fixed === undefined
           ? ""
@@ -578,6 +664,16 @@ function Room({ me }: { me: Identity }) {
             dest.currency +
             " or leave it blank.",
         );
+      let rate;
+      if (consent && area && mode === "drive" && fare === "" && (km || base)) {
+        const kmMinor = minorUnits(km, dest),
+          baseMinor = minorUnits(base || "0", dest);
+        if (!kmMinor || baseMinor === null)
+          return setError(
+            "Enter a positive per-kilometre rate and a valid starting charge.",
+          );
+        rate = { kmMinor, baseMinor };
+      }
       setTrip({
         from,
         until,
@@ -588,6 +684,7 @@ function Room({ me }: { me: Identity }) {
           area && consent
             ? {
                 consent: true,
+                ...(rate ? { rate } : {}),
                 ...(fixedFareMinor !== undefined ? { fixedFareMinor } : {}),
                 mode,
                 lat: area.lat,
@@ -753,6 +850,14 @@ function Room({ me }: { me: Identity }) {
                             : ""}
                           Check special opening hours before leaving.
                         </p>
+                        <PrivateCost
+                          key={data.reveal!.expires}
+                          roomId={roomId}
+                          round={round}
+                          expires={data.reveal!.expires}
+                          index={i}
+                          dest={dest}
+                        />
                       </div>
                     );
                   })}
@@ -976,6 +1081,8 @@ function Room({ me }: { me: Identity }) {
                     onClick={() => {
                       setArea(undefined);
                       setFare("");
+                      setKm("");
+                      setBase("");
                       setConsent(false);
                     }}
                   >
@@ -1002,6 +1109,30 @@ function Room({ me }: { me: Identity }) {
                       Only enter a guaranteed all-inclusive rate that applies to
                       every leg, including home. Leave blank for variable fares.
                     </label>
+                  )}
+                  {mode === "drive" && !fare && (
+                    <>
+                      <label>
+                        Estimated rate per km ({dest.currency}, optional)
+                        <input
+                          inputMode="decimal"
+                          value={km}
+                          onChange={(e) => setKm(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Starting charge per ride ({dest.currency}, optional)
+                        <input
+                          inputMode="decimal"
+                          value={base}
+                          onChange={(e) => setBase(e.target.value)}
+                        />
+                      </label>
+                      <p>
+                        These rates give you a private estimate. Variable fares
+                        cannot qualify for a firm budget.
+                      </p>
+                    </>
                   )}
                   <label className={s.check}>
                     <input
@@ -1173,6 +1304,20 @@ function Room({ me }: { me: Identity }) {
                       trip.travel.area +
                       " (sharing enabled)"
                     : "No route sharing"}
+                  {trip.travel?.rate && (
+                    <>
+                      {" "}
+                      · Estimate at {dest.currency}{" "}
+                      {(trip.travel.rate.baseMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per ride plus{" "}
+                      {(trip.travel.rate.kmMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per km
+                    </>
+                  )}
                   {trip.travel?.fixedFareMinor !== undefined && (
                     <>
                       {" "}

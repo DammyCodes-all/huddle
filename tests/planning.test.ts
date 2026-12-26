@@ -317,3 +317,40 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   traveler.trip.budgetMinor = 1399;
   assert.deepEqual(await search(), []);
 });
+
+test("only the authenticated member receives their own private estimate and changes invalidate it", async () => {
+  const { t, args, host, guest, read } = await ready();
+  const first = { travelMinor: 500, estimated: true, admissionMinor: null },
+    second = { travelMinor: 1250, estimated: false, admissionMinor: 300 };
+  const release = (
+    costs: (typeof first)[][] | [typeof first, typeof second][],
+  ) =>
+    t.mutation(internal.planning.release, {
+      ...args,
+      options: [option],
+      costs,
+    });
+  assert.equal(await release([[first]]), false);
+  assert.equal(await release([[first, second]]), true);
+  const snapshot = await read(),
+    expires = snapshot.reveal!.expires;
+  assert.doesNotMatch(
+    JSON.stringify(snapshot),
+    /travelMinor|admissionMinor|estimated/,
+  );
+  assert.deepEqual(await t.query(api.planning.mine, { ...host, expires }), [
+    first,
+  ]);
+  assert.deepEqual(await t.query(api.planning.mine, { ...guest, expires }), [
+    second,
+  ]);
+  assert.equal(
+    await t.query(api.planning.mine, { ...guest, expires: expires - 1 }),
+    null,
+  );
+  await assert.rejects(
+    t.query(api.planning.mine, { ...guest, session: "bogus", expires }),
+  );
+  await t.mutation(api.guests.save, { ...host, answer });
+  assert.equal(await t.query(api.planning.mine, { ...guest, expires }), null);
+});

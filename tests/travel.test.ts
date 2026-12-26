@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { roundTrip } from "../src/server/travel.ts";
+import { roundTrip, meteredEstimate } from "../src/server/travel.ts";
 const p = (lat: number) => ({ lat, lon: 0 });
 const ok = (minutes: number) => ({
   status: "ok" as const,
@@ -52,4 +52,20 @@ test("unknown return routes discard partial results and oversized requests make 
     { status: "quota" },
   );
   assert.equal(count, 2);
+});
+test("metered estimates round up per leg including the return, rejecting unsafe totals", () => {
+  assert.equal(
+    meteredEstimate([{ meters: 1501 }, { meters: 991 }, { meters: 2000 }], {
+      baseMinor: 300,
+      kmMinor: 100,
+    }),
+    1351,
+  );
+  assert.equal(
+    meteredEstimate([{ meters: 2000 }], {
+      baseMinor: 0,
+      kmMinor: Number.MAX_SAFE_INTEGER,
+    }),
+    null,
+  );
 });

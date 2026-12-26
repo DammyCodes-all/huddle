@@ -5,10 +5,15 @@ import { point, location, localDay, elapsed } from "./location.ts";
 import { nearby, places, read, type Category, type Place } from "./live.ts";
 import { siteReader } from "./venueSite.ts";
 import { minorUnits } from "../money.ts";
-import { routing, roundTrip } from "./travel.ts";
+import { meteredEstimate, routing, roundTrip } from "./travel.ts";
 import type { Doc } from "../../convex/_generated/dataModel.js";
 
 type Destination = NonNullable<Doc<"rooms">["destination"]>;
+export type Cost = {
+  travelMinor: number | null;
+  admissionMinor: number | null;
+  estimated: boolean;
+};
 type Answer = Doc<"privateReplies">["answer"];
 export type Input = {
   destination: Destination;
@@ -266,6 +271,7 @@ export async function discover(
   env: Record<string, string | undefined>,
   current: () => Promise<boolean>,
   request: typeof fetch = fetch,
+  costs?: Cost[][],
 ) {
   const place = location.parse(input.destination);
   const key = env.GEOAPIFY_API_KEY;
@@ -349,7 +355,14 @@ export async function discover(
     }
     if (listings.length >= requested) break;
   }
-  return evaluateListings(input, listings, current, routing(env, request));
+  return evaluateListings(
+    input,
+    listings,
+    current,
+    routing(env, request),
+    Date.now(),
+    costs,
+  );
 }
 
 export async function evaluateListings(
@@ -358,6 +371,7 @@ export async function evaluateListings(
   current: () => Promise<boolean>,
   providers: Parameters<typeof roundTrip>[3],
   now = Date.now(),
+  costs?: Cost[][],
 ) {
   const { destination: place, revision, answers } = input;
   const { day, currency, zone } = place;
@@ -387,7 +401,9 @@ export async function evaluateListings(
   const evidence = new Map<string, Venue>(),
     plans: Plan[] = [];
   const options = new Map<string, Omit<Suggestion, "costIncomplete">>();
+  const quotes = new Map<string, Cost[]>();
   const best = () => {
+    if (costs) costs.length = 0;
     const seen = new Set<string>();
     return shortlist(room, evidence, now, plans).flatMap(
       ({ id, costIncomplete }) => {
@@ -397,6 +413,7 @@ export async function evaluateListings(
         );
         if (seen.has(key)) return [];
         seen.add(key);
+        costs?.push(quotes.get(id)!);
         return [{ ...option, costIncomplete }];
       },
     );
@@ -443,6 +460,11 @@ export async function evaluateListings(
     for (const [index, items] of candidates.entries()) {
       const id = "p" + size + "_" + index;
       const journeys: Plan["journeys"] = {};
+      const privateCosts: Cost[] = [];
+      const admissions = items.reduce(
+        (sum, x) => sum + (x.free ? 0 : (x.paidMinor ?? NaN)),
+        0,
+      );
       const arrivals = items.map((item) => item.hours[0]);
       for (const [i, answer] of answers.entries()) {
         const { travel, from, interest, budgetMinor } = answer.trip!;
@@ -467,6 +489,17 @@ export async function evaluateListings(
         if (route.status === "quota" || route.status === "configuration")
           return best();
         if (route.status !== "ok") break;
+        const total =
+          fare !== undefined
+            ? fare * route.legs.length
+            : travel?.rate
+              ? meteredEstimate(route.legs, travel.rate)
+              : null;
+        privateCosts.push({
+          travelMinor: Number.isSafeInteger(total) ? total : null,
+          admissionMinor: Number.isSafeInteger(admissions) ? admissions : null,
+          estimated: !!travel?.rate,
+        });
         const legs = route.legs.map(({ minutes }) => ({
           minutes,
           fare: fare === undefined ? null : { currency, minor: fare },
@@ -516,6 +549,7 @@ export async function evaluateListings(
           duration,
         });
       }
+      quotes.set(id, privateCosts);
       plans.push({ id, revision, stops, journeys });
       options.set(id, {
         ...visits[0]!,

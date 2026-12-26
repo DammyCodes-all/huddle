@@ -33,6 +33,9 @@ export const trip = v.object({
       lat: v.number(),
       lon: v.number(),
       area: v.string(),
+      rate: v.optional(
+        v.object({ baseMinor: v.number(), kmMinor: v.number() }),
+      ),
       fixedFareMinor: v.optional(v.number()),
       mode: v.union(v.literal("walk"), v.literal("drive")),
     }),
@@ -63,6 +66,11 @@ export const recommendation = v.object({
   ...stop,
   onward: v.optional(v.array(v.object(stop))),
   costIncomplete: v.boolean(),
+});
+export const privateCost = v.object({
+  travelMinor: v.union(v.number(), v.null()),
+  admissionMinor: v.union(v.number(), v.null()),
+  estimated: v.boolean(),
 });
 export const reveal = v.object({
   options: v.array(recommendation),
@@ -114,6 +122,7 @@ export default defineSchema({
     round: v.number(),
     revision: v.string(),
     started: v.number(),
+    costs: v.optional(v.array(v.array(privateCost))),
     state: v.union(
       v.literal("pending"),
       v.literal("done"),

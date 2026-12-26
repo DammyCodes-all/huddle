@@ -2,13 +2,14 @@ import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api.js";
 import type { Id } from "./_generated/dataModel.js";
 import {
+  query,
   internalQuery,
   internalMutation,
   mutation,
   type QueryCtx,
 } from "./_generated/server.js";
 import { verify } from "./guests.ts";
-import { reply, destination, recommendation } from "./schema.ts";
+import { reply, destination, recommendation, privateCost } from "./schema.ts";
 
 const runArgs = { id: v.id("searches"), revision: v.string() };
 async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
@@ -142,9 +143,13 @@ export const current = internalQuery({
   handler: async (ctx, { id, revision }) => !!(await active(ctx, id, revision)),
 });
 export const release = internalMutation({
-  args: { ...runArgs, options: v.array(recommendation) },
+  args: {
+    ...runArgs,
+    options: v.array(recommendation),
+    costs: v.optional(v.array(v.array(privateCost))),
+  },
   returns: v.boolean(),
-  handler: async (ctx, { id, revision, options }) => {
+  handler: async (ctx, { id, revision, options, costs }) => {
     const state = await active(
       ctx,
       id,
@@ -152,6 +157,12 @@ export const release = internalMutation({
       options.length ? 120000 : 15 * 60000,
     );
     if (!state || options.length > 3) return false;
+    if (
+      costs &&
+      (costs.length !== options.length ||
+        costs.some((c) => c.length !== state.input.answers.length))
+    )
+      return false;
     const { roomId, round, started } = state.run;
     const row = await ctx.db
       .query("snapshots")
@@ -162,7 +173,7 @@ export const release = internalMutation({
     if (!row) return false;
     const expires = started + 15 * 60000;
     await ctx.db.patch(row._id, { reveal: { options, expires } });
-    await ctx.db.patch(id, { state: "done" });
+    await ctx.db.patch(id, { state: "done", costs });
     await ctx.scheduler.runAt(expires, internal.planning.expire, {
       roomId,
       round,
@@ -181,8 +192,52 @@ export const expire = internalMutation({
         q.eq("roomId", roomId).eq("round", round),
       )
       .unique();
+    const run = await ctx.db
+      .query("searches")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .unique();
+    if (run?.costs && run.started + 15 * 60000 === expires)
+      await ctx.db.patch(run._id, { costs: undefined });
     if (row?.reveal?.expires === expires)
       await ctx.db.patch(row._id, { reveal: undefined });
     return null;
+  },
+});
+
+// The shared viewer cannot read costs. Recheck the exact roster ordering
+// that was hashed into the search revision before selecting this member.
+export const mine = query({
+  args: {
+    roomId: v.id("rooms"),
+    session: v.string(),
+    round: v.number(),
+    expires: v.number(),
+  },
+  returns: v.union(v.null(), v.array(privateCost)),
+  handler: async (ctx, args) => {
+    const { member } = await verify(ctx, args);
+    const run = await ctx.db
+      .query("searches")
+      .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+      .unique();
+    if (
+      !run?.costs ||
+      run.state !== "done" ||
+      run.round !== args.round ||
+      args.expires !== run.started + 15 * 60000 ||
+      args.expires <= Date.now()
+    )
+      return null;
+    const current = await participants(ctx, args.roomId, args.round);
+    if (current?.revision !== run.revision) return null;
+    const members = (
+      await ctx.db
+        .query("members")
+        .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
+        .take(13)
+    ).filter((m) => m.active);
+    const index = members.findIndex((m) => m._id === member._id);
+    if (index < 0) return null;
+    return run.costs.map((option) => option[index]!);
   },
 });
