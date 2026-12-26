@@ -1,10 +1,17 @@
-import { researchAgent, type Choice } from "./researchAgent.ts";
+import { researchAgent, type Coverage, type Choice } from "./researchAgent.ts";
 import { regularHours } from "./hours.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
 import { type Group, type Plan, type Venue, shortlist } from "./discovery.ts";
 import { point, location, localDay, elapsed } from "./location.ts";
-import { nearby, places, read, type Category, type Place } from "./live.ts";
+import {
+  distanceMeters,
+  nearby,
+  places,
+  read,
+  type Category,
+  type Place,
+} from "./live.ts";
 import { siteReader } from "./venueSite.ts";
 import { minorUnits } from "../money.ts";
 import { meteredEstimate, routing, roundTrip } from "./travel.ts";
@@ -199,6 +206,73 @@ export async function inspectListing(
       ["park", "museum"].includes(activity),
   };
 }
+// A lower bound for a proposed set, never a substitute for route validation.
+export function costFit(
+  input: Input,
+  items: Pick<Listing, "free" | "paidMinor">[],
+) {
+  const admission = items.reduce(
+    (sum, x) => sum + (x.free ? 0 : (x.paidMinor ?? 0)),
+    0,
+  );
+  let missing = false,
+    constrained = false;
+  for (const { trip } of input.answers) {
+    if (!trip || trip.budgetMinor === "flexible") continue;
+    constrained = true;
+    const fare = trip.travel?.mode === "walk" ? 0 : trip.travel?.fixedFareMinor;
+    const total = admission + (fare ?? 0) * (items.length + 1);
+    if (!Number.isSafeInteger(total) || total > trip.budgetMinor)
+      return "overBudget";
+    if (
+      fare === undefined ||
+      items.some((x) => !x.free && x.paidMinor === undefined)
+    )
+      missing = true;
+  }
+  return missing ? "unverified" : constrained ? "fits" : "flexible";
+}
+function canSchedule(input: Input, items: Listing[]) {
+  const fit = costFit(input, items);
+  if (fit === "overBudget" || fit === "unverified") return false;
+  let t = Math.max(...input.answers.map((a) => a.trip!.from));
+  const end = Math.min(...input.answers.map((a) => a.trip!.until));
+  for (const x of items) {
+    t = Math.ceil(Math.max(t, x.hours[0]) / 15) * 15 + 60;
+    if (t > Math.min(end, x.hours[1])) return false;
+  }
+  return true;
+}
+// Optimistic ordering only. Actual travel and fairness stay in evaluateListings.
+function comparePool(input: Input, pool: Listing[]) {
+  let best: Listing[] = [],
+    shortest = Infinity,
+    closePairs = 0;
+  for (const [i, a] of pool.entries())
+    for (const b of pool.slice(i + 1)) if (nearby(a, b, 2000)) closePairs++;
+  function visit(path: Listing[], meters: number) {
+    if (
+      path.length > best.length ||
+      (path.length === best.length && meters < shortest)
+    ) {
+      best = path;
+      shortest = meters;
+    }
+    if (path.length === (input.destination.stops ?? 1)) return;
+    for (const x of pool) {
+      if (path.includes(x)) continue;
+      const next = [...path, x];
+      if (canSchedule(input, next))
+        visit(
+          next,
+          meters + (path.length ? distanceMeters(path.at(-1)!, x) : 0),
+        );
+    }
+  }
+  visit([], 0);
+  return { best, closePairs };
+}
+
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 export async function discover(
   input: Input,
@@ -230,55 +304,75 @@ export async function discover(
   const checkSite = siteReader(env.FIRECRAWL_API_KEY, request, current);
   const requested = input.destination.stops ?? 1;
   const limit = requested > 1 ? 3 : input.answers.length > 8 ? 1 : 2;
-  const listings: Listing[] = [];
-  const seen = new Set<string>();
-  const activities = [...votes]
+  const groups = [...votes]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, Math.max(2, requested));
-  let detailsLeft = 9;
+    .map(([activity]) => ({
+      activity,
+      queue: [] as Place[],
+      firstPage: undefined as number | undefined,
+      widened: false,
+      paged: false,
+      added: 0,
+      rejected: 0,
+    }));
+  type Bucket = (typeof groups)[number];
+  let stopped = false,
+    detailsLeft = 9,
+    searchesLeft = 6;
   const examined = new Set<string>();
-  // Keep queues, identities, and private filters in this invocation. Both
-  // strategies share the same provider caps and one set of examined leads.
-  const groups = activities.map(([activity]) => ({
-    activity,
-    queue: [] as Place[],
-    widened: false,
-  }));
-  let stopped = false;
-  const available = new Set<string>();
-  const batchSize = groups.length === 3 ? 3 : 4;
-  async function search(group: (typeof groups)[number], radius: 5000 | 10000) {
-    if (stopped || !detailsLeft) return;
-    if (examined.size) await pause();
+  const found = new Map<string, Listing>();
+  const eligible: Listing[] = [];
+  let comparison: ReturnType<typeof comparePool> | undefined;
+  let submitted: Suggestion[] | undefined;
+  const primary = groups.slice(0, Math.max(2, requested));
+  const pending = (g: Bucket) => g.queue.filter((h) => !examined.has(h.source));
+  async function search(g: Bucket, mode: "initial" | "wide" | "page") {
+    if (stopped || !detailsLeft || !searchesLeft) return;
+    if (searchesLeft < 6) await pause();
     if (!(await current())) {
       stopped = true;
       return;
     }
-    const hits = await places(place!, group.activity, key, request, radius);
-    if (hits.status === "empty") return;
-    if (hits.status !== "ok") {
+    searchesLeft--;
+    if (mode === "wide") g.widened = true;
+    if (mode === "page") g.paged = true;
+    const hits = await places(
+      place!,
+      g.activity,
+      key,
+      request,
+      mode === "wide" ? 10000 : 5000,
+      mode === "page" ? 10 : 0,
+    );
+    if (hits.status !== "ok" && hits.status !== "empty") {
       stopped = true;
       return;
     }
-    const known = new Set(group.queue.map((x) => x.source));
-    const fresh = hits.value.filter(
-      (x) => !known.has(x.source) && !examined.has(x.source),
+    const items = hits.status === "ok" ? hits.value : [];
+    if (mode === "initial") g.firstPage = items.length;
+    const known = new Set(g.queue.map((h) => h.source));
+    const fresh = items.filter(
+      (h) => !known.has(h.source) && !examined.has(h.source),
     );
-    group.queue.unshift(...fresh);
+    g.added = fresh.length;
+    // Sample across page two instead of spending every lookup on adjacent hits.
+    if (mode === "page") {
+      const n = Math.min(detailsLeft, fresh.length);
+      const sampled = Array.from({ length: n }, (_, i) => {
+        const start = Math.floor((i * fresh.length) / n);
+        const end = Math.floor(((i + 1) * fresh.length) / n);
+        return fresh[Math.floor((start + end - 1) / 2)]!;
+      });
+      g.queue.unshift(...sampled, ...fresh.filter((h) => !sampled.includes(h)));
+    } else g.queue.unshift(...fresh);
   }
-  async function inspect(
-    group: (typeof groups)[number],
-    count: number,
-    first = false,
-  ) {
-    while (
-      !stopped &&
-      group.queue.length &&
-      count &&
-      detailsLeft &&
-      listings.length < limit
-    ) {
-      const hit = group.queue.shift()!;
+  const enough = () =>
+    eligible.length >= requested &&
+    comparePool(input, eligible).best.length >= requested;
+  const full = () => eligible.length >= limit && enough();
+  async function inspect(g: Bucket, count: number, first = false) {
+    while (!stopped && g.queue.length && count && detailsLeft && !full()) {
+      const hit = g.queue.shift()!;
       if (examined.has(hit.source)) continue;
       examined.add(hit.source);
       count--;
@@ -291,7 +385,7 @@ export async function discover(
       const item = await inspectListing(
         hit,
         input.destination,
-        group.activity,
+        g.activity,
         key!,
         request,
         checkSite,
@@ -300,81 +394,136 @@ export async function discover(
         stopped = true;
         return;
       }
-      if (!item || seen.has(item.url)) continue;
-      // Count only public evidence, before applying any individual limit.
-      available.add(item.url);
-      if (
-        input.answers.some(
-          ({ trip }) =>
-            trip &&
-            ((trip.budgetMinor !== "flexible" &&
-              ((!item.free && item.paidMinor === undefined) ||
-                (trip.travel?.mode !== "walk" &&
-                  trip.travel?.fixedFareMinor === undefined))) ||
-              Math.max(item.hours[0], trip.from) + 60 >
-                Math.min(item.hours[1], trip.until)),
-        )
-      )
+      if (!item || found.has(item.url)) {
+        g.rejected++;
         continue;
-      seen.add(item.url);
-      listings.push(item);
-      if (first && groups.length > 1) break;
+      }
+      found.set(item.url, item);
+      if (!canSchedule(input, [item])) continue;
+      eligible.push(item);
+      if (comparison) comparison = comparePool(input, eligible);
+      if (first && primary.length > 1) break;
     }
   }
-  for (const group of groups) {
-    if (stopped || !detailsLeft || listings.length >= limit) break;
-    await search(group, 5000);
-    await inspect(group, batchSize, true);
+  for (const g of primary) {
+    if (stopped || !detailsLeft || full()) break;
+    await search(g, "initial");
+    await inspect(g, primary.length === 1 ? 4 : 2, true);
   }
+  const status = (): Coverage => ({
+    available: eligible.length,
+    needed: requested,
+    groups: groups.map((g) => ({
+      firstPage: g.firstPage,
+      unsearched: g.firstPage === undefined,
+      nearby: pending(g).length,
+      nearCentre: pending(g).filter((h) => nearby(place!, h, 2000)).length,
+      added: g.added,
+      rejected: g.rejected,
+      canWiden: !g.widened,
+      canPage: !g.paged && (g.firstPage ?? 0) >= 8,
+    })),
+    evidence: {
+      searchesLeft,
+      detailsLeft,
+      candidates: [...found.values()].map((item) => ({
+        group: groups.findIndex((g) => g.activity === item.activity),
+        hours: item.hours,
+        distance: nearby(place!, item, 2000)
+          ? "under2km"
+          : nearby(place!, item)
+            ? "under5km"
+            : "outer",
+        costFit: costFit(input, [item]),
+        priceKnown: item.free || item.paidMinor !== undefined,
+        accessKnown: item.facts?.wheelchair !== undefined,
+        menuKnown: item.facts?.menuMinor !== undefined,
+      })),
+      comparison: comparison && {
+        maxStops: comparison.best.length,
+        closePairs: comparison.closePairs,
+      },
+    },
+  });
+  const finalize = async () => {
+    if (stopped || !(await current())) return [];
+    const { best } = comparison ?? comparePool(input, eligible);
+    const pool = [...best, ...eligible.filter((x) => !best.includes(x))];
+    return evaluateListings(
+      input,
+      pool,
+      current,
+      routing(env, request),
+      Date.now(),
+      costs,
+    );
+  };
   async function apply({ move, group: index }: Choice) {
-    const group = groups[index];
-    if (!group || stopped || !detailsLeft) return;
-    if (move === "searchWider") {
-      if (group.widened) return;
-      group.widened = true;
-      await search(group, 10000);
+    const g = groups[index];
+    if (!g || stopped) return;
+    if (move === "compareCandidates") {
+      comparison = comparePool(input, eligible);
+      return;
     }
-    await inspect(group, move === "inspectNearby" ? 2 : batchSize);
+    if (move === "checkFeasibility") {
+      // Terminal tool. Never send route results or personal charges to the model.
+      submitted = [];
+      submitted = await finalize();
+      return;
+    }
+    if (!detailsLeft) return;
+    if (move === "verifyVenue") {
+      const distance = (h: Place) =>
+        Math.min(...[...found.values()].map((x) => distanceMeters(h, x)));
+      g.queue.sort((a, b) => distance(a) - distance(b));
+      await inspect(g, 1);
+      return;
+    }
+    if (move === "inspectNearby") {
+      await inspect(g, 2);
+      return;
+    }
+    if (!searchesLeft) return;
+    if (move === "searchByCategory" && g.firstPage === undefined)
+      await search(g, "initial");
+    else if (move === "nextPage" && !g.paged && (g.firstPage ?? 0) >= 8) {
+      // Preserve nearby coverage while reserving at least three lookups for page two.
+      await inspect(g, Math.min(2, Math.max(0, detailsLeft - 3)));
+      if (stopped || enough()) return;
+      await search(g, "page");
+    } else if (move === "searchWider" && !g.widened) await search(g, "wide");
+    else return;
+    if (g.added) await inspect(g, move === "nextPage" ? 5 : 4);
   }
   if (
     env.HUDDLE_RESEARCH_AGENT === "on" &&
     !stopped &&
     detailsLeft &&
-    available.size < requested
+    !enough()
   ) {
     await researchAgent(
       {
-        current: async () => !stopped && detailsLeft > 0 && (await current()),
-        status: () => ({
-          available: available.size,
-          needed: requested,
-          groups: groups.map((g) => ({
-            nearby: g.queue.filter((hit) => !examined.has(hit.source)).length,
-            canWiden: !g.widened,
-          })),
-        }),
+        current: async () =>
+          !stopped && submitted === undefined && (await current()),
+        status,
         apply,
       },
       env,
       request,
     );
   }
-  // Continue from the same state after a disabled, failed or incomplete turn.
-  if (listings.length < requested) {
-    for (const [group, g] of groups.entries()) {
-      if (stopped || !detailsLeft || listings.length >= limit) break;
-      if (!g.widened) await apply({ move: "searchWider", group });
-    }
+  if (submitted !== undefined) return (await current()) ? submitted : [];
+  // Same budgets and queues for rules, failed calls and partial research.
+  for (const [group, g] of groups.entries()) {
+    if (stopped || !detailsLeft || enough()) break;
+    if (g.firstPage === undefined)
+      await apply({ move: "searchByCategory", group });
+    if (!enough() && !g.paged && (g.firstPage ?? 0) >= 8)
+      await apply({ move: "nextPage", group });
+    if (!enough() && !g.widened) await apply({ move: "searchWider", group });
+    if (!enough()) await inspect(g, detailsLeft);
   }
-  if (stopped || !(await current())) return [];
-  return evaluateListings(
-    input,
-    listings,
-    current,
-    routing(env, request),
-    Date.now(),
-    costs,
-  );
+  return finalize();
 }
 
 export async function evaluateListings(

@@ -1,4 +1,4 @@
-import { discover, type Input } from "../src/server/itineraries.ts";
+import { costFit, discover, type Input } from "../src/server/itineraries.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { researchAgent, type Choice } from "../src/server/researchAgent.ts";
@@ -115,7 +115,7 @@ test("reject unsupported arguments, stale authority, and stop after three choice
   assert.equal(capped.reason, "limit");
 });
 
-test("room planner hands off only a public gap, recovers on quota, and ranks through the same backend", async () => {
+test("room planner sends a bounded discovery gap, recovers on quota, and ranks through the same backend", async () => {
   const destination = {
     city: "London",
     country: "GB",
@@ -221,4 +221,209 @@ test("room planner hands off only a public gap, recovers on quota, and ranks thr
     }
     assert.equal(searches, scenario === "easy" ? 1 : 2);
   }
+});
+
+function privateTrip(): Input {
+  const answer = {
+    availability: "secret time",
+    trip: {
+      interest: "museum" as const,
+      from: 480,
+      until: 1200,
+      currency: "GBP",
+      budgetMinor: 91723,
+      travel: {
+        lat: 51.52,
+        lon: -0.13,
+        area: "home area",
+        mode: "drive" as const,
+        fixedFareMinor: 10417,
+        consent: true as const,
+      },
+    },
+  };
+  return {
+    revision: "hidden_revision",
+    destination: {
+      city: "London",
+      country: "GB",
+      currency: "GBP",
+      digits: 2,
+      zone: "Europe/London",
+      lat: 51.51,
+      lon: -0.12,
+      day: "2030-01-05",
+      stops: 2,
+    },
+    answers: [answer, structuredClone(answer)],
+  };
+}
+
+test("budget signals cover each confirmed cap, every ride and incomplete prices", () => {
+  const input = privateTrip();
+  const ticket = { free: false, paidMinor: 30000 };
+  const trip = input.answers[1]!.trip!;
+  assert.equal(costFit(input, [ticket, ticket]), "fits");
+  trip.budgetMinor = 91250;
+  assert.equal(costFit(input, [ticket, ticket]), "overBudget");
+  assert.equal(costFit(input, [ticket]), "fits");
+  assert.equal(costFit(input, [{ free: false }]), "unverified");
+  delete trip.travel!.fixedFareMinor;
+  trip.travel!.rate = { kmMinor: 100, baseMinor: 25 };
+  assert.equal(costFit(input, [ticket]), "unverified");
+  for (const a of input.answers) a.trip!.budgetMinor = "flexible";
+  assert.equal(costFit(input, [{ free: false }]), "flexible");
+});
+
+for (const ids of [
+  [5, 6],
+  [12, 18],
+])
+  test(
+    "dense search reaches leads " +
+      ids.join(" and ") +
+      " and submits once without raw private facts",
+    async () => {
+      const bodies: string[] = [],
+        details: number[] = [],
+        offsets: string[] = [];
+      const input = privateTrip();
+      const moves = ["nextPage", "compareCandidates", "checkFeasibility"];
+      const props = (n: number) => ({
+        name: "Venue " + n,
+        place_id: String(n),
+        categories: ["entertainment.museum"],
+        lat: 51.51 + n / 100000,
+        lon: -0.12,
+        country_code: "gb",
+      });
+      const results = await discover(
+        input,
+        {
+          ...env,
+          HUDDLE_RESEARCH_AGENT: "on",
+          GEOAPIFY_API_KEY: "test",
+          OPENROUTESERVICE_API_KEY: "test",
+        },
+        async () => true,
+        async (url, init) => {
+          const u = new URL(String(url));
+          if (u.hostname === "api.cloudflare.com") {
+            const text = String(init?.body);
+            bodies.push(text);
+            return response(
+              moves[bodies.length - 1]!,
+              { group: 0 },
+              JSON.parse(text).stream,
+            );
+          }
+          if (u.pathname === "/v2/places") {
+            const offset = u.searchParams.get("offset") ?? "0";
+            offsets.push(offset);
+            return Response.json({
+              features: Array.from({ length: 10 }, (_, i) => ({
+                properties: props(Number(offset) + i + 1),
+              })),
+            });
+          }
+          if (u.pathname === "/v2/place-details") {
+            const n = Number(u.searchParams.get("id"));
+            details.push(n);
+            return Response.json({
+              features: [
+                {
+                  properties: {
+                    ...props(n),
+                    opening_hours: "24/7",
+                    datasource: {
+                      raw: {
+                        osm_type: "n",
+                        osm_id: n,
+                        fee: ids.includes(n) ? "no" : "yes",
+                      },
+                    },
+                  },
+                },
+              ],
+            });
+          }
+          if (u.pathname.includes("directions"))
+            return Response.json({
+              routes: [{ summary: { duration: 600, distance: 530 } }],
+            });
+          return Response.json({
+            features: [{ properties: { time: 600, distance: 530 } }],
+          });
+        },
+      );
+      const paged = ids[0]! > 10;
+      assert.deepEqual(offsets, paged ? ["0", "10"] : ["0"]);
+      assert.equal(details.length, paged ? 9 : 6);
+      assert.equal(new Set(details).size, details.length);
+      assert.equal(bodies.length, 3);
+      const prompt = JSON.parse(JSON.parse(bodies[0]!).messages.at(-1).content);
+      assert.equal(prompt.state.evidence.candidates[0].costFit, "unverified");
+      assert.match(bodies[1]!, /fits/);
+      assert.match(bodies[2]!, /maxStops/);
+      assert.doesNotMatch(
+        bodies.join(" "),
+        /91723|10417|home area|London|secret time|hidden_revision|51\.5|GBP|Venue \d|private-key/,
+      );
+      assert.deepEqual(
+        [results[0]?.name, results[0]?.onward?.[0]?.name].sort(),
+        ["Venue " + ids[0], "Venue " + ids[1]],
+      );
+    },
+  );
+
+test("only an unsearched requested group can be searched and targeted verification needs evidence", async () => {
+  const applied: Choice[] = [];
+  const r = await researchAgent(
+    {
+      status: () => ({
+        available: applied.length,
+        needed: 2,
+        groups: [
+          { nearby: 0, canWiden: false },
+          { nearby: 2, canWiden: false, unsearched: !applied.length },
+        ],
+        evidence: {
+          searchesLeft: 2,
+          detailsLeft: 3,
+          candidates: applied.length
+            ? [
+                {
+                  group: 1,
+                  hours: [540, 1100],
+                  distance: "outer" as const,
+                  costFit: "fits" as const,
+                  priceKnown: true,
+                  accessKnown: false,
+                  menuKnown: false,
+                },
+              ]
+            : [],
+        },
+      }),
+      current: async () => true,
+      apply: async (c) => {
+        applied.push(c);
+      },
+    },
+    env,
+    async (_, init) =>
+      response(
+        ["searchByCategory", "verifyVenue", "compareCandidates"][
+          applied.length
+        ]!,
+        { group: applied.length === 2 ? 0 : 1 },
+        JSON.parse(String(init?.body)).stream,
+      ),
+  );
+  assert.equal(r.calls, 3);
+  assert.equal(r.reason, "limit");
+  assert.deepEqual(
+    applied.map((x) => x.move),
+    ["searchByCategory", "verifyVenue", "compareCandidates"],
+  );
 });

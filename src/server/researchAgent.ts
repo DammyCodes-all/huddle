@@ -5,32 +5,105 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { z } from "zod";
 import { models } from "./benchmark.ts";
 
-export type Move = "inspectNearby" | "searchWider";
+const descriptions = {
+  inspectNearby: "Inspect two unchecked leads in a group.",
+  searchWider: "Expand a sparse search from 5 to 10 km.",
+  nextPage:
+    "Sample the next ten results in the same area, avoiding duplicates.",
+  searchByCategory:
+    "Search another requested category by its anonymous group number.",
+  verifyVenue:
+    "Verify one unchecked lead closest to an existing candidate, including source evidence.",
+  compareCandidates:
+    "Compare schedules, combined cost fit and proximity of candidates. Use group 0.",
+  checkFeasibility:
+    "Submit the candidate pool for final private route and budget checks. Ends research. Use group 0.",
+};
+export type Move = keyof typeof descriptions;
 export type Choice = { move: Move; group: number };
 type Env = Record<string, string | undefined>;
-export type Coverage = {
-  available: number;
-  needed: number;
-  groups: { nearby: number; canWiden: boolean }[];
-};
+export type Coverage = z.infer<typeof summary>;
 type Research = {
   status: () => Coverage;
   apply: (choice: Choice) => Promise<void>;
   current: () => Promise<boolean>;
 };
+const count = z.int().min(0).max(36);
+const minute = z.int().min(0).max(1440);
 const summary = z.strictObject({
   available: z.int().min(0).max(9),
   needed: z.int().min(1).max(3),
   groups: z
     .array(
-      z.strictObject({ nearby: z.int().min(0).max(20), canWiden: z.boolean() }),
+      z.strictObject({
+        nearby: count,
+        canWiden: z.boolean(),
+        canPage: z.boolean().optional(),
+        unsearched: z.boolean().optional(),
+        firstPage: count.optional(),
+        added: count.optional(),
+        rejected: count.optional(),
+        nearCentre: count.optional(),
+      }),
     )
     .min(1)
-    .max(3),
+    .max(5),
+  evidence: z
+    .strictObject({
+      detailsLeft: count,
+      searchesLeft: count,
+      candidates: z
+        .array(
+          z.strictObject({
+            group: z.int().min(0).max(4),
+            hours: z.tuple([minute, minute]),
+            distance: z.enum(["under2km", "under5km", "outer"]),
+            costFit: z.enum(["fits", "flexible", "overBudget", "unverified"]),
+            priceKnown: z.boolean(),
+            accessKnown: z.boolean(),
+            menuKnown: z.boolean(),
+          }),
+        )
+        .max(9),
+      comparison: z
+        .strictObject({ maxStops: count, closePairs: count })
+        .optional(),
+    })
+    .optional(),
 });
-const input = z.strictObject({ group: z.int().min(0).max(2) });
+const input = z.strictObject({ group: z.int().min(0).max(4) });
 const instructions =
-  "Choose ONE tool per turn to find enough venues with published hours. Groups are numbered from zero. Prefer inspectNearby when a group has unchecked nearby leads. Use searchWider on a group with canWiden true when nearby data is exhausted. Never repeat a move on the same group. Use only the listed available choices. No prose.";
+  "Choose ONE listed remaining move with its exact zero-based group. No prose. Find distinct venues for the needed one-hour stops. Hours are local minutes. On a full first page (8+ results) with few usable candidates prefer nextPage. Widen sparse searches. Try unsearched requested categories for variety. Verify a nearby lead to complement an existing stop. Compare schedules before submitting a complete set for feasibility. costFit includes known return fares for one stop. Seek alternatives to overBudget or unverified costs. Never infer missing evidence.";
+export function permittedMoves(state: Coverage): Choice[] {
+  const moves: Choice[] = [];
+  const e = state.evidence;
+  if (e && state.available >= 2 && !e.comparison)
+    moves.push({ move: "compareCandidates", group: 0 });
+  if (
+    e &&
+    state.available >= state.needed &&
+    (state.needed === 1 || (e.comparison?.maxStops ?? 0) >= state.needed)
+  )
+    moves.push({ move: "checkFeasibility", group: 0 });
+  if (e && state.available >= state.needed && !e.comparison && state.needed > 1)
+    return moves;
+  if (e && (!e.detailsLeft || moves.some((x) => x.move === "checkFeasibility")))
+    return moves;
+  for (const [group, b] of state.groups.entries()) {
+    if (b.unsearched) {
+      if (e?.searchesLeft) moves.push({ move: "searchByCategory", group });
+      continue;
+    }
+    if (b.nearby) {
+      moves.push({ move: "inspectNearby", group });
+      if (e?.candidates.length) moves.push({ move: "verifyVenue", group });
+    }
+    if (e?.searchesLeft === 0) continue;
+    if (b.canPage) moves.push({ move: "nextPage", group });
+    if (b.canWiden) moves.push({ move: "searchWider", group });
+  }
+  return moves;
+}
 export async function researchAgent(
   research: Research,
   env: Env,
@@ -94,19 +167,19 @@ export async function researchAgent(
       );
     },
   });
-  // Rebuild each prompt from allowlisted counts. No provider text, chat
-  // history, location, private constraint, or room identifier crosses this boundary.
+  // Rebuild each prompt from allowlisted evidence. No provider text, chat
+  // excerpt, exact location, individual limit, or room identifier crosses this boundary.
   try {
     for (let step = 0; step < 3; step++) {
       const state = summary.parse(research.status());
-      if (state.available >= state.needed) return result("covered");
+      if (
+        (!state.evidence || state.needed === 1) &&
+        state.available >= state.needed
+      )
+        return result("covered");
       if (deadline.aborted || !(await research.current()))
         return result("cancelled");
-      const allowed: Choice[] = [];
-      for (const [group, bucket] of state.groups.entries()) {
-        if (bucket.nearby > 0) allowed.push({ move: "inspectNearby", group });
-        if (bucket.canWiden) allowed.push({ move: "searchWider", group });
-      }
+      const allowed = permittedMoves(state);
       const remaining = allowed.filter(
         (c) => !choices.some((x) => x.group === c.group && x.move === c.move),
       );
@@ -144,32 +217,34 @@ export async function researchAgent(
         instructions,
         model: provider.chatModel(models.llama),
         maxRetries: 0,
-        tools: {
-          inspectNearby: tool(
-            "inspectNearby",
-            "Check more existing nearby leads in the given group.",
-          ),
-          searchWider: tool(
-            "searchWider",
-            "Expand the radius for one group and check fresh leads.",
-          ),
-        },
+        tools: Object.fromEntries(
+          (Object.keys(descriptions) as Move[]).map((move) => [
+            move,
+            tool(move, descriptions[move]),
+          ]),
+        ),
       });
       agent.__setLogger(noopLogger);
       permitted = true;
-      await agent.generate(JSON.stringify({ state, remaining }), {
-        maxSteps: 1,
-        activeTools: [...new Set(remaining.map((c) => c.move))],
-        toolChoice: "required",
-        modelSettings: { temperature: 0, maxOutputTokens: 96, maxRetries: 0 },
-      });
+      await agent.generate(
+        JSON.stringify({ state, remaining, history: choices }),
+        {
+          maxSteps: 1,
+          activeTools: [...new Set(remaining.map((c) => c.move))],
+          toolChoice: "required",
+          modelSettings: { temperature: 0, maxOutputTokens: 96, maxRetries: 0 },
+        },
+      );
       if (!completed) return result("fallback");
+      if (choices.at(-1)?.move === "checkFeasibility")
+        return result("submitted");
     }
-    return result(
-      research.status().available >= research.status().needed
-        ? "covered"
-        : "limit",
-    );
+    const last = summary.parse(research.status());
+    const usable =
+      last.evidence && last.needed > 1
+        ? (last.evidence.comparison?.maxStops ?? 0)
+        : last.available;
+    return result(usable >= last.needed ? "covered" : "limit");
   } catch {
     return result("fallback");
   }
