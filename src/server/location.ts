@@ -37,14 +37,7 @@ export const location = point
   });
 export type Location = NonNullable<z.output<typeof location>>;
 
-// Fail closed on unsupported currencies, extra decimals or unsafe totals.
-export function minorUnits(text: string, place: Location) {
-  const match = /^(\d{1,15})(?:\.(\d+))?$/.exec(text);
-  if (!match || (match[2]?.length ?? 0) > place.digits) return null;
-  const amount = Number(match[1] + (match[2] ?? "").padEnd(place.digits, "0"));
-  return Number.isSafeInteger(amount) ? amount : null;
-}
-
+export { minorUnits } from "../money.ts";
 export function localDay(zone: string, now: number) {
   return Temporal.Instant.fromEpochMilliseconds(now)
     .toZonedDateTimeISO(zone)

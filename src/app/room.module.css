@@ -535,3 +535,15 @@
 .detail > span:last-child {
   color: var(--brand);
 }
+.panel select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  font: 400 17px var(--body);
+  color: var(--ink);
+  background: white;
+  border: var(--edge);
+  border-radius: 15px;
+  padding: 8px;
+}

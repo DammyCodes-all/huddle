@@ -17,6 +17,9 @@ import {
   type Details,
   type Category,
 } from "../details";
+import { FindArea, clock, toMinutes } from "./outing";
+import type { Location } from "../server/location";
+import { minorUnits } from "../money";
 import s from "./room.module.css";
 
 const icons = {
@@ -109,6 +112,8 @@ function Action({
 export default function Huddle() {
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [city, setCity] = useState<Location>();
   const [join, setJoin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -168,7 +173,14 @@ export default function Huddle() {
         } catch (e) {
           if (!(e instanceof RequestError && e.status === 409)) throw e;
         }
-      } else link = await send<Invite>("create", { name, title });
+      } else {
+        if (planning && !city) return setError("Choose an outing city.");
+        link = await send<Invite>("create", {
+          name,
+          title,
+          destination: planning ? { ...city, day: form.get("day") } : undefined,
+        });
+      }
       history.replaceState(null, "", invitation(link));
       setMe(await resume(link));
     } catch (e) {
@@ -281,6 +293,46 @@ export default function Huddle() {
                     </div>
                   </label>
                 )}
+                {!join && (
+                  <>
+                    <label className={s.check}>
+                      <input
+                        type="checkbox"
+                        checked={planning}
+                        onChange={(e) => setPlanning(e.target.checked)}
+                      />
+                      Plan for a specific city and date
+                    </label>
+                    {planning && (
+                      <>
+                        {city ? (
+                          <>
+                            <p>
+                              {city.city}, {city.country} · {city.zone}
+                            </p>
+                            <button
+                              type="button"
+                              className={s.text}
+                              onClick={() => setCity(undefined)}
+                            >
+                              Change location
+                            </button>
+                            <label>
+                              Outing date
+                              <input type="date" required name="day" />
+                            </label>
+                            <label className={s.check}>
+                              <input type="checkbox" required />
+                              Use {city.currency} for everyone’s budget
+                            </label>
+                          </>
+                        ) : (
+                          <FindArea onPick={setCity} />
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <Action pending={pending}>
                   {join ? "Join room" : "Create room"}
@@ -315,7 +367,7 @@ function Room({ me }: { me: Identity }) {
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
   const [step, setStep] = useState<
-    "detail" | "sol" | "room" | "time" | "budget" | "review"
+    "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
   >("room");
   const [availability, setTime] = useState(me.answer?.availability ?? "");
   const [amount, setAmount] = useState(
@@ -337,6 +389,12 @@ function Room({ me }: { me: Identity }) {
     setError("");
     setStep("detail");
   }
+  const dest = me.destination;
+  type Trip = NonNullable<NonNullable<Private["answer"]>["trip"]>;
+  const [trip, setTrip] = useState<Trip>();
+  const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
+  const [mode, setMode] = useState<"walk" | "drive">("walk");
+  const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
   const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
@@ -356,7 +414,29 @@ function Room({ me }: { me: Identity }) {
     setFlexible(saved?.budgetNaira === "flexible");
     setCompleteBudget(!!saved);
     setEditing(false);
-    setStep(saved ? "review" : "sol");
+    if (dest) {
+      const old = saved?.trip;
+      setTrip(old);
+      setConsent(!!old?.travel);
+      setMode(old?.travel?.mode ?? "walk");
+      setArea(
+        old?.travel
+          ? {
+              ...dest,
+              city: old.travel.area,
+              lat: old.travel.lat,
+              lon: old.travel.lon,
+            }
+          : undefined,
+      );
+      setFlexible(old?.budgetMinor === "flexible");
+      setAmount(
+        typeof old?.budgetMinor === "number"
+          ? (old.budgetMinor / 10 ** dest.digits).toFixed(dest.digits)
+          : "",
+      );
+      setStep("trip");
+    } else setStep(saved ? "review" : "sol");
   }
   async function askSol() {
     let draft: FunctionReturnType<typeof api.solCheck.suggest> = null;
@@ -448,7 +528,43 @@ function Room({ me }: { me: Identity }) {
     e.preventDefault();
     setError("");
     setMessage("");
-    if (step === "sol") {
+    if (step === "trip" && dest) {
+      const form = new FormData(e.currentTarget);
+      const from = toMinutes(String(form.get("from"))),
+        until = toMinutes(String(form.get("until")));
+      if (!(until > from))
+        return setError("Choose a later return time on the same day.");
+      const budgetMinor = flexible ? "flexible" : minorUnits(amount, dest);
+      if (budgetMinor === null)
+        return setError(
+          "Enter a valid " +
+            dest.currency +
+            " amount with up to " +
+            dest.digits +
+            " decimal places.",
+        );
+      setTrip({
+        from,
+        until,
+        budgetMinor,
+        currency: dest.currency,
+        interest: form.get("interest") as Trip["interest"],
+        travel:
+          area && consent
+            ? {
+                consent: true,
+                mode,
+                lat: area.lat,
+                lon: area.lon,
+                area: area.city,
+              }
+            : null,
+      });
+      setTime(
+        dest.day + " · " + clock(from) + "–" + clock(until) + " " + dest.zone,
+      );
+      setStep("review");
+    } else if (step === "sol") {
       if (!note.trim()) return setError("Write a message or use the form.");
       void perform(askSol);
     } else if (step === "time") {
@@ -471,7 +587,7 @@ function Room({ me }: { me: Identity }) {
       void perform(async () => {
         const answer = {
           availability: availability.trim(),
-          budgetNaira: budget as number | "flexible",
+          ...(dest ? { trip } : { budgetNaira: budget as number | "flexible" }),
           details,
         };
         await send("save", {
@@ -507,6 +623,12 @@ function Room({ me }: { me: Identity }) {
             </span>
           </div>
           <h2>{data.title}</h2>
+          {dest && (
+            <p>
+              {dest.city}, {dest.country} · {dest.day} · {dest.zone} ·{" "}
+              {dest.currency}
+            </p>
+          )}
           <div className={s.members}>
             {data.names.map((n, i) => (
               <span key={i}>
@@ -636,7 +758,117 @@ function Room({ me }: { me: Identity }) {
             </span>
             <span>Sol</span>
           </div>
-          {step === "detail" ? (
+          {step === "trip" && dest ? (
+            <>
+              <h2>What works for you?</h2>
+              <p>
+                {dest.city} · {dest.day} · {dest.zone}
+              </p>
+              <label>
+                Free from
+                <input
+                  required
+                  name="from"
+                  type="time"
+                  defaultValue={trip ? clock(trip.from) : ""}
+                />
+              </label>
+              <label>
+                Back by
+                <input
+                  required
+                  name="until"
+                  type="time"
+                  defaultValue={trip ? clock(trip.until) : ""}
+                />
+              </label>
+              <label>
+                Maximum including travel ({dest.currency})
+                <input
+                  inputMode="decimal"
+                  required
+                  disabled={flexible}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </label>
+              <label className={s.check}>
+                <input
+                  type="checkbox"
+                  checked={flexible}
+                  onChange={(e) => setFlexible(e.target.checked)}
+                />
+                I’m flexible
+              </label>
+              <label>
+                Preferred activity
+                <select
+                  name="interest"
+                  defaultValue={trip?.interest ?? ""}
+                  required
+                >
+                  <option value="">Choose one</option>
+                  {["park", "museum", "cafe", "restaurant", "cinema"].map(
+                    (k) => (
+                      <option key={k}>{k}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <h3>Travel estimates (optional)</h3>
+              {area ? (
+                <>
+                  <p>
+                    {area.city} · {area.lat.toFixed(3)}, {area.lon.toFixed(3)}
+                  </p>
+                  <button
+                    type="button"
+                    className={s.text}
+                    onClick={() => {
+                      setArea(undefined);
+                      setConsent(false);
+                    }}
+                  >
+                    Remove starting area
+                  </button>
+                  <label>
+                    Travel by
+                    <select
+                      value={mode}
+                      onChange={(e) => setMode(e.target.value as typeof mode)}
+                    >
+                      <option value="walk">Walking</option>
+                      <option value="drive">Driving</option>
+                    </select>
+                  </label>
+                  <label className={s.check}>
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                    />
+                    Allow Huddle to send this area’s coordinates and travel mode
+                    to Geoapify and OpenRouteService for this outing.
+                  </label>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={s.text}
+                    onClick={() => setArea(dest)}
+                  >
+                    Start at {dest.city} centre
+                  </button>
+                  <FindArea country={dest.country} onPick={setArea} />
+                </>
+              )}
+              <p>
+                Without permission we’ll skip routing. You can withdraw by
+                editing and confirming again.
+              </p>
+            </>
+          ) : step === "detail" ? (
             <>
               <h2>{questions[category][0]}</h2>
               <label>
@@ -739,7 +971,7 @@ function Room({ me }: { me: Identity }) {
                     disabled={pending}
                     onClick={() => {
                       setEditing(true);
-                      setStep("time");
+                      setStep(dest ? "trip" : "time");
                     }}
                   >
                     Edit availability
@@ -749,7 +981,9 @@ function Room({ me }: { me: Identity }) {
                 <dd>
                   {flexible
                     ? "Flexible"
-                    : "₦" + Number(amount).toLocaleString("en-NG")}
+                    : dest
+                      ? dest.currency + " " + amount
+                      : "₦" + Number(amount).toLocaleString("en-NG")}
                 </dd>
                 <dd>
                   <button
@@ -758,35 +992,52 @@ function Room({ me }: { me: Identity }) {
                     disabled={pending}
                     onClick={() => {
                       setEditing(true);
-                      setStep("budget");
+                      setStep(dest ? "trip" : "budget");
                     }}
                   >
                     Edit budget
                   </button>
                 </dd>
               </dl>
+              {dest && trip && (
+                <p>
+                  Activity · {trip.interest}
+                  <br />
+                  Travel ·{" "}
+                  {trip.travel
+                    ? trip.travel.mode +
+                      " from " +
+                      trip.travel.area +
+                      " (sharing enabled)"
+                    : "No route sharing"}
+                </p>
+              )}
               <h3>Anything else? (optional)</h3>
               <p>Tap a detail to add or change it.</p>
-              {categories.map((key) => (
-                <button
-                  className={s.detail}
-                  type="button"
-                  key={key}
-                  disabled={pending}
-                  onClick={() => editDetail(key)}
-                >
-                  <span>
-                    {questions[key][0]}
-                    {details[key] && (
-                      <small>
-                        {details[key].text} ·{" "}
-                        {details[key].firm ? "Firm" : "Flexible"}
-                      </small>
-                    )}
-                  </span>
-                  <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
-                </button>
-              ))}
+              {categories
+                .filter(
+                  (key) => !dest || !["origin", "transport"].includes(key),
+                )
+                .map((key) => (
+                  <button
+                    className={s.detail}
+                    type="button"
+                    key={key}
+                    disabled={pending}
+                    onClick={() => editDetail(key)}
+                  >
+                    <span>
+                      {questions[key][0]}
+                      {details[key] && (
+                        <small>
+                          {details[key].text} ·{" "}
+                          {details[key].firm ? "Firm" : "Flexible"}
+                        </small>
+                      )}
+                    </span>
+                    <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
+                  </button>
+                ))}
             </>
           )}
           <Action pending={pending || !editable}>

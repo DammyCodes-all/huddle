@@ -294,3 +294,69 @@ test("legacy saves retain private requirements while an explicit reset clears th
   await save({ ...answer, details: {} });
   assert.deepEqual((await t.query(guest.resume, member)).answer, answer);
 });
+
+test("dated rooms isolate travel consent, keep minor units and reject legacy currency edits", async () => {
+  const { t } = await setup();
+  const destination = {
+    city: "London",
+    country: "GB",
+    currency: "GBP",
+    digits: 2,
+    lat: 51.5,
+    lon: -0.12,
+    zone: "Europe/London",
+    day: "2027-01-15",
+  };
+  await assert.rejects(
+    t.mutation(guest.create, {
+      name: "Alex",
+      destination: { ...destination, currency: "USD" },
+    }),
+  );
+  const { roomId, session, invite } = await t.mutation(guest.create, {
+    name: "Alex",
+    destination,
+  });
+  const host = { roomId, session };
+  const other = await t.mutation(guest.join, { roomId, invite, name: "Tess" });
+  const member = { roomId, session: other.session };
+  const trip = {
+    from: 720,
+    until: 1020,
+    budgetMinor: 2545,
+    currency: "GBP",
+    interest: "park" as const,
+    travel: {
+      consent: true as const,
+      area: "Private area",
+      lat: 51.5,
+      lon: -0.11,
+      mode: "walk" as const,
+    },
+  };
+  const save = (
+    value: typeof trip | (Omit<typeof trip, "travel"> & { travel: null }),
+  ) =>
+    t.mutation(guest.save, {
+      ...member,
+      round: 1,
+      answer: { availability: "Afternoon", trip: value },
+    });
+  await assert.rejects(t.mutation(guest.save, { ...member, round: 1, answer }));
+  await assert.rejects(save({ ...trip, currency: "NGN" }));
+  await assert.rejects(save({ ...trip, until: 719 }));
+  await assert.rejects(save({ ...trip, budgetMinor: 11.5 }));
+  await save(trip);
+  assert.equal((await t.query(guest.resume, host)).answer, null);
+  const { viewer } = await t.mutation(guest.connect, host);
+  assert.doesNotMatch(
+    JSON.stringify(await t.query(guest.watch, { roomId, viewer })),
+    /Private area|2545|travel|consent/,
+  );
+  assert.deepEqual((await t.query(guest.resume, member)).answer?.trip, trip);
+  await save({ ...trip, travel: null });
+  assert.equal(
+    (await t.query(guest.resume, member)).answer?.trip?.travel,
+    null,
+  );
+});

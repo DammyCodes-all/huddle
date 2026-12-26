@@ -2,14 +2,50 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { details } from "./details.ts";
+export const destination = v.object({
+  city: v.string(),
+  country: v.string(),
+  zone: v.string(),
+  lat: v.number(),
+  lon: v.number(),
+  currency: v.string(),
+  digits: v.number(),
+  day: v.string(),
+});
+export const activity = v.union(
+  v.literal("restaurant"),
+  v.literal("museum"),
+  v.literal("park"),
+  v.literal("cafe"),
+  v.literal("cinema"),
+);
+export const trip = v.object({
+  from: v.number(),
+  until: v.number(),
+  currency: v.string(),
+  budgetMinor: v.union(v.number(), v.literal("flexible")),
+  interest: activity,
+  travel: v.union(
+    v.null(),
+    v.object({
+      consent: v.literal(true),
+      lat: v.number(),
+      lon: v.number(),
+      area: v.string(),
+      mode: v.union(v.literal("walk"), v.literal("drive")),
+    }),
+  ),
+});
 export const reply = v.object({
   details: v.optional(details),
   availability: v.string(),
-  budgetNaira: v.union(v.number(), v.literal("flexible")),
+  budgetNaira: v.optional(v.union(v.number(), v.literal("flexible"))),
+  trip: v.optional(trip),
 });
 
 export default defineSchema({
   rooms: defineTable({
+    destination: v.optional(destination),
     inviteHash: v.string(),
     title: v.optional(v.string()),
     phase: v.union(
@@ -46,6 +82,7 @@ export default defineSchema({
     memberId: v.id("members"),
     round: v.number(),
     answer: reply,
+    revision: v.optional(v.string()),
   }).index("by_member_round", ["memberId", "round"]),
   pendingBatches: defineTable({
     roomId: v.id("rooms"),
