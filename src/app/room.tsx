@@ -17,6 +17,7 @@ import {
   type Details,
   type Category,
 } from "../details";
+import { Voice } from "./voice";
 import { FindArea, clock, toMinutes } from "./outing";
 import type { Location } from "../server/location";
 import { minorUnits } from "../money";
@@ -74,7 +75,9 @@ async function send<T>(op: string, data: object): Promise<T> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ op, ...data }),
-    signal: AbortSignal.timeout(op === "suggest" ? 30000 : 12000),
+    signal: AbortSignal.timeout(
+      op === "voice" ? 35000 : op === "suggest" ? 30000 : 12000,
+    ),
   });
   if (!response.ok) throw new RequestError(response.status);
   return response.json();
@@ -398,6 +401,7 @@ function Room({ me }: { me: Identity }) {
   const [mode, setMode] = useState<"walk" | "drive">("walk");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
+  const [voiceActive, setVoiceActive] = useState(false);
   const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
   const [completeBudget, setCompleteBudget] = useState(false);
@@ -439,6 +443,14 @@ function Room({ me }: { me: Identity }) {
       );
       setStep("trip");
     } else setStep(saved ? "review" : "sol");
+  }
+  function transcribe(audio: string) {
+    return send<string | null>("voice", {
+      roomId,
+      round: me.round,
+      consent: true,
+      audio,
+    });
   }
   async function askSol() {
     let draft: FunctionReturnType<typeof api.solCheck.suggest> = null;
@@ -528,6 +540,7 @@ function Room({ me }: { me: Identity }) {
   }
   function next(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (voiceActive || pending || !editable) return;
     setError("");
     setMessage("");
     if (step === "trip" && dest) {
@@ -942,6 +955,15 @@ function Room({ me }: { me: Identity }) {
                   onChange={(e) => setDescription(e.target.value)}
                 />
               </label>
+              <Voice
+                onActive={setVoiceActive}
+                key={category + me.round}
+                prompt={questions[category][0]}
+                limit={160}
+                disabled={pending || !editable}
+                apply={setDescription}
+                transcribe={transcribe}
+              />
               {category === "dealBreakers" ? (
                 <p>These are always firm.</p>
               ) : (
@@ -973,6 +995,15 @@ function Room({ me }: { me: Identity }) {
                   placeholder="Saturday evening, 15k max including transport."
                 />
               </label>
+              <Voice
+                onActive={setVoiceActive}
+                key={"sol" + me.round}
+                prompt="What works for you? Tell me when you’re free and a comfortable budget, including your ride home."
+                limit={480}
+                disabled={pending || !editable}
+                apply={setNote}
+                transcribe={transcribe}
+              />
               <p className={s.consent}>
                 “Send to Sol” shares this message with Cloudflare AI for a
                 draft. Leave out names and addresses. You’ll check it before
@@ -1103,13 +1134,15 @@ function Room({ me }: { me: Identity }) {
                 ))}
             </>
           )}
-          <Action pending={pending || !editable}>
-            {step === "sol"
-              ? "Send to Sol"
-              : step === "review"
-                ? "Confirm private reply"
-                : "Continue"}
-          </Action>
+          {!voiceActive && (
+            <Action pending={pending || !editable}>
+              {step === "sol"
+                ? "Send to Sol"
+                : step === "review"
+                  ? "Confirm private reply"
+                  : "Continue"}
+            </Action>
+          )}
           {step === "sol" && (
             <button
               type="button"
