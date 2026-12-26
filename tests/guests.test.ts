@@ -360,3 +360,26 @@ test("dated rooms isolate travel consent, keep minor units and reject legacy cur
     null,
   );
 });
+
+test("voice cooldown permits immediate Sol review and rejects late transcription", async () => {
+  const { internal } = await import("../convex/_generated/api.js");
+  const { t, member, host } = await setup();
+  const auth = { ...member, round: 1 };
+  const before = await t.query(guest.shared, host);
+  const id = await t.mutation(internal.guests.beginTurn, {
+    ...auth,
+    voice: true,
+  });
+  assert.ok(id);
+  assert.equal(
+    await t.mutation(internal.guests.beginTurn, { ...auth, voice: true }),
+    null,
+  );
+  assert.ok(await t.mutation(internal.guests.beginTurn, auth));
+  assert.equal(
+    await t.mutation(internal.guests.finishTurn, { ...auth, id }),
+    false,
+  );
+  assert.deepEqual(await t.query(guest.shared, host), before);
+  assert.equal((await t.query(guest.resume, member)).answer, null);
+});

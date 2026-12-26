@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**In progress · 3.2 · Discovery and fairness**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
+**In progress · 3.2 verification and 3.3 voice development**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -109,7 +109,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).
   - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**
-  - [ ] AssemblyAI key present in development. Verify free access, retention and consent before sending audio.
+  - [ ] AssemblyAI key presence confirmed in development. Verify remaining free credits, retention and consent before live audio. See [voice walkthrough and local checks](docs/voice.md).
   - [ ] Correct a real transcription of synthetic place names and amounts. Test denial, timeout and switching to taps.
   - [ ] Test optional warm spoken replies with silent default and private playback controls.
 

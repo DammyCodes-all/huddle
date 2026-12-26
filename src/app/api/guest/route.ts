@@ -123,6 +123,23 @@ export async function POST(request: NextRequest) {
     if (!session) return fail(403);
     const auth = { roomId, session };
     switch (op) {
+      case "voice": {
+        if (
+          data.consent !== true ||
+          !Number.isSafeInteger(round) ||
+          typeof data.audio !== "string" ||
+          data.audio.length > 682668
+        )
+          return fail(400);
+        const audio = Uint8Array.from(Buffer.from(data.audio, "base64")).buffer;
+        const text = await db.action(api.solCheck.voice, {
+          ...auth,
+          round,
+          consent: true,
+          audio,
+        });
+        return NextResponse.json(text, { headers });
+      }
       case "suggest": {
         if (
           data.consent !== true ||
