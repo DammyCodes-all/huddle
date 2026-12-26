@@ -1,7 +1,8 @@
 "use client";
-import { countries, countryName, countryCode } from "../countries";
-import { useState, useId } from "react";
+import { countryName, countryCode } from "../countries";
+import { useState } from "react";
 import type { Location } from "../server/location";
+import { CountryPicker } from "./country-picker";
 import s from "./room.module.css";
 
 export function FindArea({
@@ -11,10 +12,8 @@ export function FindArea({
   country?: string;
   onPick: (place: Location & { region?: string }) => void;
 }) {
-  const list = useId();
   const [region, setRegion] = useState("");
   const code = country ?? countryCode(region);
-  const [touched, setTouched] = useState(false);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -59,33 +58,14 @@ export function FindArea({
   return (
     <>
       {!country && (
-        <>
-          <label>
-            Country
-            <input
-              list={list}
-              placeholder="e.g. Nigeria"
-              autoComplete="country-name"
-              value={region}
-              disabled={busy}
-              maxLength={100}
-              onBlur={() => setTouched(true)}
-              onChange={(e) => {
-                setError("");
-                setTouched(false);
-                setRegion(e.target.value);
-              }}
-            />
-          </label>
-          <datalist id={list}>
-            {countries.map((c) => (
-              <option key={c.code} value={c.name} />
-            ))}
-          </datalist>
-          {touched && region.trim() && !code && (
-            <p role="alert">Choose a country from the list.</p>
-          )}
-        </>
+        <CountryPicker
+          value={region}
+          disabled={busy}
+          onChange={(value) => {
+            setError("");
+            setRegion(value);
+          }}
+        />
       )}
       <label>
         {country ? "Public starting area" : "Outing city"}

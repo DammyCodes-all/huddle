@@ -118,7 +118,32 @@ with sync_playwright() as playwright:
         if os.getenv("SCREENSHOTS"):
             page.screenshot(path=f"/tmp/setup-{label[0]}.png", full_page=True)
         page.get_by_label("Outing city").fill("Lagos")
-        page.get_by_label("Country").fill("Nigeria" if label.startswith("I") else "ng")
+        country = page.get_by_role("combobox", name="Country", exact=True)
+        options = page.get_by_role("listbox")
+        button("Show countries").tap()
+        options.wait_for()
+        assert options.get_by_role("option").count() > 100
+        fits()
+        if os.getenv("SCREENSHOTS"):
+            page.screenshot(path=f"/tmp/countries-{width}.png", full_page=True)
+        country.press("Escape")
+        options.wait_for(state="hidden")
+        country.tap()
+        options.wait_for()
+        country.fill("xyzxyz")
+        page.get_by_text("No matching country").wait_for()
+        country.fill("nig")
+        if width == 360:
+            options.get_by_role("option", name="Nigeria", exact=True).tap()
+        else:
+            country.press("ArrowDown")
+            country.press("Enter")
+        assert country.input_value() == "Nigeria"
+        options.wait_for(state="hidden")
+        country.fill("ng")
+        country.press("Tab")
+        assert country.input_value() == "Nigeria"
+        assert page.get_by_label("Outing city").evaluate("el => el === document.activeElement")
         button("Search locations").click()
         change = button("Change location, Lagos, Nigeria")
         change.wait_for()

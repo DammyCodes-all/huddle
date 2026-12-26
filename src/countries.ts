@@ -29,3 +29,22 @@ export function countryCode(value: string) {
 export function countryName(code: string) {
   return names.of(code) ?? code;
 }
+
+export function matchingCountries(value: string) {
+  const query = key(value);
+  if (!query) return countries;
+  const exact = countryCode(value);
+  return countries
+    .filter(
+      ({ name, code }) =>
+        code === exact ||
+        key(name).includes(query) ||
+        key(code).startsWith(query),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.code === exact) - Number(a.code === exact) ||
+        Number(key(b.name).startsWith(query)) -
+          Number(key(a.name).startsWith(query)),
+    );
+}
