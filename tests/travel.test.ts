@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { roundTrip } from "../src/server/travel.ts";
+const p = (lat: number) => ({ lat, lon: 0 });
+const ok = (minutes: number) => ({
+  status: "ok" as const,
+  value: { minutes, meters: 200, fare: null },
+});
+test("compare both directions independently and include every intermediate leg", async () => {
+  const legs: number[][] = [];
+  const trip = await roundTrip(p(1), [p(2), p(3), p(4)], "drive", [
+    async (a, b) => {
+      legs.push([a.lat, b.lat]);
+      return ok(a.lat * 10);
+    },
+    async () => ok(15),
+  ]);
+  assert.deepEqual(legs, [
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [4, 1],
+  ]);
+  assert.equal(trip.status, "ok");
+  if (trip.status === "ok")
+    assert.deepEqual(
+      trip.legs.map((l) => [l.minimumMinutes, l.minutes, l.fare]),
+      [
+        [10, 15, null],
+        [15, 20, null],
+        [15, 30, null],
+        [15, 40, null],
+      ],
+    );
+});
+test("unknown return routes discard partial results and oversized requests make no calls", async () => {
+  let count = 0;
+  const check = async () => {
+    count++;
+    return ok(5);
+  };
+  assert.deepEqual(
+    await roundTrip(p(1), [p(2), p(3), p(4), p(5)], "walk", [check, check]),
+    { status: "invalid" },
+  );
+  assert.equal(count, 0);
+  assert.deepEqual(
+    await roundTrip(p(1), [p(2)], "walk", [
+      check,
+      async (_a, b) => (b.lat === 1 ? { status: "quota" } : ok(6)),
+    ]),
+    { status: "quota" },
+  );
+  assert.equal(count, 2);
+});

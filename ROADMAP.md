@@ -105,7 +105,8 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
   - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use.
   - [ ] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the discovery workflow.
-  - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
+  - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
+  - [ ] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication.
   - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**
   - [ ] AssemblyAI key present in development. Verify free access, retention and consent before sending audio.

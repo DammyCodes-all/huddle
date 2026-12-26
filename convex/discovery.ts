@@ -1,4 +1,5 @@
 "use node";
+import { roundTrip, routing } from "../src/server/travel.ts";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server.js";
 import { verifyPage } from "../src/server/sourceCheck.ts";
@@ -36,6 +37,13 @@ export const resolve = internalAction({
   handler: async (_ctx, { query, country }) => cities(query, country),
 });
 
+const category = v.union(
+  v.literal("museum"),
+  v.literal("restaurant"),
+  v.literal("cafe"),
+  v.literal("park"),
+  v.literal("cinema"),
+);
 const lead = v.object({
   name: v.string(),
   source: v.string(),
@@ -47,14 +55,7 @@ const lead = v.object({
 export const search = internalAction({
   args: {
     ...city,
-    activity: v.union(
-      v.literal("landmark"),
-      v.literal("park"),
-      v.literal("museum"),
-      v.literal("restaurant"),
-      v.literal("cafe"),
-      v.literal("cinema"),
-    ),
+    activity: v.union(v.literal("landmark"), category),
   },
   returns: v.union(
     failure,
@@ -107,15 +108,7 @@ export const areas = internalAction({
   args: {
     ...city,
     centres: v.array(point),
-    activities: v.array(
-      v.union(
-        v.literal("museum"),
-        v.literal("restaurant"),
-        v.literal("cafe"),
-        v.literal("park"),
-        v.literal("cinema"),
-      ),
-    ),
+    activities: v.array(category),
   },
   returns: v.object({
     status: v.union(errorStatus, v.literal("ok")),
@@ -161,4 +154,55 @@ export const configured = internalAction({
     ),
     assemblyai: !!process.env.ASSEMBLYAI_API_KEY,
   }),
+});
+
+// The development preview starts at the public city centre, never a participant location.
+// Summaries deliberately omit venue lists and member-level details.
+export const preview = internalAction({
+  args: {
+    ...city,
+    activity: category,
+    mode: v.union(v.literal("walk"), v.literal("drive")),
+  },
+  returns: v.union(
+    failure,
+    v.object({
+      status: v.literal("ok"),
+      leads: v.number(),
+      out: v.array(v.number()),
+      back: v.array(v.number()),
+      fare: v.null(),
+    }),
+  ),
+  handler: async (_ctx, { activity, mode, ...center }) => {
+    const selected = location.safeParse(center).data;
+    if (!selected) return { status: "invalid" as const };
+    const result = await explore(
+      selected,
+      [selected],
+      [activity],
+      process.env.GEOAPIFY_API_KEY,
+    );
+    if (result.status !== "ok") return { status: result.status };
+    const category = v.union(
+      v.literal("museum"),
+      v.literal("restaurant"),
+      v.literal("cafe"),
+      v.literal("park"),
+      v.literal("cinema"),
+    );
+    const lead = result.items[0];
+    if (!lead) return { status: "empty" as const };
+    const trip = await roundTrip(selected, [lead], mode, routing(process.env));
+    if (trip.status !== "ok") return trip;
+    const [out, back] = trip.legs;
+    if (!out || !back) return { status: "invalid" as const };
+    return {
+      status: "ok" as const,
+      leads: result.items.length,
+      out: [out.minimumMinutes, out.minutes],
+      back: [back.minimumMinutes, back.minutes],
+      fare: null,
+    };
+  },
 });
