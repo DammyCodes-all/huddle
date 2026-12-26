@@ -354,3 +354,79 @@ test("only the authenticated member receives their own private estimate and chan
   await t.mutation(api.guests.save, { ...host, answer });
   assert.equal(await t.query(api.planning.mine, { ...guest, expires }), null);
 });
+
+test("a new UTC day resets the daily run count but preserves the cooldown", async () => {
+  const { t, host, args } = await ready();
+  // Isolate the cross-room guard from the previous job in this room.
+  await t.run(async (ctx) => {
+    await ctx.db.delete(args.id);
+    const daily = await ctx.db.query("searchUsage").unique();
+    assert.ok(daily);
+    await ctx.db.patch(daily._id, {
+      runs: 8,
+      last: Date.parse("2026-12-26T23:59:50Z"),
+    });
+  });
+  const attempt = () => t.mutation(api.planning.request, host);
+  mock.timers.setTime(Date.parse("2026-12-27T00:00:10Z"));
+  await assert.rejects(attempt(), /Search limit/);
+  mock.timers.setTime(Date.parse("2026-12-27T00:02:00Z"));
+  await attempt();
+  const usage = await t.run((ctx) =>
+    ctx.db.query("searchUsage").withIndex("by_day").order("desc").first(),
+  );
+  assert.equal(usage?.runs, 1);
+});
+test("eight searches exhaust the daily allowance even after cooldown", async () => {
+  const { t, host } = await ready();
+  await t.run(async (ctx) => {
+    const daily = await ctx.db.query("searchUsage").unique();
+    assert.ok(daily);
+    await ctx.db.patch(daily._id, { runs: 8 });
+  });
+  mock.timers.setTime(now + 300000);
+  await assert.rejects(t.mutation(api.planning.request, host), /Search limit/);
+});
+test("a metered rate cannot clear a firm cap, even for a free park", async () => {
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [
+      answer,
+      {
+        ...answer,
+        trip: {
+          ...trip,
+          travel: {
+            ...trip.travel,
+            mode: "drive",
+            rate: { kmMinor: 1, baseMinor: 0 },
+          },
+        },
+      },
+    ],
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    checked: now,
+  };
+  const measure = async () => ({
+    status: "ok" as const,
+    value: { minutes: 10, meters: 100, fare: null },
+  });
+  assert.deepEqual(
+    await evaluateListings(
+      input,
+      [listing],
+      async () => true,
+      [measure, measure],
+      now,
+    ),
+    [],
+  );
+});

@@ -8,11 +8,26 @@ Use synthetic participants and public points in development. Choose a city, coun
 
 The [room job](../convex/planning.ts) binds the destination, round, active roster and private reply revisions together. The [planner](../src/server/itineraries.ts) checks for changes before routing each leg. Editing and confirming a reply cancels pending work and removes previous results in a batch. The server checks again when releasing the result. The shared snapshot holds only public option summaries, a possible missing-cost warning and expiry for up to 15 minutes. Private replies persist separately. No provider payload or route is saved.
 
-- Search up to two popular activities within 5 km of the destination centre. Inspect up to four leads per activity. Match details by name, country and proximity within 25 metres. Only use a single clear interval for the weekday. Apply explicit date closures and narrower windows. Reject ambiguous rules, unresolved holiday clauses and clock changes. Ordinary hours may still miss a special closure.
-- Compare both directions on Geoapify and OpenRouteService. Take the slower estimate for each leg. Rank up to two separate one-hour visits, or one for groups of 9–12. The scorer supports three stops but live generation currently builds single-stop options.
-- Require explicit free entry for parks or museums and a walk with no paid legs to pass a firm budget. Label unknown charges for flexible spending. A firm written need blocks publication pending evidence. Check official hours, mandatory fees, menus, accessibility and route costs before real use.
-- Development allows eight searches per UTC day across rooms with a two-minute cooldown and up to 32 directed calls per routing service per run. These are application limits. Verify actual account allowances, other usage and rate limits before rollout.
-- A hosted Convex development check with two synthetic London walkers and flexible budgets returned two museum options. A park search yielded no verified option. Results vary by area and evidence. Two simulated phone sessions also saw the same coverage gap with unconfigured routing services.
+### Search and itinerary checks
+
+- Request one, two or three one-hour stops. Search up to three popular categories within 5 km, widening to 10 km when there are too few candidates. Compare a maximum of nine details against the lead’s name, country and location within 25 metres. Only a single clear opening interval qualifies. An explicit closure or shorter special window takes priority. Unsupported holiday rules and clock changes block the option.
+- The [planner](../src/server/itineraries.ts) checks outbound, intermediate and return legs with Geoapify and OpenRouteService. It uses the slower time and longer distance for each directed leg. It reuses identical legs within a search. It tries shorter itineraries when necessary and shows only the highest ranked order for a set of venues. Large groups can reach the request limit before every order is compared.
+- The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. It sends the public URL and scraper settings only. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
+- A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
+
+### Costs and limits
+
+A participant can choose walking with no paid legs, give a guaranteed all-inclusive flat fare per ride, or supply a starting charge and a per-kilometre rate. The [metered estimate](../src/server/travel.ts) rounds each leg up in local minor units. A variable rate can never satisfy a firm spending cap. No live taxi prices are available from the routing APIs. The private cost view marks any missing activity or travel total unknown.
+
+[Convex](../convex/planning.ts) stores only derived cost summaries with the current search for up to 15 minutes. The private endpoint requires the session, current revision, round and matching expiry. It returns only the caller’s figures. The shared subscription cannot request costs. A reply edit invalidates the figures immediately.
+
+The owner confirmed Geoapify Free with paid billing disabled. Eight runs per UTC day share a two-minute cooldown, including at midnight. Each run permits six category requests, nine detail requests, 32 directed requests per routing service and three basic scrapes with one credit held in reserve. These limits cover dated rooms. Separate development probes and other consumers can also use the accounts.
+
+### Development results
+
+- In hosted Convex development, a synthetic London room produced a three-stop museum plan. A Lagos restaurant search for Sunday found no verified option. Two of six sampled leads supplied hours and both excluded Sunday. A weekday run produced two stops. Different participants received the expected metered estimate and flat fare total, including their ride home. Neither figure appeared in the shared response.
+- The Tokyo restaurant search returned a coverage gap. Six sampled listings lacked both hours and website links. This is a local sample and says nothing about the rest of Tokyo.
+- [Automated tests](../tests/site.test.ts) exercise simulated provider responses for Lagos, London, Accra, New York and Tokyo. They cover currency precision, conflicting evidence, closures, menus, access and the credit ceiling. [Room tests](../tests/planning.test.ts) cover private cost isolation, cancellation and shorter itineraries. Real structured website coverage remains unproven across these cities.
 
 ## Development scope
 
@@ -59,7 +74,7 @@ The development-only `discovery:preview` action searches from a public point and
 
 On 26 December 2026, hosted development returned three restaurant leads near a Lagos public point and ten museum leads near a London public point. The first Lagos drive measured 3–4 minutes out and 4 minutes back. The first London walk measured 2–3 minutes out and 2 minutes back. These are route estimates at test time. Neither result establishes affordability.
 
-Real rooms still require consent for private routing, verified prices, itinerary-specific hours and constraints, and a final revision check before any shared result. A provider response or page match alone must never bypass those checks.
+Dated rooms check travel consent and the final revision separately from these public probes. A provider response or page match alone must never bypass those checks.
 
 ## Verification review on 26 December 2026
 
@@ -69,5 +84,5 @@ These public sources test the assumptions behind [the planner](../src/server/iti
 - [British Museum admission](https://www.britishmuseum.org/visit) is free for general entry. The museum closes 24–26 December and lists no late opening on 1 January or 26 March 2027. Last entry is normally 16:45 and 20:15 on late Fridays. A visit can fail even when the stated closing time allows it. [Tests](../tests/planning.test.ts) cover explicit closures and shortened hours when supplied. Missing exceptions and last-entry restrictions still require separate confirmation.
 - The [museum’s menu](https://www.britishmuseum.org/visit/food-and-drink) links to a [November 2026 PDF](https://www.britishmuseum.org/sites/default/files/2026-11/British%20Museum%20Pizzeria%20Menu%20November%202026.pdf) listing a £15 Margherita and £16 Zucca. A dish price cannot establish the total bill or confirm allergen safety.
 - [Access guidance](https://www.britishmuseum.org/visit/accessibility-museum) specifies a step-free route via lifts at Great Russell Street. That leaves lift availability, the approach and individual galleries to check. Firm access requirements still block automated suggestions.
-- The hosted OpenRouteService directions response returned HTTP 200 with a 2,000-request limit. Firecrawl reported available credits. Geoapify’s published free tier still listed 3,000 daily credits and five requests per second. At eight runs the room planner permits up to 256 directions requests per provider and 80 Geoapify search/detail requests per UTC day. Calls may cost multiple credits. Confirm the actual Geoapify project tier, billing and shared usage before rollout.
+- The hosted OpenRouteService directions response returned HTTP 200 with a 2,000-request limit. Firecrawl reported available credits. Geoapify’s published free tier still listed 3,000 daily credits and five requests per second. At eight runs the room planner permits up to 256 directions requests per provider and 120 Geoapify search/detail requests per UTC day. Calls may cost multiple credits. Monitor shared usage before rollout.
 - No live driving fare was verified. The planner rejects unknown fares under a firm cap. Conditional charges and access restrictions now prevent unsupported free-entry or access claims.
