@@ -401,6 +401,7 @@ function Room({ me }: { me: Identity }) {
   const [mode, setMode] = useState<"walk" | "drive">("walk");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
+  const [voiceActive, setVoiceActive] = useState(false);
   const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
   const [completeBudget, setCompleteBudget] = useState(false);
@@ -539,6 +540,7 @@ function Room({ me }: { me: Identity }) {
   }
   function next(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (voiceActive || pending || !editable) return;
     setError("");
     setMessage("");
     if (step === "trip" && dest) {
@@ -954,6 +956,7 @@ function Room({ me }: { me: Identity }) {
                 />
               </label>
               <Voice
+                onActive={setVoiceActive}
                 key={category + me.round}
                 prompt={questions[category][0]}
                 limit={160}
@@ -993,6 +996,7 @@ function Room({ me }: { me: Identity }) {
                 />
               </label>
               <Voice
+                onActive={setVoiceActive}
                 key={"sol" + me.round}
                 prompt="What works for you? Tell me when you’re free and a comfortable budget, including your ride home."
                 limit={480}
@@ -1130,13 +1134,15 @@ function Room({ me }: { me: Identity }) {
                 ))}
             </>
           )}
-          <Action pending={pending || !editable}>
-            {step === "sol"
-              ? "Send to Sol"
-              : step === "review"
-                ? "Confirm private reply"
-                : "Continue"}
-          </Action>
+          {!voiceActive && (
+            <Action pending={pending || !editable}>
+              {step === "sol"
+                ? "Send to Sol"
+                : step === "review"
+                  ? "Confirm private reply"
+                  : "Continue"}
+            </Action>
+          )}
           {step === "sol" && (
             <button
               type="button"

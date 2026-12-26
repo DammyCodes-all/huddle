@@ -1,14 +1,16 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import s from "./room.module.css";
 
 export function Voice({
+  onActive,
   prompt,
   transcribe,
   apply,
   limit,
   disabled,
 }: {
+  onActive: (active: boolean) => void;
   prompt: string;
   transcribe: (audio: string) => Promise<string | null>;
   apply: (text: string) => void;
@@ -49,17 +51,26 @@ export function Voice({
     setText("");
     setPhase("idle");
   }
+  const active = phase !== "idle";
+  useLayoutEffect(() => {
+    if (!active) return;
+    onActive(true);
+    return () => onActive(false);
+  }, [active, onActive]);
+  useEffect(() => {
+    if (disabled) reset();
+  }, [disabled]);
   useEffect(() => {
     function hide() {
-      if (document.hidden)
+      if (document.hidden && (active || speech.current))
         reset("Voice closed for privacy. You can type or use the form.");
     }
     document.addEventListener("visibilitychange", hide);
     return () => {
       document.removeEventListener("visibilitychange", hide);
-      release();
     };
-  }, []);
+  }, [active]);
+  useEffect(() => release, []);
   async function record() {
     reset();
     const id = generation.current;

@@ -20,3 +20,7 @@ The Convex action needs `ASSEMBLYAI_API_KEY` and the flag `HUDDLE_VOICE_ENABLED=
 The browser holds the recording in memory. The guest endpoint uses the room cookie. Convex checks the session and round before and after transcription, with a separate 30-second cooldown. No audio or transcript is written to a Huddle table by transcription. Applying text to a detail and confirming it saves that private detail. Provider deletion is best effort once a job ID exists. Failed uploads, timeouts and processing jobs may leave data subject to provider retention. Dismissing a pending result cannot recall a sent clip.
 
 [Provider tests](../tests/voice.test.ts) simulate completion, timeout, malformed clips and failure. [Guest tests](../tests/guests.test.ts) cover stale results and shared visibility. An isolated Chromium check with a simulated microphone covered denial, explicit sending, editing and leaving the control. Live accuracy, deletion, spoken playback quality and physical devices remain unverified.
+
+## Regression check for stale answers
+
+Type a draft, start recording and verify that the previous answer cannot be submitted by button or Enter while recording, uploading or reviewing. Discard should restore the original draft. Applying a corrected transcript should restore submission with the new text. Switching to the form should release the microphone and allow the next step. Switching tabs with voice idle should show no recording notice.
