@@ -275,14 +275,25 @@ export const watch = query({
 // Compare-and-swap before inference and before releasing a private draft.
 // No model response can write a confirmed reply or a shared snapshot.
 export const beginTurn = internalMutation({
-  args: { ...access, version: v.optional(v.number()) },
+  args: {
+    ...access,
+    voice: v.optional(v.boolean()),
+    version: v.optional(v.number()),
+  },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, args) => {
     const { credential } = await verify(ctx, args);
+    if (
+      args.voice &&
+      credential.lastVoice !== undefined &&
+      Date.now() - credential.lastVoice < 30000
+    )
+      return null;
     const version = credential.turnVersion ?? 0;
     if (args.version !== undefined && version !== args.version) return null;
     // Public conversation calls reserve a short cooldown before using provider quota.
     if (
+      !args.voice &&
       args.version === undefined &&
       credential.lastInference !== undefined &&
       Date.now() - credential.lastInference < 10000
@@ -291,7 +302,11 @@ export const beginTurn = internalMutation({
     const id = mint();
     await ctx.db.patch(credential._id, {
       turnVersion: version + 1,
-      ...(args.version === undefined ? { lastInference: Date.now() } : {}),
+      ...(args.voice
+        ? { lastVoice: Date.now() }
+        : args.version === undefined
+          ? { lastInference: Date.now() }
+          : {}),
       pendingTurn: { round: args.round, id },
     });
     return id;

@@ -110,3 +110,35 @@ export const suggest = action({
     return accepted ? draft : null;
   },
 });
+
+import { transcribe, validClip } from "../src/server/voice.ts";
+
+export const voice = action({
+  args: {
+    roomId: v.id("rooms"),
+    session: v.string(),
+    round: v.number(),
+    consent: v.literal(true),
+    audio: v.bytes(),
+  },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { audio, consent, ...auth }): Promise<string | null> => {
+    const key = process.env.ASSEMBLYAI_API_KEY;
+    if (
+      !consent ||
+      !key ||
+      process.env.HUDDLE_VOICE_ENABLED !== "true" ||
+      !validClip(audio)
+    )
+      return null;
+    const id: string | null = await ctx.runMutation(internal.guests.beginTurn, {
+      ...auth,
+      voice: true,
+    });
+    if (!id) return null;
+    const text = await transcribe(audio, key);
+    return (await ctx.runMutation(internal.guests.finishTurn, { ...auth, id }))
+      ? text
+      : null;
+  },
+});
