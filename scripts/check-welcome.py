@@ -57,11 +57,30 @@ with sync_playwright() as playwright:
             page.screenshot(path=f"/tmp/landing-{width}.png", full_page=True, animations="disabled")
         button("Plan something for us").tap()
         page.get_by_label("Outing name").wait_for()
-        if width == 390:
-            page.get_by_label("Your name").fill("Tobi")
-            sol = page.locator("img[alt=Sol]")
-            assert sol.evaluate("el => el.hasAttribute('data-typing') && el.getAnimations().length > 0")
-            page.wait_for_function("!document.querySelector('img[data-typing]')")
+        if width in (390, 1280):
+            pupil = page.locator('svg[aria-label="Sol"] ellipse').first
+
+            def gaze():
+                page.wait_for_timeout(350)
+                return pupil.evaluate("""el => {
+                    const eye = el.parentElement.getScreenCTM()
+                    const pupil = el.getScreenCTM()
+                    return [pupil.e - eye.e, pupil.f - eye.f]
+                }""")
+
+            rest = gaze()
+            name = page.get_by_label("Your name")
+            name.focus()
+            x, y = gaze()
+            assert (y > 1 and x < 0) if width == 390 else (x > 2), (x, y)
+            name.fill("Alexandra Williams")
+            typed = gaze()
+            if width == 390:
+                assert typed[0] > x, (x, typed)
+            page.get_by_label("Outing name").focus()
+            assert gaze() != typed
+            page.get_by_label("Outing name").blur()
+            assert gaze() == rest
         fits()
         button("Back to home").click()
 
@@ -79,7 +98,7 @@ with sync_playwright() as playwright:
         button(label).press("Enter")
         page.get_by_label("Your name").fill("Tobi")
         page.locator('[name=title]').fill("Picnic")
-        assert page.locator("img[alt=Sol]").evaluate("el => !el.getAnimations().length")
+        assert page.locator('svg[aria-label="Sol"]').evaluate("el => !el.getAnimations({subtree:true}).length && !el.querySelector('g[style]')")
         assert page.locator("main p").count() == 1
         assert not page.locator("output").count()
         assert not button("Create room").count()
