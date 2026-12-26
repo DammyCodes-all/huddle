@@ -17,6 +17,7 @@
     "check": "prettier --check src convex tests && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.96",
     "@js-temporal/polyfill": "0.5.1",
     "@mastra/core": "1.91.0",
     "convex": "1.52.0",

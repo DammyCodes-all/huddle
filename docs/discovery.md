@@ -15,6 +15,16 @@ The [room job](../convex/planning.ts) binds the destination, round, active roste
 - The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. If a listing lacks a usable page, a bounded web search can look for hours or a menu. Only the venue name, locality and country from the public listing enter a search. Scrapes send public URLs and settings. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
 - A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
 
+### Mastra discovery tools
+
+Set `HUDDLE_RESEARCH_AGENT=on` in Convex to let Sol choose a follow-up when the first search finds too few places with published hours. Enabled in hosted development only. Leave it unset or set it to `off` for the rule-based search.
+
+Sol can inspect nearby leads (`inspectNearby`) or expand a search (`searchWider`). Cloudflare receives anonymous group numbers, counts and available moves. Room replies, coordinates, budgets and venue text stay out of the prompt. Each turn uses fresh counts and checks the room revision before acting. The server rejects repeat moves, shares provider limits with the fallback and keeps control of routing, affordability and publication.
+
+Allow up to three model requests with 96 output tokens each, a 5.5-second request timeout and an 18-second window to start new actions. An in-flight provider call may run longer. On failure or incomplete coverage, continue with the remaining rule-based work.
+
+Run `npx convex run benchmark:research '{}'` against development to compare live Cloudflare decisions with a nearby-first rule using simulated provider results. Both solved all four cases in three consecutive runs after filtering unavailable moves. The covered case skipped inference. The other cases took 0.59–2.51 seconds with the agent, including one two-step search. This tests tool selection only. Compare real outing coverage, latency and credit usage before enabling it more widely.
+
 ### Costs and limits
 
 A participant can choose walking with no paid legs, give a guaranteed all-inclusive flat fare per ride, or supply a starting charge and a per-kilometre rate. The [metered estimate](../src/server/travel.ts) rounds each leg up in local minor units. A variable rate can never satisfy a firm spending cap. No live taxi prices are available from the routing APIs. The private cost view marks any missing activity or travel total unknown.

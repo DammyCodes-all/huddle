@@ -1,3 +1,4 @@
+import { researchAgent, type Choice } from "./researchAgent.ts";
 import { regularHours } from "./hours.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
@@ -236,58 +237,136 @@ export async function discover(
     .slice(0, Math.max(2, requested));
   let detailsLeft = 9;
   const examined = new Set<string>();
-  // Give every interest a first pass before widening the search.
-  for (const radius of [5000, 10000] as const) {
-    for (const [activity] of activities) {
-      if (listings.length >= limit || !detailsLeft) break;
-      if (!(await current())) return [];
-      if (examined.size) await pause();
-      const hits = await places(place, activity, key, request, radius);
-      if (hits.status === "empty") continue;
-      if (hits.status !== "ok") return [];
-      let inspected = 0;
-      for (const hit of hits.value) {
-        if (examined.has(hit.source)) continue;
-        if (!detailsLeft || inspected++ >= (activities.length === 3 ? 3 : 4))
-          break;
-        examined.add(hit.source);
-        detailsLeft--;
-        await pause();
-        if (!(await current())) return [];
-        const item = await inspectListing(
-          hit,
-          input.destination,
-          activity,
-          key,
-          request,
-          checkSite,
-        );
-        if (item === "stop") return [];
-        if (!item || seen.has(item.url)) continue;
-        if (
-          input.answers.some(
-            ({ trip }) =>
-              trip &&
-              ((trip.budgetMinor !== "flexible" &&
-                ((!item.free && item.paidMinor === undefined) ||
-                  (trip.travel?.mode !== "walk" &&
-                    trip.travel?.fixedFareMinor === undefined))) ||
-                Math.max(item.hours[0], trip.from) + 60 >
-                  Math.min(item.hours[1], trip.until)),
-          )
-        )
-          continue;
-        seen.add(item.url);
-        listings.push(item);
-        if (
-          listings.length >= limit ||
-          (activities.length > 1 && radius === 5000)
-        )
-          break;
-      }
+  // Keep queues, identities, and private filters in this invocation. Both
+  // strategies share the same provider caps and one set of examined leads.
+  const groups = activities.map(([activity]) => ({
+    activity,
+    queue: [] as Place[],
+    widened: false,
+  }));
+  let stopped = false;
+  const available = new Set<string>();
+  const batchSize = groups.length === 3 ? 3 : 4;
+  async function search(group: (typeof groups)[number], radius: 5000 | 10000) {
+    if (stopped || !detailsLeft) return;
+    if (examined.size) await pause();
+    if (!(await current())) {
+      stopped = true;
+      return;
     }
-    if (listings.length >= requested) break;
+    const hits = await places(place!, group.activity, key, request, radius);
+    if (hits.status === "empty") return;
+    if (hits.status !== "ok") {
+      stopped = true;
+      return;
+    }
+    const known = new Set(group.queue.map((x) => x.source));
+    const fresh = hits.value.filter(
+      (x) => !known.has(x.source) && !examined.has(x.source),
+    );
+    group.queue.unshift(...fresh);
   }
+  async function inspect(
+    group: (typeof groups)[number],
+    count: number,
+    first = false,
+  ) {
+    while (
+      !stopped &&
+      group.queue.length &&
+      count &&
+      detailsLeft &&
+      listings.length < limit
+    ) {
+      const hit = group.queue.shift()!;
+      if (examined.has(hit.source)) continue;
+      examined.add(hit.source);
+      count--;
+      detailsLeft--;
+      await pause();
+      if (!(await current())) {
+        stopped = true;
+        return;
+      }
+      const item = await inspectListing(
+        hit,
+        input.destination,
+        group.activity,
+        key!,
+        request,
+        checkSite,
+      );
+      if (item === "stop") {
+        stopped = true;
+        return;
+      }
+      if (!item || seen.has(item.url)) continue;
+      // Count only public evidence, before applying any individual limit.
+      available.add(item.url);
+      if (
+        input.answers.some(
+          ({ trip }) =>
+            trip &&
+            ((trip.budgetMinor !== "flexible" &&
+              ((!item.free && item.paidMinor === undefined) ||
+                (trip.travel?.mode !== "walk" &&
+                  trip.travel?.fixedFareMinor === undefined))) ||
+              Math.max(item.hours[0], trip.from) + 60 >
+                Math.min(item.hours[1], trip.until)),
+        )
+      )
+        continue;
+      seen.add(item.url);
+      listings.push(item);
+      if (first && groups.length > 1) break;
+    }
+  }
+  for (const group of groups) {
+    if (stopped || !detailsLeft || listings.length >= limit) break;
+    await search(group, 5000);
+    await inspect(group, batchSize, true);
+  }
+  async function apply({ move, group: index }: Choice) {
+    const group = groups[index];
+    if (!group || stopped || !detailsLeft) return;
+    if (move === "searchWider") {
+      if (group.widened) return;
+      group.widened = true;
+      await search(group, 10000);
+    }
+    await inspect(group, move === "inspectNearby" ? 2 : batchSize);
+  }
+  if (
+    env.HUDDLE_RESEARCH_AGENT === "on" &&
+    !stopped &&
+    detailsLeft &&
+    available.size < requested
+  ) {
+    await researchAgent(
+      {
+        current: async () => !stopped && detailsLeft > 0 && (await current()),
+        status: () => ({
+          available: available.size,
+          needed: requested,
+          groups: groups.map((g) => ({
+            nearby: g.queue.filter((hit) => !examined.has(hit.source)).length,
+            canWiden: !g.widened,
+          })),
+        }),
+        apply,
+      },
+      env,
+      request,
+    );
+  }
+  // Continue from the same state after a disabled, failed or incomplete turn.
+  if (listings.length < requested) {
+    for (const [group, g] of groups.entries()) {
+      if (stopped || !detailsLeft || listings.length >= limit) break;
+      if (!g.widened) await apply({ move: "searchWider", group });
+    }
+  }
+  if (stopped || !(await current())) return [];
   return evaluateListings(
     input,
     listings,
