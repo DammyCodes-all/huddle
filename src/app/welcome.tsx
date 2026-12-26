@@ -10,12 +10,18 @@ const headings = {
   join: "Join your friends.",
 };
 
+export type WelcomeArt = Record<
+  "logo" | "games" | "welcome" | "dinner" | "thinking" | "sol",
+  string
+>;
 export function Welcome({
+  art,
   step,
   choose,
   pending,
   children,
 }: {
+  art: WelcomeArt;
   step: Entry;
   choose: (step: Entry) => void;
   pending: boolean;
@@ -63,7 +69,7 @@ export function Welcome({
     <main className={w.welcome}>
       <div className={w.first}>
         <header className={w.header}>
-          <img src="/brand/peekaboo.svg" alt="Huddle" width="120" height="63" />
+          <img src={art.logo} alt="Huddle" width="120" height="63" />
           {home ? (
             <button onClick={() => choose("join")}>
               <WelcomeIcon name="join" />
@@ -80,17 +86,9 @@ export function Welcome({
           {home ? (
             <>
               <div className={w.art} aria-hidden="true">
-                <img
-                  className={w.games}
-                  src="/brand/activity-games.svg"
-                  alt=""
-                />
-                <img className={w.sol} src="/brand/sol-welcome.svg" alt="" />
-                <img
-                  className={w.dinner}
-                  src="/brand/activity-dinner.svg"
-                  alt=""
-                />
+                <img className={w.games} src={art.games} alt="" />
+                <img className={w.sol} src={art.welcome} alt="" />
+                <img className={w.dinner} src={art.dinner} alt="" />
               </div>
               <div className={w.copy}>
                 <h1 tabIndex={-1} ref={heading}>
@@ -125,11 +123,7 @@ export function Welcome({
                 <img
                   width="88"
                   height="88"
-                  src={
-                    step === "idea"
-                      ? "/brand/sol-thinking.svg"
-                      : "/brand/sol.svg"
-                  }
+                  src={step === "idea" ? art.thinking : art.sol}
                   alt="Sol"
                 />
                 <h1 tabIndex={-1} ref={heading}>

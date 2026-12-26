@@ -17,7 +17,8 @@ import {
   type Details,
   type Category,
 } from "../details";
-import { Welcome, type Entry } from "./welcome";
+import { countryName } from "../countries";
+import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
 import { FindArea, clock, toMinutes } from "./outing";
@@ -116,7 +117,7 @@ function Action({
   );
 }
 
-export default function Huddle() {
+export default function Huddle({ art }: { art: WelcomeArt }) {
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [step, setStep] = useState<Entry>("welcome");
@@ -199,6 +200,7 @@ export default function Huddle() {
   if (!me && !loading)
     return (
       <Welcome
+        art={art}
         step={step}
         pending={pending}
         choose={(next) => {
@@ -264,7 +266,7 @@ export default function Huddle() {
                   {city ? (
                     <>
                       <p>
-                        {city.city}, {city.country} · {city.zone}
+                        {city.city}, {countryName(city.country)} · {city.zone}
                       </p>
                       <button
                         type="button"

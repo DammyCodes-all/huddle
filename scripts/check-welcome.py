@@ -12,6 +12,7 @@ def guest(route):
     body = route.request.post_data_json
     sent.append(body)
     if body["op"] == "cities":
+        assert body["country"]=="NG"
         route.fulfill(json={"status": "ok", "value": [city]})
     else:
         route.fulfill(status=403, json={})
@@ -27,6 +28,7 @@ with sync_playwright() as playwright:
     page.route("**/illustrations/*", lambda route: route.abort())
     page.goto(url)
     page.evaluate("document.fonts.ready")
+    assert page.evaluate("Array.from(document.querySelectorAll('header img, main img')).slice(0,4).every(i => i.src.startsWith('data:image/svg+xml') && i.naturalWidth > 0)")
     page.wait_for_timeout(900)
 
     def button(label):
@@ -69,9 +71,9 @@ with sync_playwright() as playwright:
         if os.getenv("SCREENSHOTS"):
             page.screenshot(path=f"/tmp/setup-{label[0]}.png", full_page=True)
         page.get_by_label("Outing city").fill("Lagos")
-        page.get_by_label("Country code").fill("ng")
+        page.get_by_label("Country").fill("Nigeria" if label.startswith("I") else "ng")
         button("Search locations").click()
-        page.get_by_role("button", name="Lagos, NG").click()
+        page.get_by_text("Lagos, Nigeria",exact=False).wait_for()
         page.get_by_label("Outing date").fill("2030-04-06")
         page.get_by_role("checkbox").check()
         button("Create room").click()

@@ -71,3 +71,9 @@ These public sources test the assumptions behind [the planner](../src/server/iti
 - [Access guidance](https://www.britishmuseum.org/visit/accessibility-museum) specifies a step-free route via lifts at Great Russell Street. That leaves lift availability, the approach and individual galleries to check. Firm access requirements still block automated suggestions.
 - The hosted OpenRouteService directions response returned HTTP 200 with a 2,000-request limit. Firecrawl reported available credits. Geoapify’s published free tier still listed 3,000 daily credits and five requests per second. At eight runs the room planner permits up to 256 directions requests per provider and 80 Geoapify search/detail requests per UTC day. Calls may cost multiple credits. Confirm the actual Geoapify project tier, billing and shared usage before rollout.
 - No live driving fare was verified. The planner rejects unknown fares under a firm cap. Conditional charges and access restrictions now prevent unsupported free-entry or access claims.
+
+### Onboarding city lookup
+
+Type a country name or two-letter code and submit a city. The browser resolves the country locally using the supported currency map and English region names. A single exact city match advances to date selection. Multiple matches require a choice. Public starting areas still require explicit selection. The Next.js city endpoint uses Open-Meteo independently of Convex.
+
+In managed previews behind an outbound proxy, run Node 24 with `--use-env-proxy --use-system-ca` and provide the environment's approved HTTPS proxy configuration at startup. Keep machine-specific values out of Git. A successful shell request does not establish connectivity for the Next.js process. Verify the running app with Badagry, Nigeria and check Africa/Lagos and NGN. The local browser test used live geocoding without creating a room.

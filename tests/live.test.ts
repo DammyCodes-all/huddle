@@ -248,3 +248,31 @@ test("a Firecrawl probe requires credits and a matching public page, returning o
     );
   }
 });
+
+import { countryCode, countryName } from "../src/countries.ts";
+test("country names, accents and legacy codes resolve to the same search filters", () => {
+  for (const input of ["Nigeria", "nigeria ", "NG", "ng"])
+    assert.equal(countryCode(input), "NG");
+  assert.equal(countryName("NG"), "Nigeria");
+  assert.equal(countryCode("Cote d'Ivoire"), "CI");
+  assert.equal(countryCode("United Kingdom"), "GB");
+  assert.equal(countryCode("No such country"), undefined);
+});
+test("Badagry resolves as a populated town in Nigeria", async () => {
+  const answer = await cities("Badagry", "NG", async () =>
+    Response.json({
+      results: [
+        {
+          name: "Badagry",
+          country_code: "NG",
+          feature_code: "PPLA2",
+          timezone: "Africa/Lagos",
+          latitude: 6.41502,
+          longitude: 2.88132,
+        },
+      ],
+    }),
+  );
+  assert.equal(answer.status, "ok");
+  if (answer.status === "ok") assert.equal(answer.value[0]?.currency, "NGN");
+});
