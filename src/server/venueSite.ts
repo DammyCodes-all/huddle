@@ -1,10 +1,18 @@
+import { regularHours } from "./hours.ts";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { minorUnits } from "../money.ts";
 import { nearby, read, type Category } from "./live.ts";
 
-type Target = { name: string; lat: number; lon: number; activity: Category };
+type Target = {
+  name: string;
+  lat: number;
+  lon: number;
+  activity: Category;
+  locality?: string;
+  country?: string;
+};
 type Day = { day: string; currency: string; digits: number };
 type Row = Record<string, unknown>;
 function row(x: unknown): x is Row {
@@ -30,6 +38,10 @@ export function siteUrl(value: unknown) {
     u.password ||
     u.search ||
     u.hash ||
+    /\.(pdf|png|jpe?g|webp|tiff?|gif|svg|avif|zip|docx?)$/i.test(u.pathname) ||
+    /(?:^|\.)(linkedin|x|twitter|instagram|facebook|tiktok|youtube|reddit|pinterest|tripadvisor|yelp|google|booking)\.com$/i.test(
+      u.hostname,
+    ) ||
     !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname) ||
     /\.(localhost|local|lan|home|internal|invalid|test|onion|arpa)$/.test(
       u.hostname,
@@ -86,6 +98,16 @@ function schedule(data: Row, day: string): Facts["hours"] | false {
     "Sunday",
   ][Temporal.PlainDate.from(day).dayOfWeek - 1];
   let window: Facts["hours"];
+  if (data.openingHours !== undefined) {
+    const values = Array.isArray(data.openingHours)
+      ? data.openingHours
+      : [data.openingHours];
+    if (!values.length || !values.every((v) => typeof v === "string"))
+      return false;
+    const result = regularHours(values.join("; "), day);
+    if (!result) return false;
+    window = result;
+  }
   for (const field of [
     "openingHoursSpecification",
     "specialOpeningHoursSpecification",
@@ -169,10 +191,23 @@ export function inspectPage(
   html: string,
   target: Target,
   d: Day,
+  discoveredOrigin?: string,
 ): Facts | "closed" | undefined {
   const matches = entities(html).filter((entity) => {
     const geo = entity.geo;
-    if (entity.name !== target.name || !row(geo)) return false;
+    if (
+      typeof entity.name !== "string" ||
+      normalize(entity.name) !== normalize(target.name) ||
+      !row(geo)
+    )
+      return false;
+    for (const field of [geo.latitude, geo.longitude]) {
+      if (
+        typeof field !== "number" &&
+        !(typeof field === "string" && /^-?\d+(?:\.\d+)?$/.test(field))
+      )
+        return false;
+    }
     const lat = Number(geo.latitude),
       lon = Number(geo.longitude);
     return (
@@ -183,6 +218,10 @@ export function inspectPage(
   });
   if (matches.length !== 1) return;
   const entity = matches[0]!;
+  if (discoveredOrigin) {
+    const declared = siteUrl(entity.url);
+    if (!declared || new URL(declared).origin !== discoveredOrigin) return;
+  }
   const hours = schedule(entity, d.day);
   if (hours === false) return "closed";
   const facts: Facts = {};
@@ -241,18 +280,57 @@ const response = z.object({
     }),
   }),
 });
-export function siteReader(key: string | undefined, request: typeof fetch) {
-  let remaining = 0,
-    started = false;
-  return async (website: unknown, target: Target, d: Day) => {
-    const url = siteUrl(website);
-    if (!key || !url) return;
-    const headers = {
-      Authorization: "Bearer " + key,
-      "Content-Type": "application/json",
-    };
-    if (!started) {
-      started = true;
+function normalize(name: string) {
+  return name.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
+}
+const web = z.object({
+  success: z.literal(true),
+  data: z.object({
+    web: z
+      .array(z.object({ url: z.string(), title: z.string().optional() }))
+      .max(5),
+  }),
+});
+function searchInput(target: Target) {
+  const { country, locality } = target;
+  if (!country || !/^[A-Za-z]{2}$/.test(country)) return;
+  const clean = (s: string) =>
+    s
+      .replace(/[^\p{L}\p{N}\p{M} &’'()-]+/gu, " ")
+      .trim()
+      .slice(0, 100);
+  const name = clean(target.name);
+  if (name.length < 2) return;
+  return {
+    query: [
+      '"' + name + '"',
+      clean(locality ?? ""),
+      country.toUpperCase(),
+      "official",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    country: country.toUpperCase(),
+    limit: 5,
+    sources: ["web"],
+  };
+}
+// One allowance per room search. Search snippets never become venue facts.
+export function siteReader(
+  key: string | undefined,
+  request: typeof fetch,
+  current: () => Promise<boolean> = async () => true,
+) {
+  let balance: number | undefined,
+    searches = 1,
+    scrapes = 3;
+  const headers = {
+    Authorization: "Bearer " + key,
+    "Content-Type": "application/json",
+  };
+  async function reserve(cost: number, extra = 0) {
+    if (!(await current())) return false;
+    if (balance === undefined) {
       const usage = await read(
         new URL("https://api.firecrawl.dev/v2/team/credit-usage"),
         request,
@@ -262,11 +340,21 @@ export function siteReader(key: string | undefined, request: typeof fetch) {
         }),
         { headers },
       );
-      if (usage.status !== "ok") return;
-      remaining = Math.min(3, usage.value.data.remainingCredits - 1);
+      balance =
+        usage.status === "ok" ? usage.value.data.remainingCredits - 1 : 0;
     }
-    if (remaining <= 0) return;
-    remaining--;
+    if (balance < cost + extra) return false;
+    balance -= cost;
+    return true;
+  }
+  async function scrape(
+    url: string,
+    target: Target,
+    d: Day,
+    discovered: boolean,
+  ) {
+    if (!scrapes || !(await reserve(1))) return;
+    scrapes--;
     const page = await read(
       new URL("https://api.firecrawl.dev/v2/scrape"),
       request,
@@ -278,6 +366,7 @@ export function siteReader(key: string | undefined, request: typeof fetch) {
           url,
           formats: ["rawHtml"],
           onlyMainContent: false,
+          parsers: [],
           proxy: "basic",
           maxAge: 0,
           timeout: 10000,
@@ -286,7 +375,7 @@ export function siteReader(key: string | undefined, request: typeof fetch) {
     );
     if (page.status !== "ok") {
       if (page.status === "quota" || page.status === "configuration")
-        remaining = 0;
+        balance = 0;
       return;
     }
     const { metadata, rawHtml } = page.value.data;
@@ -295,6 +384,50 @@ export function siteReader(key: string | undefined, request: typeof fetch) {
       siteUrl(metadata.url ?? metadata.sourceURL) !== url
     )
       return;
-    return inspectPage(rawHtml, target, d);
+    return inspectPage(
+      rawHtml,
+      target,
+      d,
+      discovered ? new URL(url).origin : undefined,
+    );
+  }
+  return async (website: unknown, target: Target, d: Day) => {
+    if (!key || !scrapes) return;
+    const direct = siteUrl(website);
+    if (direct) {
+      const facts = await scrape(direct, target, d, false);
+      if (facts !== undefined) return facts;
+    }
+    const query = searchInput(target);
+    if (!query || !searches || !scrapes || !(await reserve(2, 1))) return;
+    // Require room for a page check as well as two search credits.
+
+    searches--;
+    const results = await read(
+      new URL("https://api.firecrawl.dev/v2/search"),
+      request,
+      web,
+      { headers, timeout: 10000, body: JSON.stringify(query) },
+    );
+    if (results.status !== "ok") {
+      if (results.status === "quota" || results.status === "configuration")
+        balance = 0;
+      return;
+    }
+    const seen = new Set([direct]);
+    for (const hit of results.value.data.web) {
+      const url = siteUrl(hit.url);
+      if (
+        !url ||
+        seen.has(url) ||
+        !hit.title ||
+        !normalize(hit.title).includes(normalize(target.name))
+      )
+        continue;
+      seen.add(url);
+      const facts = await scrape(url, target, d, true);
+      if (facts !== undefined) return facts;
+      if (!scrapes || !balance) break;
+    }
   };
 }

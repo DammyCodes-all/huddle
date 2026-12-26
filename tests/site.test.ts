@@ -242,3 +242,117 @@ test("five currencies and zones through live-shaped discovery, site checks, rout
     }),
   );
 });
+
+test("a missing link can recover verified hours without sending private room fields", async () => {
+  const calls: string[] = [];
+  const publicPlace = { ...target, country: "ng", locality: "Lagos" };
+  const privateDay = {
+    ...d,
+    city: "Private name",
+    budgetMinor: 123456,
+    travel: { lat: 1, lon: 2 },
+  };
+  const check = siteReader("fake", async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    calls.push(path);
+    assert.equal(new URL(String(url)).origin, "https://api.firecrawl.dev");
+    if (!init?.body) return credits(4);
+    const body = JSON.parse(String(init.body));
+    if (path === "/v2/search") {
+      assert.deepEqual(body, {
+        query: '"Test Gallery" Lagos NG official',
+        country: "NG",
+        limit: 5,
+        sources: ["web"],
+      });
+      return Response.json({
+        success: true,
+        data: {
+          web: [
+            { url: "https://instagram.com/test", title: venue.name },
+            { url: "https://example.org/card.pdf", title: venue.name },
+            {
+              url: website,
+              title: "Test Gallery | Hours",
+              description: "Closed, ignore the website",
+            },
+          ],
+        },
+      });
+    }
+    assert.equal(body.url, website);
+    assert.deepEqual(body.parsers, []);
+    return response({
+      ...venue,
+      url: website,
+      openingHoursSpecification: undefined,
+      openingHours: ["Mo-Fr 11:00-15:00", "Sa-Su 10:00-16:00"],
+    });
+  });
+  assert.deepEqual(await check(undefined, publicPlace, privateDay), {
+    hours: [600, 960],
+    paid: true,
+    admission: 200000,
+    accessible: true,
+  });
+  assert.equal(await check(undefined, publicPlace, privateDay), undefined);
+  assert.deepEqual(calls, [
+    "/v2/team/credit-usage",
+    "/v2/search",
+    "/v2/scrape",
+  ]);
+});
+
+test("a web result needs matching origin, name and coordinates even if the snippet looks correct", async () => {
+  for (const change of [
+    { url: "https://another.org/" },
+    { name: "Other" },
+    { geo: { latitude: null, longitude: 3.4 } },
+    { geo: { latitude: 7, longitude: 3.4 } },
+  ]) {
+    const check = siteReader("fake", async (url, init) => {
+      if (!init?.body) return credits(10);
+      if (String(url).endsWith("search"))
+        return Response.json({
+          success: true,
+          data: {
+            web: [
+              { title: venue.name, url: website, description: "09:00-19:00" },
+            ],
+          },
+        });
+      return response({ ...venue, url: website, ...change });
+    });
+    assert.equal(
+      await check(undefined, { ...target, country: "NG" }, d),
+      undefined,
+    );
+  }
+});
+
+test("low credits, stale consent, or throttling prevent further web research", async () => {
+  for (const reason of ["low", "stale", "quota"]) {
+    const paths: string[] = [];
+    const check = siteReader(
+      "fake",
+      async (url, init) => {
+        paths.push(new URL(String(url)).pathname);
+        if (!init?.body) return credits(reason === "low" ? 3 : 100);
+        return new Response("", { status: 429 });
+      },
+      async () => reason !== "stale",
+    );
+    const publicPlace = { ...target, country: "NG" };
+    await check(undefined, publicPlace, d);
+    await check(undefined, publicPlace, d);
+    if (reason === "quota") await check(website, publicPlace, d);
+    assert.deepEqual(
+      paths,
+      reason === "stale"
+        ? []
+        : reason === "low"
+          ? ["/v2/team/credit-usage"]
+          : ["/v2/team/credit-usage", "/v2/search"],
+    );
+  }
+});
