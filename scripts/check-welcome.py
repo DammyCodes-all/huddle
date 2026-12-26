@@ -1,0 +1,79 @@
+"""Run with Python Playwright and Chromium against npm start -- --port 3101."""
+import os
+from playwright.sync_api import sync_playwright
+
+url = os.getenv("HUDDLE_TEST_URL", "http://127.0.0.1:3101/")
+city = dict(city="Lagos", country="NG", currency="NGN", digits=2,
+            zone="Africa/Lagos", lat=6.45, lon=3.4)
+sent = []
+
+
+def guest(route):
+    body = route.request.post_data_json
+    sent.append(body)
+    if body["op"] == "cities":
+        route.fulfill(json={"status": "ok", "value": [city]})
+    else:
+        route.fulfill(status=403, json={})
+
+
+with sync_playwright() as playwright:
+    browser = playwright.chromium.launch(executable_path=os.getenv("CHROMIUM"))
+    page = browser.new_page(has_touch=True)
+    page.set_default_timeout(4000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/api/guest", guest)
+    page.route("**/illustrations/*", lambda route: route.abort())
+    page.goto(url)
+    page.evaluate("document.fonts.ready")
+    page.wait_for_timeout(900)
+
+    def button(label):
+        return page.get_by_role("button", name=label, exact=True)
+
+    def fits():
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    for width, height in [(320, 568), (390, 844), (768, 1024), (1024, 768), (1440, 900)]:
+        page.set_viewport_size({"width": width, "height": height})
+        fits()
+        if os.getenv("SCREENSHOTS"):
+            page.screenshot(path=f"/tmp/landing-{width}.png", full_page=True, animations="disabled")
+        button("Plan something for us").tap()
+        page.get_by_label("Outing name").wait_for()
+        fits()
+        button("Back to home").click()
+
+    page.emulate_media(reduced_motion="reduce")
+    button("How it works").press("Enter")
+    page.get_by_role("dialog").wait_for()
+    page.keyboard.press("Escape")
+    assert not page.get_by_role("dialog").is_visible()
+    assert page.evaluate("document.getAnimations().length === 0")
+    for label in ["I have something in mind", "Plan something for us"]:
+        button(label).press("Enter")
+        page.get_by_label("Your name").fill("Tobi")
+        page.locator('[name=title]').fill("Picnic")
+        if label.startswith("I "):
+            assert page.locator("output").inner_text() == "Picnic"
+        page.get_by_label("Outing city").fill("Lagos")
+        page.get_by_label("Country code").fill("ng")
+        button("Search locations").click()
+        page.get_by_role("button", name="Lagos, NG").click()
+        page.get_by_label("Outing date").fill("2030-04-06")
+        page.get_by_role("checkbox").check()
+        button("Create room").click()
+        page.locator("form [role=alert]").wait_for()
+        assert sent[-1] == dict(op="create", title="Picnic", name="Tobi",
+                                destination=dict(city, day="2030-04-06"))
+        button("Back to home").click()
+
+    button("Join a room").click()
+    page.get_by_label("Invite link").wait_for()
+    page.goto(url + "#room=" + "a"*24 + "." + "b"*64)
+    page.get_by_label("Your name").wait_for()
+    page.wait_for_function("!document.querySelector('[name=link]')")
+    assert not errors, errors
+    browser.close()
+    print("Welcome checks passed")

@@ -1,0 +1,359 @@
+.welcome {
+  margin: -8px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background:
+    radial-gradient(#eddcbf 0.85px, transparent 1px) center/19px 19px,
+    var(--cream);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--body);
+  padding: 0 clamp(18px, 6vw, 94px);
+  --spring: cubic-bezier(0.2, 1.42, 0.36, 1);
+}
+.welcome * {
+  box-sizing: border-box;
+}
+.header,
+.scene,
+.setup {
+  width: min(100%, 1160px);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+.header img {
+  width: clamp(96px, 13vw, 142px);
+  height: auto;
+}
+.welcome button {
+  font: 700 16px/1.25 var(--body);
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--ink);
+  border: none;
+  background: transparent;
+  padding: 10px 16px;
+  border-radius: 40px;
+}
+.header button {
+  border: var(--edge);
+  background: #fffdf7;
+}
+.welcome button:focus-visible {
+  outline: var(--focus);
+  outline-offset: 4px;
+}
+.welcome button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.welcome h1,
+.dialog h2 {
+  font: 700 clamp(50px, 13vw, 74px)/0.97 var(--display);
+  letter-spacing: -0.035em;
+  margin: 0;
+  outline: none;
+}
+.welcome em {
+  font-style: normal;
+  color: var(--brand);
+}
+.welcome p {
+  margin: 18px 0 24px;
+  text-wrap: pretty;
+}
+.scene,
+.setup {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  align-items: center;
+  margin: auto 0;
+  gap: clamp(14px, 3vh, 42px);
+}
+.art {
+  width: min(100%, 46svh, 420px);
+  position: relative;
+  aspect-ratio: 1.52;
+  isolation: isolate;
+}
+.art:before {
+  content: "";
+  position: absolute;
+  inset: 0 17%;
+  background: #ffe8a7;
+  border-radius: 50%;
+  z-index: -1;
+}
+.art img {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+}
+.sol {
+  height: 100%;
+  width: 68%;
+  left: 16%;
+  top: 0;
+  transform-origin: 50% 89%;
+}
+.games,
+.dinner {
+  width: 22%;
+  aspect-ratio: 1;
+}
+.games {
+  left: 0;
+  top: 4%;
+  rotate: -16deg;
+}
+.dinner {
+  right: -1%;
+  bottom: 17%;
+  rotate: 16deg;
+}
+.copy,
+.guide {
+  max-width: 460px;
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  max-width: 416px;
+  margin: auto;
+}
+.welcome .primary,
+.welcome .card button[type="submit"] {
+  background: var(--sun);
+  border: var(--edge);
+  box-shadow: var(--lift);
+  min-height: 56px;
+  font-size: 18px;
+  width: 100%;
+  border-radius: 40px;
+}
+.welcome .secondary {
+  color: var(--brand);
+}
+.welcome footer {
+  padding: 10px 0 max(14px, env(safe-area-inset-bottom));
+}
+.welcome footer button {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 15px;
+}
+.dialog {
+  color: var(--ink);
+  background: var(--cream);
+  border: var(--edge);
+  border-radius: 28px;
+  box-shadow: 0 6px var(--ink);
+  width: min(92%, 425px);
+  padding: 26px;
+}
+.dialog::backdrop {
+  background: #10134485;
+}
+.dialog h2,
+.setup h1 {
+  font-size: clamp(36px, 6vw, 62px);
+}
+.dialog h2 {
+  font-size: 36px;
+}
+.dialog p,
+.guide p {
+  font-size: 16px;
+  margin: 12px 0;
+}
+.setup {
+  padding: 16px 0;
+}
+.setup .card {
+  width: min(100%, 476px);
+  min-width: 0;
+  text-align: left;
+  background: #fffaf0;
+  padding: clamp(16px, 4vw, 32px);
+  border: var(--edge);
+  border-radius: 28px;
+  box-shadow: var(--lift);
+}
+.card label:first-child {
+  margin-top: 0;
+}
+.card button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.card button:not([type="submit"]) {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.card fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.card output {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--brand);
+  font-weight: 700;
+}
+@media (min-width: 880px) {
+  .scene,
+  .setup {
+    grid-template-columns: 1fr 1fr;
+    gap: 5%;
+    text-align: left;
+    padding-block: 32px;
+  }
+  .art {
+    grid-area: 1/2;
+    width: 100%;
+    aspect-ratio: 1.15;
+  }
+  .art:before {
+    inset: 5% 11%;
+  }
+  .sol {
+    height: 92%;
+    width: 84%;
+    left: 8%;
+    top: 4%;
+  }
+  .games {
+    left: -3%;
+    top: 6%;
+  }
+  .dinner {
+    right: -2%;
+    bottom: 21%;
+  }
+  .copy,
+  .guide {
+    justify-self: start;
+    max-width: 515px;
+  }
+  .copy h1 {
+    font-size: clamp(76px, 8.1vw, 112px);
+  }
+  .copy p,
+  .guide p {
+    font-size: clamp(18px, 1.55vw, 22px);
+  }
+  .actions {
+    margin: 32px 0 0;
+  }
+}
+@media (max-height: 680px) and (max-width: 879px) {
+  .art {
+    width: min(100%, 29svh);
+  }
+  .copy p {
+    font-size: 16px;
+    margin: 12px 0 16px;
+  }
+  .scene {
+    gap: 10px;
+  }
+}
+@media (hover: hover) {
+  .welcome button:hover:enabled {
+    background: #fff;
+  }
+  .welcome .primary:hover:enabled,
+  .card button[type="submit"]:hover:enabled {
+    background: #ffe151;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome button {
+    transition:
+      transform 0.32s var(--spring),
+      box-shadow 0.18s,
+      background-color 0.18s;
+  }
+  .welcome button:enabled:active {
+    transform: translateY(3px) scale(0.98);
+    box-shadow: none;
+    transition-duration: 65ms;
+  }
+  .sol {
+    animation: land 0.78s both;
+  }
+  .games,
+  .dinner {
+    animation: pop 0.56s var(--spring) 0.21s backwards;
+  }
+  .dinner {
+    animation-delay: 0.32s;
+  }
+  .art:before {
+    animation: pop 0.52s var(--spring) backwards;
+  }
+  .copy h1,
+  .copy p,
+  .actions,
+  .setup,
+  .dialog[open] {
+    animation: arrive 0.42s cubic-bezier(0.2, 0.85, 0.3, 1) backwards;
+  }
+  .copy p {
+    animation-delay: 0.07s;
+  }
+  .actions {
+    animation-delay: 0.12s;
+  }
+  .scene:has(.primary:is(:hover, :focus-visible)) .games,
+  .scene:has(.secondary:is(:hover, :focus-visible)) .dinner {
+    translate: 0 -7px;
+    scale: 1.09;
+  }
+  .art img {
+    transition:
+      translate 0.45s var(--spring),
+      scale 0.45s var(--spring);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(13px);
+    }
+  }
+  @keyframes land {
+    0% {
+      opacity: 0;
+      transform: translateY(-12%) rotate(-9deg) scale(0.88);
+    }
+    42% {
+      opacity: 1;
+      transform: scale(1.04, 0.94) rotate(2deg);
+    }
+    68% {
+      transform: translateY(-4%) scale(0.98, 1.03) rotate(-2deg);
+    }
+    88% {
+      transform: scale(1.01, 0.99);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.55) rotate(-12deg);
+    }
+  }
+}
