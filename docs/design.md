@@ -21,7 +21,7 @@ Direction B is approved for phone and desktop. Use warm ivory, playful activity 
 
 - Keep the welcome focused on the two planning choices. Omit the group-size label. The 2–12 participant rule still applies.
 - Keep “Only you” on private questions. Omit the numbered reply label and step count.
-- Use Hugeicons alongside action text. Keep “Plan something for us” text-only, centred in the yellow button. Never use AI sparkle icons anywhere in Huddle. Hide decorative icons from screen readers. Avoid text arrows.
+- Use Hugeicons alongside action text. Use a calendar with a plus for planning, a lightbulb for ideas and an entering arrow for joining. “How it works” scrolls to three illustrated steps below the first viewport. Move focus with the scroll and honour reduced motion. Never use AI sparkle icons anywhere in Huddle. Hide decorative icons from screen readers. Avoid text arrows.
 - Defer the Best Match map to Phase 4.7. Preserve the equivalent list experience.
 
 Welcome subtitle · “Bring your favourite people together and let Sol find something everyone can enjoy, whatever the budget or schedule.”

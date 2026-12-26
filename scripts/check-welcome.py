@@ -47,9 +47,10 @@ with sync_playwright() as playwright:
 
     page.emulate_media(reduced_motion="reduce")
     button("How it works").press("Enter")
-    page.get_by_role("dialog").wait_for()
-    page.keyboard.press("Escape")
-    assert not page.get_by_role("dialog").is_visible()
+    assert page.evaluate("document.activeElement.id === 'how-title' && scrollY > 0")
+    assert page.get_by_role("listitem").count() == 3
+    button("Back to top").press("Enter")
+    assert page.evaluate("scrollY === 0 && document.activeElement.tagName === 'H1'")
     assert page.evaluate("document.getAnimations().length === 0")
     for label in ["I have something in mind", "Plan something for us"]:
         button(label).press("Enter")

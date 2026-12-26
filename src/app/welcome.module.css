@@ -26,7 +26,7 @@
   justify-content: space-between;
   padding: 12px 0;
 }
-.header img {
+.header > img {
   width: clamp(96px, 13vw, 142px);
   height: auto;
 }
@@ -53,7 +53,7 @@
   cursor: wait;
 }
 .welcome h1,
-.dialog h2 {
+.steps h2 {
   font: 700 clamp(50px, 13vw, 74px)/0.97 var(--display);
   letter-spacing: -0.035em;
   margin: 0;
@@ -140,34 +140,9 @@
 .welcome .secondary {
   color: var(--brand);
 }
-.welcome footer {
-  padding: 10px 0 max(14px, env(safe-area-inset-bottom));
-}
-.welcome footer button {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  font-size: 15px;
-}
-.dialog {
-  color: var(--ink);
-  background: var(--cream);
-  border: var(--edge);
-  border-radius: 28px;
-  box-shadow: 0 6px var(--ink);
-  width: min(92%, 425px);
-  padding: 26px;
-}
-.dialog::backdrop {
-  background: #10134485;
-}
-.dialog h2,
 .setup h1 {
   font-size: clamp(36px, 6vw, 62px);
 }
-.dialog h2 {
-  font-size: 36px;
-}
-.dialog p,
 .guide p {
   font-size: 16px;
   margin: 12px 0;
@@ -305,8 +280,7 @@
   .copy h1,
   .copy p,
   .actions,
-  .setup,
-  .dialog[open] {
+  .setup {
     animation: arrive 0.42s cubic-bezier(0.2, 0.85, 0.3, 1) backwards;
   }
   .copy p {
@@ -354,6 +328,157 @@
     from {
       opacity: 0;
       transform: scale(0.55) rotate(-12deg);
+    }
+  }
+}
+.first {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  align-items: center;
+}
+.header button,
+.actions button,
+.welcome .how,
+.welcome footer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.welcome button svg {
+  flex: none;
+}
+.welcome .how {
+  margin: 12px 0 max(12px, env(safe-area-inset-bottom));
+  font-size: 15px;
+}
+.steps {
+  width: 100%;
+  max-width: 1160px;
+  text-align: center;
+  padding: 0 0 clamp(40px, 7vw, 96px);
+}
+.steps h2 {
+  scroll-margin-top: 24px;
+  font-size: clamp(40px, 6vw, 72px);
+  padding: clamp(38px, 7vw, 84px) 0;
+  border-top: 2px dashed #10134440;
+  color: var(--brand);
+}
+.steps ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 42px;
+}
+.steps li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 18px;
+}
+.picture {
+  position: relative;
+  border-radius: 50%;
+  background: #ffe8a7;
+  width: 160px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.picture img {
+  width: 96%;
+  height: auto;
+}
+.picture span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: var(--edge);
+  border-radius: 50%;
+  background: var(--sun);
+  width: 38px;
+  aspect-ratio: 1;
+  font: 700 21px var(--display);
+  display: grid;
+  place-items: center;
+  rotate: -9deg;
+}
+.steps li:nth-child(2) .picture {
+  background: #d9e6ff;
+}
+.steps li:nth-child(3) .picture {
+  background: #ffdad1;
+}
+.steps h3 {
+  margin: 0;
+  font: 700 clamp(24px, 2.4vw, 34px)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.steps p {
+  max-width: 32ch;
+  margin: 10px auto 0;
+}
+.welcome footer {
+  width: min(100%, 1160px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #10134430;
+  padding: 20px 0 max(20px, env(safe-area-inset-bottom));
+}
+@media (min-width: 820px) {
+  .steps ol {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3vw;
+  }
+}
+@media (max-width: 360px) {
+  .header button,
+  .actions button,
+  .welcome footer button {
+    padding-inline: 10px;
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome button svg {
+    transition: transform 0.35s var(--spring);
+  }
+  .welcome button:is(:hover, :focus-visible) svg {
+    transform: rotate(-10deg) scale(1.12);
+  }
+  .header button:is(:hover, :focus-visible) svg {
+    transform: translateX(3px);
+  }
+  .welcome footer button:is(:hover, :focus-visible) svg {
+    transform: translateY(-3px);
+  }
+  .arrived .picture img {
+    animation: greet 0.7s backwards;
+  }
+  .arrived .picture span {
+    animation: pop 0.38s var(--spring) 0.2s backwards;
+  }
+  .arrived:nth-child(2) .picture img {
+    animation-delay: 0.09s;
+  }
+  .arrived:nth-child(3) .picture img {
+    animation-delay: 0.18s;
+  }
+  @keyframes greet {
+    0% {
+      transform: translateY(8%) scale(0.92);
+    }
+    45% {
+      transform: translateY(-6%) rotate(-7deg);
+    }
+    75% {
+      transform: rotate(3deg);
     }
   }
 }
