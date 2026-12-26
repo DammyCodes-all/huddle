@@ -102,12 +102,13 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
 - [ ] **3.2 · Discovery and fairness**
   - [x] Resolve destinations, use local dates and currency precision, and test [live landmark discovery](docs/discovery.md) in five cities without storing venues.
-  - [ ] Verify live category searches and routes on a free Geoapify development project. Evaluate sources for dated prices and opening hours.
+  - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
+  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use.
   - [ ] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the discovery workflow.
   - [ ] Connect bounded discovery, itinerary and travel tools. Validate sources and reject stale results.
   - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
 - [ ] **3.3 · Voice**
-  - [ ] Owner creates the AssemblyAI account when needed. Verify free access, retention and consent before sending audio.
+  - [ ] AssemblyAI key present in development. Verify free access, retention and consent before sending audio.
   - [ ] Correct a real transcription of synthetic place names and amounts. Test denial, timeout and switching to taps.
   - [ ] Test optional warm spoken replies with silent default and private playback controls.
 

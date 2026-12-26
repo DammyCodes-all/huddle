@@ -20,7 +20,7 @@ export type Place = Point & {
 type Failure = {
   status: "quota" | "unavailable" | "configuration" | "invalid" | "empty";
 };
-type Result<T> = Failure | { status: "ok"; value: T };
+export type Result<T> = Failure | { status: "ok"; value: T };
 const label = z
   .string()
   .trim()
@@ -47,19 +47,30 @@ const route = z.object({
   distance: z.number().nonnegative(),
 });
 
-async function read<T>(
+export async function read<T>(
   url: URL,
   request: typeof fetch,
   schema: z.ZodType<T>,
+  options: {
+    headers?: Record<string, string>;
+    body?: string;
+    timeout?: number;
+  } = {},
 ): Promise<Result<T>> {
   try {
     const res = await request(url, {
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(7000),
-      headers: { "User-Agent": agent, Accept: "application/json" },
+      method: options.body ? "POST" : "GET",
+      body: options.body,
+      signal: AbortSignal.timeout(options.timeout ?? 7000),
+      headers: {
+        "User-Agent": agent,
+        Accept: "application/json",
+        ...options.headers,
+      },
     });
-    if (res.status === 429) return { status: "quota" };
+    if (res.status === 429 || res.status === 402) return { status: "quota" };
     if ([401, 403].includes(res.status)) return { status: "configuration" };
     if (!res.ok) return { status: "unavailable" };
     const parsed = schema.safeParse(await res.json());
@@ -111,20 +122,21 @@ export async function cities(
   }
   return value.length ? { status: "ok", value } : { status: "empty" };
 }
-function nearby(a: Point, b: Point) {
+function nearby(a: Point, b: Point, radius = 5000) {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +
     Math.cos(a.lat * rad) *
       Math.cos(b.lat * rad) *
       Math.sin(((a.lon - b.lon) * rad) / 2) ** 2;
-  return 12742000 * Math.asin(Math.sqrt(h)) <= 5000;
+  return 12742000 * Math.asin(Math.sqrt(h)) <= radius;
 }
 export async function places(
   center: Location,
   activity: Activity,
   key?: string,
   request: typeof fetch = fetch,
+  radius: 2000 | 5000 | 10000 | 25000 = 5000,
 ): Promise<Result<Place[]>> {
   const found: Place[] = [];
   const checked = Date.now();
@@ -171,7 +183,7 @@ export async function places(
     const url = new URL("https://api.geoapify.com/v2/places");
     url.search = new URLSearchParams({
       categories: category[activity],
-      filter: "circle:" + center.lon + "," + center.lat + ",5000",
+      filter: "circle:" + center.lon + "," + center.lat + "," + radius,
       bias: "proximity:" + center.lon + "," + center.lat,
       limit: "10",
       apiKey: key,
@@ -189,7 +201,7 @@ export async function places(
       if (
         !hit ||
         hit.country_code.toUpperCase() !== center.country ||
-        !nearby(center, hit) ||
+        !nearby(center, hit, radius) ||
         !hit.categories.includes(category[activity])
       )
         continue;
@@ -219,10 +231,56 @@ export async function journey(
   mode: "walk" | "drive",
   key?: string,
   request: typeof fetch = fetch,
+  provider: "geoapify" | "ors" = "geoapify",
 ): Promise<Result<{ minutes: number; fare: null; meters: number }>> {
   if (!key) return { status: "configuration" };
   if (!point.safeParse(from).success || !point.safeParse(to).success)
     return { status: "invalid" };
+  if (provider === "ors") {
+    const profile = mode === "walk" ? "foot-walking" : "driving-car";
+    const url = new URL(
+      "https://api.heigit.org/openrouteservice/v2/directions/" + profile,
+    );
+    const res = await read(
+      url,
+      request,
+      z.object({
+        routes: z
+          .array(
+            z.object({
+              summary: z.object({
+                duration: route.shape.time,
+                distance: route.shape.distance,
+              }),
+            }),
+          )
+          .max(5),
+      }),
+      {
+        headers: { Authorization: key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          coordinates: [
+            [from.lon, from.lat],
+            [to.lon, to.lat],
+          ],
+          instructions: false,
+          geometry: false,
+        }),
+      },
+    );
+    if (res.status !== "ok") return res;
+    const leg = res.value.routes[0]?.summary;
+    return leg
+      ? {
+          status: "ok",
+          value: {
+            minutes: Math.ceil(leg.duration / 60),
+            meters: leg.distance,
+            fare: null,
+          },
+        }
+      : { status: "empty" };
+  }
   const url = new URL("https://api.geoapify.com/v1/routing");
   url.search = new URLSearchParams({
     waypoints: from.lat + "," + from.lon + "|" + to.lat + "," + to.lon,
@@ -246,4 +304,60 @@ export async function journey(
         },
       }
     : { status: "empty" };
+}
+
+// Public search centres only. Fan out before widening so one busy area cannot
+// consume every request. Never combine different countries or time zones.
+export type Category = Exclude<Activity, "landmark">;
+export async function explore(
+  city: Location,
+  centres: Point[],
+  activities: Category[],
+  key?: string,
+  request: typeof fetch = fetch,
+) {
+  if (
+    centres.length < 1 ||
+    centres.length > 3 ||
+    activities.length < 1 ||
+    activities.length > 2 ||
+    centres.some((p) => !point.safeParse(p).success || !nearby(city, p, 50000))
+  )
+    return { status: "invalid" as const, calls: 0, items: [] };
+  const queue = centres.flatMap((center) =>
+    [...new Set(activities)].map((activity) => ({
+      center,
+      activity,
+      index: 0,
+    })),
+  );
+  const radii = [2000, 5000, 10000, 25000] as const;
+  const found = new Map<string, Place>();
+  let calls = 0;
+  while (queue.length && calls < 6) {
+    const { center, activity, index } = queue.shift()!;
+    if (calls) await new Promise((resolve) => setTimeout(resolve, 250));
+    calls++;
+    const result = await places(
+      { ...city, lat: center.lat, lon: center.lon },
+      activity,
+      key,
+      request,
+      radii[index],
+    );
+    if (result.status !== "ok" && result.status !== "empty")
+      return { status: result.status, calls, items: [] };
+    if (result.status === "ok")
+      for (const hit of result.value) found.set(hit.source, hit);
+    if (
+      index + 1 < radii.length &&
+      (result.status !== "ok" || result.value.length < 3)
+    )
+      queue.push({ center, activity, index: index + 1 });
+  }
+  return {
+    status: found.size ? ("ok" as const) : ("empty" as const),
+    calls,
+    items: [...found.values()],
+  };
 }
