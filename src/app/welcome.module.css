@@ -128,7 +128,7 @@
   margin: auto;
 }
 .welcome .primary,
-.welcome .card button[type="submit"] {
+.welcome .card button:is([type="submit"], [data-search]) {
   background: var(--sun);
   border: var(--edge);
   box-shadow: var(--lift);
@@ -169,21 +169,18 @@
   justify-content: center;
   gap: 8px;
 }
-.card button:not([type="submit"]) {
+.card button:not([type="submit"], [data-search]) {
   color: var(--brand);
   text-decoration: underline;
+}
+.card button:is([type="submit"], [data-search]) {
+  margin-top: 20px;
 }
 .card fieldset {
   padding: 0;
   border: none;
   margin: 0;
   min-width: 0;
-}
-.card output {
-  display: block;
-  overflow-wrap: anywhere;
-  color: var(--brand);
-  font-weight: 700;
 }
 @media (min-width: 880px) {
   .scene,
@@ -472,7 +469,7 @@
     inset: -5px 0;
   }
   .scene {
-    gap: clamp(12px, 2.5svh, 22px);
+    gap: clamp(22px, 4.8svh, 46px);
   }
   .art {
     width: min(79%, 34svh, 286px);
@@ -482,15 +479,15 @@
   }
   .copy p {
     font-size: 15px;
-    margin: 14px auto 20px;
+    margin: clamp(18px, 3svh, 28px) auto clamp(26px, 4.8svh, 44px);
     max-width: 34ch;
   }
   .actions {
     max-width: min(90%, 300px);
-    gap: 5px;
+    gap: 10px;
   }
   .welcome .primary,
-  .welcome .card button[type="submit"] {
+  .welcome .card button:is([type="submit"], [data-search]) {
     min-height: 48px;
     font-size: 15px;
     box-shadow: 0 3px var(--ink);
@@ -501,6 +498,12 @@
   .setup h1,
   .steps h2 {
     font-size: 32px;
+  }
+  .copy h1 {
+    line-height: 1.06;
+  }
+  .guide p {
+    margin-bottom: 0;
   }
   .guide img {
     width: 68px;

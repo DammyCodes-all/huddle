@@ -58,12 +58,16 @@ with sync_playwright() as playwright:
     button("Back to top").press("Enter")
     assert page.evaluate("scrollY === 0 && document.activeElement.tagName === 'H1'")
     assert page.evaluate("document.getAnimations().length === 0")
+    page.set_viewport_size({"width":360,"height":713})
     for label in ["I have something in mind", "Plan something for us"]:
         button(label).press("Enter")
         page.get_by_label("Your name").fill("Tobi")
         page.locator('[name=title]').fill("Picnic")
-        if label.startswith("I "):
-            assert page.locator("output").inner_text() == "Picnic"
+        assert page.locator("main p").count() == 1
+        assert not page.locator("output").count()
+        assert not button("Create room").count()
+        if os.getenv("SCREENSHOTS"):
+            page.screenshot(path=f"/tmp/setup-{label[0]}.png", full_page=True)
         page.get_by_label("Outing city").fill("Lagos")
         page.get_by_label("Country code").fill("ng")
         button("Search locations").click()
@@ -78,6 +82,7 @@ with sync_playwright() as playwright:
 
     button("Join a room").click()
     page.get_by_label("Invite link").wait_for()
+    assert page.locator("main p").count() == 1
     page.goto(url + "#room=" + "a"*24 + "." + "b"*64)
     page.get_by_label("Your name").wait_for()
     page.wait_for_function("!document.querySelector('[name=link]')")

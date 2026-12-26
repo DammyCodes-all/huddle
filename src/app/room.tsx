@@ -120,7 +120,6 @@ export default function Huddle() {
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [step, setStep] = useState<Entry>("welcome");
-  const [idea, setIdea] = useState("");
   const [city, setCity] = useState<Location>();
   const join = step === "join";
   const [loading, setLoading] = useState(false);
@@ -206,7 +205,6 @@ export default function Huddle() {
           setStep(next);
           setError("");
           setCity(undefined);
-          setIdea("");
           setInvite(null);
           if (invite) history.replaceState(null, "", "/");
         }}
@@ -255,21 +253,12 @@ export default function Huddle() {
                           ? "e.g. Picnic by the lagoon"
                           : "e.g. Saturday plans"
                       }
-                      value={idea}
-                      onChange={(e) => setIdea(e.target.value)}
                       maxLength={48}
                     />
                   </div>
                 </label>
               )}
 
-              {step === "idea" && (
-                <p>
-                  Friends see this title without an author label. They may still
-                  recognise your idea.
-                  <output>{idea.trim() || "Your idea will appear here"}</output>
-                </p>
-              )}
               {!join && (
                 <>
                   {city ? (
@@ -300,9 +289,11 @@ export default function Huddle() {
               )}
             </fieldset>
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending}>
-              {pending ? "One moment…" : join ? "Join room" : "Create room"}
-            </button>
+            {(join || city) && (
+              <button type="submit" disabled={pending}>
+                {pending ? "One moment…" : join ? "Join room" : "Create room"}
+              </button>
+            )}
           </form>
         </section>
       </Welcome>

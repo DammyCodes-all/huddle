@@ -137,14 +137,10 @@ export function Welcome({
                 </h1>
                 <p>
                   {step === "join"
-                    ? "Your friends will see your name. You can answer now or come back later."
+                    ? "Use a name your friends know."
                     : step === "idea"
-                      ? "Share a short idea as the room title. Leave out names and personal details."
-                      : "Pick a city and a day. Share the link, then I’ll ask everyone what works for them."}
-                </p>
-                <p>
-                  Only you can see your answers to Sol, including your budget.
-                  Friends in small groups may still guess who said what.
+                      ? "Your idea becomes the room title."
+                      : "Pick a city and a day for your outing."}
                 </p>
               </div>
               {children}

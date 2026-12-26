@@ -45,6 +45,7 @@ export function FindArea({
       <label>
         {country ? "Public starting area" : "Outing city"}
         <input
+          placeholder={country ? undefined : "e.g. Lagos"}
           value={query}
           disabled={busy}
           maxLength={80}
@@ -68,16 +69,19 @@ export function FindArea({
           />
         </label>
       )}
-      <p>
-        Search sends this place name to{" "}
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-          Open-Meteo
-        </a>{" "}
-        (GeoNames). Use a public area, never your address.
-      </p>
+      {country && (
+        <p>
+          Search sends this place name to{" "}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>{" "}
+          (GeoNames). Use a public area, never your address.
+        </p>
+      )}
       <button
         type="button"
-        className={s.text}
+        className={country ? s.text : s.primary}
+        data-search={country ? undefined : ""}
         disabled={busy || query.trim().length < 2 || code.length !== 2}
         onClick={search}
       >
@@ -91,10 +95,18 @@ export function FindArea({
           className={s.detail}
           onClick={() => onPick(p)}
         >
-          {p.city}, {p.country} · {p.zone} · {p.lat.toFixed(3)},{" "}
-          {p.lon.toFixed(3)}
+          {p.city}, {p.country} · {p.zone}
+          {country && ` · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`}
         </button>
       ))}
+      {!country && choices.length > 0 && (
+        <small>
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+            Open-Meteo
+          </a>{" "}
+          · GeoNames
+        </small>
+      )}
     </>
   );
 }
