@@ -9,24 +9,18 @@ export function FindArea({
   onPick,
 }: {
   country?: string;
-  onPick: (place: Location) => void;
+  onPick: (place: Location & { region?: string }) => void;
 }) {
   const list = useId();
   const [region, setRegion] = useState("");
   const code = country ?? countryCode(region);
   const [touched, setTouched] = useState(false);
   const [query, setQuery] = useState("");
-  const [choices, setChoices] = useState<Location[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  function clearResults() {
-    setError("");
-    setChoices([]);
-  }
   async function search() {
     if (!code || busy || query.trim().length < 2) return;
     setBusy(true);
-    setChoices([]);
     setError("");
     try {
       const response = await fetch("/api/guest", {
@@ -44,17 +38,8 @@ export function FindArea({
         return;
       }
       const data = await response.json();
-      if (data.status === "ok") {
-        const [only] = data.value;
-        if (
-          !country &&
-          data.value.length === 1 &&
-          only.city.toLowerCase() === query.trim().toLowerCase()
-        ) {
-          onPick(only);
-          return;
-        }
-        setChoices(data.value);
+      if (data.status === "ok" && data.value.length) {
+        onPick(data.value[0]);
       } else
         setError(
           data.status === "empty"
@@ -86,7 +71,7 @@ export function FindArea({
               maxLength={100}
               onBlur={() => setTouched(true)}
               onChange={(e) => {
-                clearResults();
+                setError("");
                 setTouched(false);
                 setRegion(e.target.value);
               }}
@@ -105,7 +90,7 @@ export function FindArea({
       <label>
         {country ? "Public starting area" : "Outing city"}
         <input
-          placeholder={country ? undefined : "e.g. Lagos"}
+          placeholder={country ? undefined : "e.g. Ojo, Lagos"}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -116,7 +101,7 @@ export function FindArea({
           disabled={busy}
           maxLength={80}
           onChange={(e) => {
-            clearResults();
+            setError("");
             setQuery(e.target.value);
           }}
         />
@@ -140,18 +125,7 @@ export function FindArea({
         {busy ? "Searching…" : "Search locations"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {choices.map((p, i) => (
-        <button
-          key={i}
-          type="button"
-          className={s.detail}
-          onClick={() => onPick(p)}
-        >
-          {p.city}, {countryName(p.country)} · {p.zone}
-          {country && ` · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`}
-        </button>
-      ))}
-      {!country && choices.length > 0 && (
+      {!country && (
         <small>
           <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
             Open-Meteo

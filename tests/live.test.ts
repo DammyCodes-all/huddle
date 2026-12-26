@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { verifyPage } from "../src/server/sourceCheck.ts";
-import { cities, places, journey, explore } from "../src/server/live.ts";
+import {
+  bestCity,
+  cities,
+  places,
+  journey,
+  explore,
+} from "../src/server/live.ts";
 import { location } from "../src/server/location.ts";
 
 const london = location.parse({
@@ -275,4 +281,34 @@ test("Badagry resolves as a populated town in Nigeria", async () => {
   );
   assert.equal(answer.status, "ok");
   if (answer.status === "ok") assert.equal(answer.value[0]?.currency, "NGN");
+});
+
+test("automatic selection ranks matching districts and respects a typed state", async () => {
+  const ojo = {
+    name: "Ojo",
+    country_code: "NG",
+    timezone: "Africa/Lagos",
+    latitude: 6.46,
+    longitude: 3.2,
+    feature_code: "PPL",
+  };
+  const request = async () =>
+    Response.json({
+      results: [
+        { ...ojo, name: "Ojota", population: 50000 },
+        { ...ojo, admin1: "Oyo State", admin2: "Ido", latitude: 7.5 },
+        { ...ojo, admin1: "Lagos", admin2: "Ojo" },
+      ],
+    });
+  const match = await bestCity("Ojo", "NG", request);
+  assert.equal(match.status, "ok");
+  if (match.status === "ok")
+    assert.deepEqual(
+      match.value.map((p) => p.region),
+      ["Lagos"],
+    );
+  const other = await bestCity("Ojo, Oyo", "NG", request);
+  assert.equal(other.status, "ok");
+  if (other.status === "ok") assert.equal(other.value[0]?.lat, 7.5);
+  assert.equal((await bestCity("Ojo, Rivers", "NG", request)).status, "empty");
 });

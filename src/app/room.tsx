@@ -122,7 +122,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   const [invite, setInvite] = useState<Invite | null>(null);
   const [step, setStep] = useState<Entry>("welcome");
   const [day, setDay] = useState("");
-  const [city, setCity] = useState<Location>();
+  const [city, setCity] = useState<Location & { region?: string }>();
   const join = step === "join";
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -186,10 +186,11 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         if (!city) return setError("Choose an outing city.");
         if (!day || day < localDay(city.zone))
           return setError("Pick today or a later date.");
+        const { region: _region, ...place } = city;
         link = await send<Invite>("create", {
           name,
           title,
-          destination: { ...city, day, stops: Number(form.get("stops")) },
+          destination: { ...place, day, stops: 1 },
         });
       }
       history.replaceState(null, "", invitation(link));
@@ -456,7 +457,9 @@ function Room({ me }: { me: Identity }) {
   const dest = me.destination;
   type Trip = NonNullable<NonNullable<Private["answer"]>["trip"]>;
   const [trip, setTrip] = useState<Trip>();
-  const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
+  const [area, setArea] = useState<
+    Pick<Location, "lat" | "lon" | "city"> & { region?: string }
+  >();
   const [mode, setMode] = useState<"walk" | "drive">("walk");
   const [base, setBase] = useState("");
   const [km, setKm] = useState("");
@@ -994,8 +997,10 @@ function Room({ me }: { me: Identity }) {
             <>
               <h2>What works for you?</h2>
               <p>
-                {dest.city} · {dest.day} · {dest.zone} · Up to {dest.stops ?? 1}{" "}
-                stops
+                {dest.city} · {dest.day} · {dest.zone}
+                {dest.stops && dest.stops > 1
+                  ? " · Up to " + dest.stops + " places"
+                  : ""}
               </p>
               <label>
                 Free from
@@ -1052,7 +1057,9 @@ function Room({ me }: { me: Identity }) {
               {area ? (
                 <>
                   <p>
-                    {area.city} · {area.lat.toFixed(3)}, {area.lon.toFixed(3)}
+                    {area.city}
+                    {area.region && ", " + area.region} · {area.lat.toFixed(3)},{" "}
+                    {area.lon.toFixed(3)}
                   </p>
                   <button
                     type="button"

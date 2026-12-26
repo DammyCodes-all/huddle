@@ -57,6 +57,11 @@ with sync_playwright() as playwright:
             page.screenshot(path=f"/tmp/landing-{width}.png", full_page=True, animations="disabled")
         button("Plan something for us").tap()
         page.get_by_label("Outing name").wait_for()
+        if width == 390:
+            page.get_by_label("Your name").fill("Tobi")
+            sol = page.locator("img[alt=Sol]")
+            assert sol.evaluate("el => el.hasAttribute('data-typing') && el.getAnimations().length > 0")
+            page.wait_for_function("!document.querySelector('img[data-typing]')")
         fits()
         button("Back to home").click()
 
@@ -74,6 +79,7 @@ with sync_playwright() as playwright:
         button(label).press("Enter")
         page.get_by_label("Your name").fill("Tobi")
         page.locator('[name=title]').fill("Picnic")
+        assert page.locator("img[alt=Sol]").evaluate("el => !el.getAnimations().length")
         assert page.locator("main p").count() == 1
         assert not page.locator("output").count()
         assert not button("Create room").count()
@@ -88,8 +94,10 @@ with sync_playwright() as playwright:
         assert not page.get_by_role("checkbox").count()
         assert button("Create room").is_disabled()
         trigger = page.get_by_role("button", name="Outing date")
+        page.route("**/*.js", lambda route: route.abort())
         trigger.tap()
         page.get_by_role("grid").wait_for()
+        page.unroute("**/*.js")
         assert page.locator("dialog[open]").evaluate("el => el.scrollWidth <= el.clientWidth")
         assert page.locator("dialog [data-today] button").is_enabled()
         assert page.locator("dialog [data-today]").get_attribute("data-day") == "2027-01-15"
@@ -102,9 +110,7 @@ with sync_playwright() as playwright:
         day = page.locator("dialog [data-day]:has(button:enabled)").first
         chosen = day.get_attribute("data-day")
         day.locator("button").press("Enter")
-        page.get_by_text("2 places", exact=True).tap()
-        page.wait_for_timeout(350)
-        assert page.get_by_text("2 places", exact=True).evaluate("el => getComputedStyle(el).backgroundColor === 'rgb(255, 213, 20)'")
+        assert not page.locator("input[name=stops]").count()
         assert button("Create room").is_enabled()
         fits()
         if os.getenv("SCREENSHOTS"):
@@ -116,7 +122,7 @@ with sync_playwright() as playwright:
         button("Create room").click()
         page.locator("form [role=alert]").wait_for()
         assert sent[-1] == dict(op="create", title="Picnic", name="Tobi",
-                                destination=dict(city, day=chosen, stops=2))
+                                destination=dict(city, day=chosen, stops=1))
         change.click()
         page.get_by_label("Country").wait_for()
         assert not trigger.count()

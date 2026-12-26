@@ -1,17 +1,10 @@
-import dynamic from "next/dynamic";
+import { DayPicker as Calendar } from "react-day-picker";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { countryName } from "../countries";
 import type { Location } from "../server/location";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import s from "./destination.module.css";
-
-const Calendar = dynamic(
-  () => import("react-day-picker").then((m) => m.DayPicker),
-  {
-    loading: () => <p role="status">Loading calendar…</p>,
-  },
-);
 
 // Keep calendar labels as civil dates, independent of the host's time zone.
 export function localDay(timeZone?: string, date = new Date()) {
@@ -32,13 +25,19 @@ export function Destination({
   change,
   select,
 }: {
-  city: Location;
+  city: Location & { region?: string };
   day: string;
   change: () => void;
   select: (day: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const subtitle = [
+    city.region !== city.city ? city.region : undefined,
+    countryName(city.country),
+  ]
+    .filter(Boolean)
+    .join(", ");
   const today = civil(localDay(city.zone));
   const selected = day ? civil(day) : undefined;
   return (
@@ -48,7 +47,7 @@ export function Destination({
           type="button"
           data-detail
           className={s.row}
-          aria-label={`Change location, ${city.city}, ${countryName(city.country)}`}
+          aria-label={`Change location, ${city.city}, ${subtitle}`}
           onClick={change}
         >
           <span className={s.badge}>
@@ -56,7 +55,7 @@ export function Destination({
           </span>
           <span>
             <strong>{city.city}</strong>
-            <small>{countryName(city.country)}</small>
+            <small>{subtitle}</small>
           </span>
           <Icon name="edit" />
         </button>
@@ -89,22 +88,6 @@ export function Destination({
           <Icon name="next" />
         </button>
       </div>
-      <fieldset className={s.stops}>
-        <legend>How many places?</legend>
-        <div>
-          {[1, 2, 3].map((n) => (
-            <label key={n}>
-              <input
-                type="radio"
-                name="stops"
-                value={n}
-                defaultChecked={n === 1}
-              />
-              {n} {n === 1 ? "place" : "places"}
-            </label>
-          ))}
-        </div>
-      </fieldset>
       <div className={s.note}>
         Everyone’s budget is in <b>{city.currency}</b>.
       </div>

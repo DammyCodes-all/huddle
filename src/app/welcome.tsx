@@ -29,6 +29,20 @@ export function Welcome({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const guide = useRef<HTMLHeadingElement>(null);
+  const mascot = useRef<HTMLImageElement>(null);
+  const pause = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(pause.current), [step]);
+
+  function reactToTyping() {
+    const sol = mascot.current;
+    if (!sol) return;
+    sol.dataset.typing = "";
+    window.clearTimeout(pause.current);
+    pause.current = window.setTimeout(() => {
+      delete sol.dataset.typing;
+    }, 420);
+  }
+
   function jump(target: HTMLHeadingElement | null) {
     target?.focus({ preventScroll: true });
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -82,7 +96,11 @@ export function Welcome({
             </button>
           )}
         </header>
-        <div className={home ? w.scene : w.setup} key={step}>
+        <div
+          className={home ? w.scene : w.setup}
+          key={step}
+          onInput={home ? undefined : reactToTyping}
+        >
           {home ? (
             <>
               <div className={w.art} aria-hidden="true">
@@ -121,6 +139,7 @@ export function Welcome({
             <>
               <div className={w.guide}>
                 <img
+                  ref={mascot}
                   width="88"
                   height="88"
                   src={step === "idea" ? art.thinking : art.sol}

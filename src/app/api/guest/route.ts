@@ -1,4 +1,4 @@
-import { cities } from "../../../server/live";
+import { bestCity } from "../../../server/live";
 import { location } from "../../../server/location";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     if (op === "cities") {
       if (typeof data.query !== "string" || typeof data.country !== "string")
         return fail(400);
-      const result = await cities(data.query, data.country);
+      const result = await bestCity(data.query, data.country);
       return NextResponse.json(result, { headers });
     }
     const url = process.env.NEXT_PUBLIC_CONVEX_URL;
@@ -88,7 +88,9 @@ export async function POST(request: NextRequest) {
         await db.mutation(guests.create, {
           name,
           title: data.title,
-          destination: data.destination,
+          destination: selected
+            ? { ...selected, day: data.destination.day, stops: 1 }
+            : undefined,
         }),
       );
     }

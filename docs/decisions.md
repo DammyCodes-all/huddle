@@ -44,7 +44,7 @@ Ask for a name, availability and a budget or “I’m flexible”. A starting ne
 
 For both creation paths, the host selects one outing date in the destination’s local time zone during setup. Each friend privately shares their availability for that day.
 
-Offer a single destination or a short itinerary. Allow time and money for every leg, including the journey home. Separate required costs from extras. Show each person their own estimate, flag unknown prices and never assume an uncertain cost fits a firm limit.
+New rooms plan for one place. Keep short itineraries available for existing rooms. Allow time and money for every leg, including the journey home. Separate required costs from extras. Show each person their own estimate, flag unknown prices and never assume an uncertain cost fits a firm limit.
 
 **Check** · Verify both paths require a date and that joining from a different time zone preserves the outing day. ₦8,000 entry plus ₦3,000 transport exceeds a ₦10,000 limit. Test an unknown return fare too.
 
