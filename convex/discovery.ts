@@ -1,4 +1,7 @@
 "use node";
+import { inspectListing } from "../src/server/itineraries.ts";
+import { siteReader } from "../src/server/venueSite.ts";
+import { z } from "zod";
 import { roundTrip, routing } from "../src/server/travel.ts";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server.js";
@@ -204,5 +207,86 @@ export const preview = internalAction({
       back: [back.minimumMinutes, back.minutes],
       fare: null,
     };
+  },
+});
+
+// Aggregate QA for public centres. Never load a room, route, or return URLs.
+export const research = internalAction({
+  args: { ...city, activity: category, day: v.string() },
+  returns: v.union(
+    failure,
+    v.object({
+      status: v.literal("ok"),
+      leads: v.number(),
+      inspected: v.number(),
+      hours: v.number(),
+      siteHours: v.number(),
+      prices: v.number(),
+      menus: v.number(),
+      access: v.number(),
+      searches: v.number(),
+      searchSuccess: v.number(),
+      scrapes: v.number(),
+      scrapeSuccess: v.number(),
+      elapsedMs: v.number(),
+    }),
+  ),
+  handler: async (_ctx, { activity, day, ...center }) => {
+    const place = location.safeParse(center).data;
+    if (!place || !z.iso.date().safeParse(day).success)
+      return { status: "invalid" as const };
+    const key = process.env.GEOAPIFY_API_KEY;
+    if (!key) return { status: "configuration" as const };
+    const start = Date.now();
+    const hits = await places(place, activity, key);
+    if (hits.status !== "ok") return hits;
+    const stats = {
+      status: "ok" as const,
+      leads: hits.value.length,
+      inspected: 0,
+      hours: 0,
+      siteHours: 0,
+      prices: 0,
+      menus: 0,
+      access: 0,
+      searches: 0,
+      searchSuccess: 0,
+      scrapes: 0,
+      scrapeSuccess: 0,
+      elapsedMs: 0,
+    };
+    const reader = siteReader(
+      process.env.FIRECRAWL_API_KEY,
+      async (url, init) => {
+        const path = new URL(String(url)).pathname;
+        if (path === "/v2/search") stats.searches++;
+        if (path === "/v2/scrape") stats.scrapes++;
+        const res = await fetch(url, init);
+        if (res.ok && path === "/v2/search") stats.searchSuccess++;
+        if (res.ok && path === "/v2/scrape") stats.scrapeSuccess++;
+        return res;
+      },
+    );
+    for (const hit of hits.value.slice(0, 4)) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const item = await inspectListing(
+        hit,
+        { ...place, day },
+        activity,
+        key,
+        fetch,
+        reader,
+      );
+      stats.inspected++;
+      if (item === "stop") return { status: "unavailable" as const };
+      if (!item) continue;
+      stats.hours++;
+      if (item.facts?.siteHours) stats.siteHours++;
+      if (item.free || item.paidMinor !== undefined) stats.prices++;
+      if (item.facts?.menuMinor !== undefined) stats.menus++;
+      if (item.facts?.wheelchair !== undefined) stats.access++;
+    }
+    stats.elapsedMs = Date.now() - start;
+    return stats;
   },
 });

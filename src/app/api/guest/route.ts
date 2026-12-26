@@ -184,6 +184,17 @@ export async function POST(request: NextRequest) {
       case "signOut":
         await db.mutation(guests.signOut, auth);
         return setSession({ roomId, session: "", expiresAt: 0 });
+      case "myCosts":
+        if (!Number.isSafeInteger(round) || !Number.isSafeInteger(data.expires))
+          return fail(400);
+        return NextResponse.json(
+          await db.query(api.planning.mine, {
+            ...auth,
+            round,
+            expires: data.expires,
+          }),
+          { headers },
+        );
       case "plan":
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(api.planning.request, { ...auth, round });

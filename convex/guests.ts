@@ -349,7 +349,24 @@ export const save = mutation({
       )
         deny();
       if (trip.travel) {
-        const { lat, lon, area } = trip.travel;
+        const { lat, lon, area, fixedFareMinor, mode, rate } = trip.travel;
+        if (
+          rate &&
+          (mode !== "drive" ||
+            fixedFareMinor !== undefined ||
+            !Number.isSafeInteger(rate.baseMinor) ||
+            !Number.isSafeInteger(rate.kmMinor) ||
+            rate.baseMinor < 0 ||
+            rate.kmMinor <= 0)
+        )
+          deny();
+        if (
+          fixedFareMinor !== undefined &&
+          (mode !== "drive" ||
+            !Number.isSafeInteger(fixedFareMinor) ||
+            fixedFareMinor < 0)
+        )
+          deny();
         if (
           !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180) ||
           clean(area, 120) !== area
@@ -390,7 +407,7 @@ export const save = mutation({
         .withIndex("by_room", (q) => q.eq("roomId", room._id))
         .unique();
       if (run) {
-        await ctx.db.patch(run._id, { state: "cancelled" });
+        await ctx.db.patch(run._id, { state: "cancelled", costs: undefined });
         await scheduleProgress(ctx, room);
       }
     }

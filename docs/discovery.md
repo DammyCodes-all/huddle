@@ -8,11 +8,91 @@ Use synthetic participants and public points in development. Choose a city, coun
 
 The [room job](../convex/planning.ts) binds the destination, round, active roster and private reply revisions together. The [planner](../src/server/itineraries.ts) checks for changes before routing each leg. Editing and confirming a reply cancels pending work and removes previous results in a batch. The server checks again when releasing the result. The shared snapshot holds only public option summaries, a possible missing-cost warning and expiry for up to 15 minutes. Private replies persist separately. No provider payload or route is saved.
 
-- Search up to two popular activities within 5 km of the destination centre. Inspect up to four leads per activity. Match details by name, country and proximity within 25 metres. Only use a single clear interval for the weekday. Apply explicit date closures and narrower windows. Reject ambiguous rules, unresolved holiday clauses and clock changes. Ordinary hours may still miss a special closure.
-- Compare both directions on Geoapify and OpenRouteService. Take the slower estimate for each leg. Rank up to two separate one-hour visits, or one for groups of 9–12. The scorer supports three stops but live generation currently builds single-stop options.
-- Require explicit free entry for parks or museums and a walk with no paid legs to pass a firm budget. Label unknown charges for flexible spending. A firm written need blocks publication pending evidence. Check official hours, mandatory fees, menus, accessibility and route costs before real use.
-- Development allows eight searches per UTC day across rooms with a two-minute cooldown and up to 32 directed calls per routing service per run. These are application limits. Verify actual account allowances, other usage and rate limits before rollout.
-- A hosted Convex development check with two synthetic London walkers and flexible budgets returned two museum options. A park search yielded no verified option. Results vary by area and evidence. Two simulated phone sessions also saw the same coverage gap with unconfigured routing services.
+### Search and itinerary checks
+
+- Request one, two or three one-hour stops. Search up to three popular categories within 5 km, widening to 10 km when there are too few candidates. Compare a maximum of nine details against the lead’s name, country and location within 25 metres. Only a single clear opening interval qualifies. An explicit closure or shorter special window takes priority. Unsupported holiday rules and clock changes block the option.
+- The [planner](../src/server/itineraries.ts) checks outbound, intermediate and return legs with Geoapify and OpenRouteService. It uses the slower time and longer distance for each directed leg. It reuses identical legs within a search. It tries shorter itineraries when necessary and shows only the highest ranked order for a set of venues. Large groups can reach the request limit before every order is compared.
+- The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. If a listing lacks a usable page, a bounded web search can look for hours or a menu. Only the venue name, locality and country from the public listing enter a search. Scrapes send public URLs and settings. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
+- A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
+
+### Mastra discovery tools
+
+Set `HUDDLE_RESEARCH_AGENT=on` in Convex to let Sol choose a follow-up when the first search finds too few places with published hours. Enabled in hosted development only. Leave it unset or set it to `off` for the rule-based search.
+
+Sol can inspect nearby leads (`inspectNearby`) or expand a search (`searchWider`). Cloudflare receives anonymous group numbers, counts and available moves. Room replies, coordinates, budgets and venue text stay out of the prompt. Each turn uses fresh counts and checks the room revision before acting. The server rejects repeat moves, shares provider limits with the fallback and keeps control of routing, affordability and publication.
+
+Allow up to three model requests with 96 output tokens each, a 5.5-second request timeout and an 18-second window to start new actions. An in-flight provider call may run longer. On failure or incomplete coverage, continue with the remaining rule-based work.
+
+Run `npx convex run benchmark:research '{}'` against development to compare live Cloudflare decisions with a nearby-first rule using simulated provider results. Both solved all four cases in three consecutive runs after filtering unavailable moves. The covered case skipped inference. The other cases took 0.59–2.51 seconds with the agent, including one two-step search. This tests tool selection only. Compare real outing coverage, latency and credit usage before enabling it more widely.
+
+### Live agent comparison
+
+On 26 December 2026, a temporary internal Convex development action called `discover` twice per city at commit `4b5c6e1`. Both synthetic participants walked from the same public centre, had flexible budgets and requested two restaurant stops between 08:00 and 22:00 local time on Tuesday 5 January 2027. The agent ran first in Lagos and New York. Each run used fresh live requests. Firecrawl was disabled to isolate listing discovery. This exercised the planner and return routing outside the room scheduler and UI.
+
+Options count distinct itineraries. Stops gives the longest itinerary. Seconds include provider calls and pacing. Request counts show category searches, detail lookups, directions across both providers and Cloudflare calls, in that order. These are HTTP requests, not billed credits.
+
+| City | Mode | Options | Stops | Seconds | Search / detail / route / model |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Tokyo | Rules | 0 | 0 | 7.36 | 2 / 8 / 0 / 0 |
+| Tokyo | Agent enabled | 0 | 0 | 10.44 | 2 / 9 / 0 / 2 |
+| Lagos | Rules | 1 | 1 | 6.97 | 2 / 7 / 4 / 0 |
+| Lagos | Agent enabled | 2 | 1 | 13.00 | 2 / 9 / 12 / 2 |
+| London | Rules | 2 | 2 | 15.04 | 2 / 8 / 24 / 0 |
+| London | Agent enabled | 1 | 2 | 10.21 | 1 / 6 / 12 / 1 |
+| New York | Rules | 0 | 0 | 7.78 | 2 / 8 / 0 / 0 |
+| New York | Agent enabled | 0 | 0 | 10.62 | 2 / 9 / 0 / 2 |
+| Bath | Rules | 1 | 1 | 9.74 | 2 / 8 / 4 / 0 |
+| Bath | Agent enabled | 1 | 1 | 11.29 | 2 / 9 / 4 / 2 |
+
+Both modes returned options in three cities, four options total and a full two-stop itinerary only in London. No option had complete pricing. With the agent, the five runs took 55.55 seconds and 88 requests, including nine model calls. Rules took 46.89 seconds and 81 requests. London saved a search and twelve direction calls but returned one fewer option. Lagos gained one shorter option. No HTTP errors were observed. This single paired sample cannot establish typical latency or a general model advantage.
+
+The planner stops asking the model once enough public listings have hours. In Lagos the agent reached that threshold but the planner could only recommend one stop at a time. Tokyo, New York and Bath exhausted all nine detail checks. Each trial had only one activity group, so the agent could choose the order of two actions but could not change the query or request another page. Keep the agent opt-in. Test candidate diversity, public schedule compatibility and evidence gaps before spending more on inference. Keep individual restrictions and routing private.
+
+A separate diagnostic compared the first ten results at 5 km and 10 km with the next page at 5 km. It checked public listing identity and a one-hour window between 08:00 and 22:00, without pricing or routing. Positions count accepted leads after filtering and deduplication. The extra detail requests were confined to the development probe. Room limits stayed unchanged.
+
+| City | First page | New leads at 10 km | New leads on page two at 5 km | Usable positions across the two 5 km pages |
+| --- | ---: | ---: | ---: | --- |
+| New York | 10 | 0 | 10 | 12 and 18 |
+| Tokyo | 9 | 0 | 10 | None |
+| Lagos | 3 | 7 | 0 | None |
+
+The two New York leads warrant route checks before recommending a plan. For the next experiment, compare pagination in dense results with widening in sparse results under the same detail budget. Test this rule directly against an agent with access to the same moves and public evidence.
+
+### Costs and limits
+
+A participant can choose walking with no paid legs, give a guaranteed all-inclusive flat fare per ride, or supply a starting charge and a per-kilometre rate. The [metered estimate](../src/server/travel.ts) rounds each leg up in local minor units. A variable rate can never satisfy a firm spending cap. No live taxi prices are available from the routing APIs. The private cost view marks any missing activity or travel total unknown.
+
+[Convex](../convex/planning.ts) stores only derived cost summaries with the current search for up to 15 minutes. The private endpoint requires the session, current revision, round and matching expiry. It returns only the caller’s figures. The shared subscription cannot request costs. A reply edit invalidates the figures immediately.
+
+The owner confirmed Geoapify Free with paid billing disabled. Eight runs per UTC day share a two-minute cooldown, including at midnight. Each run permits six category requests, nine detail requests, 32 directed requests per routing service and up to one web search plus three basic scrapes with one credit held in reserve. A linked menu uses the same scrape budget. These limits cover dated rooms. Separate development probes and other consumers can also use the accounts.
+
+### Development results
+
+- In hosted Convex development, a synthetic London room produced a three-stop museum plan. A Lagos restaurant search for Sunday found no verified option. Two of six sampled leads supplied hours and both excluded Sunday. A weekday run produced two stops. Different participants received the expected metered estimate and flat fare total, including their ride home. Neither figure appeared in the shared response.
+- The Tokyo restaurant search returned a coverage gap. Six sampled listings lacked both hours and website links. This is a local sample and says nothing about the rest of Tokyo.
+- [Automated tests](../tests/site.test.ts) exercise simulated provider responses for Lagos, London, Accra, New York and Tokyo. They cover currency precision, conflicting evidence, closures, menus, access and the credit ceiling. [Room tests](../tests/planning.test.ts) cover private cost isolation, cancellation and shorter itineraries. Real structured website coverage remains unproven across these cities.
+
+### Web research benchmark
+
+Use the internal [research action](../convex/discovery.ts) on a development backend with public city centres only. It inspects up to four live restaurant or activity leads and returns aggregate counts. It does not load a room or plan a private journey.
+
+```sh
+npx convex run discovery:research '{"city":"Tokyo","country":"JP","lat":35.6895,"lon":139.69171,"zone":"Asia/Tokyo","activity":"restaurant","day":"2027-01-05"}'
+```
+
+The initial hosted run on 26 December 2026 tested restaurants for Tuesday 5 January 2027. Each city returned a successful Firecrawl Search response. The scrape column counts HTTP successes and the hours column counts usable windows from either source. These are samples from the first search implementation, before following linked menus.
+
+| City | Leads | Checked | Pages fetched | Usable hours |
+| --- | ---: | ---: | ---: | ---: |
+| Tokyo | 9 | 4 | 0 | 0 |
+| Lagos | 10 | 4 | 1 | 2 |
+| London | 10 | 4 | 3 | 1 |
+| Accra | 8 | 4 | 1 | 1 |
+| New York | 9 | 4 | 1 | 1 |
+
+All five hours came from listing data. No website supplied qualifying hours, menu prices or accessibility facts in this run. Search snippets cannot verify a claim. A newly found page must match a single venue’s name and coordinates and declare its own site origin. The checker can also follow one same-origin HTML menu explicitly linked by the matching venue. It treats a named menu item as an example only. [Tests](../tests/site.test.ts) cover mismatches, pricing and the credit ceiling. PDF and image parsing remain disabled.
+
+[Firecrawl search pricing](https://docs.firecrawl.dev/features/search) lists two credits for up to ten standard web results. Huddle requests five without automatic scraping. A search requires enough reported credits for the search, a basic scrape and one spare credit. Quota and authorization failures stop further Firecrawl requests. These are call limits, not a billing guarantee. Check dashboard usage for different provider rates and simultaneous activity.
 
 ## Development scope
 
@@ -59,7 +139,7 @@ The development-only `discovery:preview` action searches from a public point and
 
 On 26 December 2026, hosted development returned three restaurant leads near a Lagos public point and ten museum leads near a London public point. The first Lagos drive measured 3–4 minutes out and 4 minutes back. The first London walk measured 2–3 minutes out and 2 minutes back. These are route estimates at test time. Neither result establishes affordability.
 
-Real rooms still require consent for private routing, verified prices, itinerary-specific hours and constraints, and a final revision check before any shared result. A provider response or page match alone must never bypass those checks.
+Dated rooms check travel consent and the final revision separately from these public probes. A provider response or page match alone must never bypass those checks.
 
 ## Verification review on 26 December 2026
 
@@ -69,5 +149,5 @@ These public sources test the assumptions behind [the planner](../src/server/iti
 - [British Museum admission](https://www.britishmuseum.org/visit) is free for general entry. The museum closes 24–26 December and lists no late opening on 1 January or 26 March 2027. Last entry is normally 16:45 and 20:15 on late Fridays. A visit can fail even when the stated closing time allows it. [Tests](../tests/planning.test.ts) cover explicit closures and shortened hours when supplied. Missing exceptions and last-entry restrictions still require separate confirmation.
 - The [museum’s menu](https://www.britishmuseum.org/visit/food-and-drink) links to a [November 2026 PDF](https://www.britishmuseum.org/sites/default/files/2026-11/British%20Museum%20Pizzeria%20Menu%20November%202026.pdf) listing a £15 Margherita and £16 Zucca. A dish price cannot establish the total bill or confirm allergen safety.
 - [Access guidance](https://www.britishmuseum.org/visit/accessibility-museum) specifies a step-free route via lifts at Great Russell Street. That leaves lift availability, the approach and individual galleries to check. Firm access requirements still block automated suggestions.
-- The hosted OpenRouteService directions response returned HTTP 200 with a 2,000-request limit. Firecrawl reported available credits. Geoapify’s published free tier still listed 3,000 daily credits and five requests per second. At eight runs the room planner permits up to 256 directions requests per provider and 80 Geoapify search/detail requests per UTC day. Calls may cost multiple credits. Confirm the actual Geoapify project tier, billing and shared usage before rollout.
+- The hosted OpenRouteService directions response returned HTTP 200 with a 2,000-request limit. Firecrawl reported available credits. Geoapify’s published free tier still listed 3,000 daily credits and five requests per second. At eight runs the room planner permits up to 256 directions requests per provider and 120 Geoapify search/detail requests per UTC day. Calls may cost multiple credits. Monitor shared usage before rollout.
 - No live driving fare was verified. The planner rejects unknown fares under a firm cap. Conditional charges and access restrictions now prevent unsupported free-entry or access claims.
