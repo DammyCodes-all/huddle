@@ -16,8 +16,6 @@ export default function Home() {
     games: artwork("activity-games"),
     welcome: artwork("sol-welcome"),
     dinner: artwork("activity-dinner"),
-    thinking: artwork("sol-thinking"),
-    sol: artwork("sol"),
   };
   return <Huddle art={art} />;
 }

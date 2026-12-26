@@ -61,26 +61,39 @@ with sync_playwright() as playwright:
             pupil = page.locator('svg[aria-label="Sol"] ellipse').first
 
             def gaze():
-                page.wait_for_timeout(350)
+                page.wait_for_timeout(460)
                 return pupil.evaluate("""el => {
                     const eye = el.parentElement.getScreenCTM()
                     const pupil = el.getScreenCTM()
                     return [pupil.e - eye.e, pupil.f - eye.f]
                 }""")
 
+            sol = page.locator('svg[aria-label="Sol"]')
+
+            def expression():
+                return sol.evaluate("""el => {
+                    const head = el.querySelector('path[fill="#FFD514"]').parentElement
+                    const mouth = el.querySelector('path[fill="#f23824"]').parentElement
+                    return [head.getCTM().b, mouth.getCTM().d]
+                }""")
+
             rest = gaze()
+            neutral = expression()
             name = page.get_by_label("Your name")
             name.focus()
             x, y = gaze()
+            focused = expression()
+            assert focused[0] != neutral[0] and focused[1] < neutral[1]
             assert (y > 1 and x < 0) if width == 390 else (x > 2), (x, y)
             name.fill("Alexandra Williams")
             typed = gaze()
+            assert expression()[1] < focused[1]
             if width == 390:
                 assert typed[0] > x, (x, typed)
             page.get_by_label("Outing name").focus()
             assert gaze() != typed
             page.get_by_label("Outing name").blur()
-            assert gaze() == rest
+            assert gaze() == rest and expression() == neutral
         fits()
         button("Back to home").click()
 
@@ -98,7 +111,7 @@ with sync_playwright() as playwright:
         button(label).press("Enter")
         page.get_by_label("Your name").fill("Tobi")
         page.locator('[name=title]').fill("Picnic")
-        assert page.locator('svg[aria-label="Sol"]').evaluate("el => !el.getAnimations({subtree:true}).length && !el.querySelector('g[style]')")
+        assert page.locator('svg[aria-label="Sol"]').evaluate("el => !el.getAnimations({subtree:true}).length && !el.hasAttribute('data-focused') && !el.hasAttribute('data-typing')")
         assert page.locator("main p").count() == 1
         assert not page.locator("output").count()
         assert not button("Create room").count()

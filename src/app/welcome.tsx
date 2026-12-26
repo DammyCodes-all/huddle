@@ -12,7 +12,7 @@ const headings = {
 };
 
 export type WelcomeArt = Record<
-  "logo" | "games" | "welcome" | "dinner" | "thinking" | "sol",
+  "logo" | "games" | "welcome" | "dinner",
   string
 >;
 export function Welcome({
@@ -121,10 +121,7 @@ export function Welcome({
           ) : (
             <>
               <div className={w.guide}>
-                <SolGaze
-                  src={step === "idea" ? art.thinking : art.sol}
-                  thinking={step === "idea"}
-                />
+                <SolGaze thinking={step === "idea"} />
                 <h1 tabIndex={-1} ref={heading}>
                   {headings[step]}
                 </h1>
