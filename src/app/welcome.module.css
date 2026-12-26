@@ -169,7 +169,7 @@
   justify-content: center;
   gap: 8px;
 }
-.card button:not([type="submit"], [data-search]) {
+.card button:not([type="submit"], [data-search], [data-detail]) {
   color: var(--brand);
   text-decoration: underline;
 }

@@ -123,13 +123,16 @@ export async function cities(
   return value.length ? { status: "ok", value } : { status: "empty" };
 }
 export function nearby(a: Point, b: Point, radius = 5000) {
+  return distanceMeters(a, b) <= radius;
+}
+export function distanceMeters(a: Point, b: Point) {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +
     Math.cos(a.lat * rad) *
       Math.cos(b.lat * rad) *
       Math.sin(((a.lon - b.lon) * rad) / 2) ** 2;
-  return 12742000 * Math.asin(Math.sqrt(h)) <= radius;
+  return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
 export async function places(
   center: Location,
@@ -137,6 +140,7 @@ export async function places(
   key?: string,
   request: typeof fetch = fetch,
   radius: 2000 | 5000 | 10000 | 25000 = 5000,
+  offset: 0 | 10 = 0,
 ): Promise<Result<Place[]>> {
   const found: Place[] = [];
   const checked = Date.now();
@@ -186,6 +190,7 @@ export async function places(
       filter: "circle:" + center.lon + "," + center.lat + "," + radius,
       bias: "proximity:" + center.lon + "," + center.lat,
       limit: "10",
+      ...(offset ? { offset: String(offset) } : {}),
       apiKey: key,
     }).toString();
     const res = await read(

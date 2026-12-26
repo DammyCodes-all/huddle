@@ -26,7 +26,7 @@ Use six fictional friends for design review. Walk the same story on a phone and 
 
 ### 1. Tola starts the room · 4.1–4.2 · D01, D07, D09, D12
 
-Tola chooses **Plan something for us**. She chooses Lagos, confirms the local currency and picks Saturday. For both open discovery and an anonymous proposal, the host selects one day during creation. Leave the activity open. Explain that the group can change the date if nothing fits. The host can create the room alone, then needs at least one other participant to match.
+Tola chooses **Plan something for us**. She chooses Lagos, sees the local currency and picks Saturday. For both open discovery and an anonymous proposal, the host selects one day during creation. Leave the activity open. Explain that the group can change the date if nothing fits. The host can create the room alone, then needs at least one other participant to match.
 
 For **I have something in mind**, collect the proposed activity privately. Preview exactly what everyone will see before sharing. Strip author details from shared data and previews. Explain that friends may still infer who suggested it, especially in a small room. Apply the same private checks and decision rules to a proposal.
 

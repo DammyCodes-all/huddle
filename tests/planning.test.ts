@@ -231,7 +231,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   };
   const search = () => discover(input, env, async () => true, request);
   assert.deepEqual(await search(), [option]);
-  assert.equal(routes, 8);
+  assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
     "charge",
@@ -245,7 +245,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   }
   name = "Different park";
   assert.deepEqual(await search(), []);
-  assert.equal(routes, 8);
+  assert.equal(routes, 4);
 });
 
 test("a timed-out job gives a batched gap and rejects late results", async () => {
@@ -267,5 +267,166 @@ test("explicit closures and shorter special openings can only restrict the norma
   assert.equal(
     regularHours("Mo 10:00-17:00; Jan 01 10:00-12:00", "2027-01-01"),
     null,
+  );
+});
+
+test("three stops include transfers, all four flat fares and a shorter fallback", async () => {
+  const traveler = {
+    ...answer,
+    trip: {
+      ...trip,
+      until: 1080,
+      travel: { ...trip.travel, mode: "drive" as const, fixedFareMinor: 700 },
+      budgetMinor: 2800,
+    },
+  };
+  const input: Input = {
+    destination: { ...destination, stops: 3 },
+    revision: "test",
+    answers: [traveler, traveler],
+  };
+  const venues = [0, 1, 2].map((i) => ({
+    name: "Museum " + i,
+    url: option.url + i,
+    activity: "museum" as const,
+    lat: 51.5 + i / 100,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1100] as [number, number],
+    checked: now,
+  }));
+  const route = async () => ({
+    status: "ok" as const,
+    value: { minutes: 12, meters: 100, fare: null },
+  });
+  const search = () =>
+    evaluateListings(input, venues, async () => true, [route, route], now);
+  const results = await search();
+  assert.equal(results.length, 1);
+  const result = results[0]!;
+  assert.deepEqual(
+    [result.start, ...result.onward!.map((s) => s.start)],
+    [615, 690, 765],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /fixedFare|2800|700|Private area/,
+  );
+  traveler.trip.budgetMinor = 2799;
+  assert.equal((await search())[0]?.onward?.length, 1);
+  traveler.trip.budgetMinor = 1399;
+  assert.deepEqual(await search(), []);
+});
+
+test("only the authenticated member receives their own private estimate and changes invalidate it", async () => {
+  const { t, args, host, guest, read } = await ready();
+  const first = { travelMinor: 500, estimated: true, admissionMinor: null },
+    second = { travelMinor: 1250, estimated: false, admissionMinor: 300 };
+  const release = (
+    costs: (typeof first)[][] | [typeof first, typeof second][],
+  ) =>
+    t.mutation(internal.planning.release, {
+      ...args,
+      options: [option],
+      costs,
+    });
+  assert.equal(await release([[first]]), false);
+  assert.equal(await release([[first, second]]), true);
+  const snapshot = await read(),
+    expires = snapshot.reveal!.expires;
+  assert.doesNotMatch(
+    JSON.stringify(snapshot),
+    /travelMinor|admissionMinor|estimated/,
+  );
+  assert.deepEqual(await t.query(api.planning.mine, { ...host, expires }), [
+    first,
+  ]);
+  assert.deepEqual(await t.query(api.planning.mine, { ...guest, expires }), [
+    second,
+  ]);
+  assert.equal(
+    await t.query(api.planning.mine, { ...guest, expires: expires - 1 }),
+    null,
+  );
+  await assert.rejects(
+    t.query(api.planning.mine, { ...guest, session: "bogus", expires }),
+  );
+  await t.mutation(api.guests.save, { ...host, answer });
+  assert.equal(await t.query(api.planning.mine, { ...guest, expires }), null);
+});
+
+test("a new UTC day resets the daily run count but preserves the cooldown", async () => {
+  const { t, host, args } = await ready();
+  // Isolate the cross-room guard from the previous job in this room.
+  await t.run(async (ctx) => {
+    await ctx.db.delete(args.id);
+    const daily = await ctx.db.query("searchUsage").unique();
+    assert.ok(daily);
+    await ctx.db.patch(daily._id, {
+      runs: 8,
+      last: Date.parse("2026-12-26T23:59:50Z"),
+    });
+  });
+  const attempt = () => t.mutation(api.planning.request, host);
+  mock.timers.setTime(Date.parse("2026-12-27T00:00:10Z"));
+  await assert.rejects(attempt(), /Search limit/);
+  mock.timers.setTime(Date.parse("2026-12-27T00:02:00Z"));
+  await attempt();
+  const usage = await t.run((ctx) =>
+    ctx.db.query("searchUsage").withIndex("by_day").order("desc").first(),
+  );
+  assert.equal(usage?.runs, 1);
+});
+test("eight searches exhaust the daily allowance even after cooldown", async () => {
+  const { t, host } = await ready();
+  await t.run(async (ctx) => {
+    const daily = await ctx.db.query("searchUsage").unique();
+    assert.ok(daily);
+    await ctx.db.patch(daily._id, { runs: 8 });
+  });
+  mock.timers.setTime(now + 300000);
+  await assert.rejects(t.mutation(api.planning.request, host), /Search limit/);
+});
+test("a metered rate cannot clear a firm cap, even for a free park", async () => {
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [
+      answer,
+      {
+        ...answer,
+        trip: {
+          ...trip,
+          travel: {
+            ...trip.travel,
+            mode: "drive",
+            rate: { kmMinor: 1, baseMinor: 0 },
+          },
+        },
+      },
+    ],
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    checked: now,
+  };
+  const measure = async () => ({
+    status: "ok" as const,
+    value: { minutes: 10, meters: 100, fare: null },
+  });
+  assert.deepEqual(
+    await evaluateListings(
+      input,
+      [listing],
+      async () => true,
+      [measure, measure],
+      now,
+    ),
+    [],
   );
 });

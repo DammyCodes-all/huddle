@@ -28,6 +28,7 @@ export async function roundTrip(
   mode: TravelMode,
   providers: [Measure, Measure],
   current: () => Promise<boolean> = async () => true,
+  pacedProviders = false,
 ) {
   if (
     stops.length < 1 ||
@@ -38,7 +39,8 @@ export async function roundTrip(
   const legs = [];
   let from = start;
   for (const to of [...stops, start]) {
-    if (legs.length) await new Promise((resolve) => setTimeout(resolve, 300));
+    if (!pacedProviders && legs.length)
+      await new Promise((resolve) => setTimeout(resolve, 300));
     if (!(await current())) return { status: "unavailable" as const };
     const [left, right] = await Promise.all(
       providers.map((measure) => measure(from, to, mode)),
@@ -49,10 +51,25 @@ export async function roundTrip(
     const minutes = Math.max(left.value.minutes, right.value.minutes);
     legs.push({
       minutes,
+      meters: Math.ceil(Math.max(left.value.meters, right.value.meters)),
       minimumMinutes: Math.min(left.value.minutes, right.value.minutes),
       fare: null,
     });
     from = to;
   }
   return { status: "ok" as const, legs };
+}
+
+// A private indicative quote, never an input to firm-cap approval.
+export function meteredEstimate(
+  legs: readonly { meters: number }[],
+  rate: { baseMinor: number; kmMinor: number },
+) {
+  let total = 0;
+  for (const { meters } of legs) {
+    const product = meters * rate.kmMinor;
+    if (!Number.isSafeInteger(product) || product < 0) return null;
+    total += rate.baseMinor + Math.ceil(product / 1000);
+  }
+  return Number.isSafeInteger(total) && total >= 0 ? total : null;
 }

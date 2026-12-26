@@ -17,7 +17,7 @@ import {
   type Details,
   type Category,
 } from "../details";
-import { countryName } from "../countries";
+import { Destination, localDay } from "./destination";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
@@ -121,6 +121,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [step, setStep] = useState<Entry>("welcome");
+  const [day, setDay] = useState("");
   const [city, setCity] = useState<Location>();
   const join = step === "join";
   const [loading, setLoading] = useState(false);
@@ -183,10 +184,12 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         }
       } else {
         if (!city) return setError("Choose an outing city.");
+        if (!day || day < localDay(city.zone))
+          return setError("Pick today or a later date.");
         link = await send<Invite>("create", {
           name,
           title,
-          destination: { ...city, day: form.get("day") },
+          destination: { ...city, day, stops: Number(form.get("stops")) },
         });
       }
       history.replaceState(null, "", invitation(link));
@@ -205,6 +208,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         pending={pending}
         choose={(next) => {
           setStep(next);
+          setDay("");
           setError("");
           setCity(undefined);
           setInvite(null);
@@ -264,26 +268,19 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
               {!join && (
                 <>
                   {city ? (
-                    <>
-                      <p>
-                        {city.city}, {countryName(city.country)} · {city.zone}
-                      </p>
-                      <button
-                        type="button"
-                        className={s.text}
-                        onClick={() => setCity(undefined)}
-                      >
-                        Change location
-                      </button>
-                      <label>
-                        Outing date
-                        <input type="date" required name="day" />
-                      </label>
-                      <label className={s.check}>
-                        <input type="checkbox" required />
-                        Use {city.currency} for everyone’s budget
-                      </label>
-                    </>
+                    <Destination
+                      city={city}
+                      day={day}
+                      select={(value) => {
+                        setDay(value);
+                        setError("");
+                      }}
+                      change={() => {
+                        setCity(undefined);
+                        setDay("");
+                        setError("");
+                      }}
+                    />
                   ) : (
                     <FindArea onPick={setCity} />
                   )}
@@ -292,7 +289,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
             </fieldset>
             {error && <p role="alert">{error}</p>}
             {(join || city) && (
-              <button type="submit" disabled={pending}>
+              <button type="submit" disabled={pending || (!join && !day)}>
                 {pending ? "One moment…" : join ? "Join room" : "Create room"}
               </button>
             )}
@@ -351,6 +348,83 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   );
 }
 
+function PrivateCost({
+  roomId,
+  round,
+  expires,
+  index,
+  dest,
+}: {
+  roomId: Id<"rooms">;
+  round: number;
+  expires: number;
+  index: number;
+  dest: { currency: string; digits: number };
+}) {
+  type Response = FunctionReturnType<typeof api.planning.mine>;
+  const [cost, setCost] = useState<NonNullable<Response>[number] | null>();
+  const [busy, setBusy] = useState(false);
+  const amount = (n: number | null) =>
+    n === null
+      ? "Unknown"
+      : dest.currency + " " + (n / 10 ** dest.digits).toFixed(dest.digits);
+  async function read() {
+    if (cost) {
+      setCost(undefined);
+      return;
+    }
+    setBusy(true);
+    try {
+      const prices = await send<Response>("myCosts", {
+        roomId,
+        round,
+        expires,
+      });
+      setCost(prices?.[index] ?? null);
+    } catch {
+      setCost(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const sum =
+    cost && cost.travelMinor !== null && cost.admissionMinor !== null
+      ? cost.travelMinor + cost.admissionMinor
+      : null;
+  return (
+    <>
+      <button className={s.text} disabled={busy} onClick={read}>
+        {cost ? "Hide my costs" : "View my private costs"}
+      </button>
+      {cost === null && (
+        <p>Cost details unavailable. Check for a newer plan.</p>
+      )}
+      {cost && (
+        <p>
+          Only you can see this.
+          <br />
+          Travel including home · {amount(cost.travelMinor)}
+          <br />
+          Entry and activities · {amount(cost.admissionMinor)}
+          <br />
+          {sum !== null && Number.isSafeInteger(sum) ? (
+            <>Total · {amount(sum)}</>
+          ) : (
+            "Total unknown"
+          )}
+          {cost.estimated && (
+            <>
+              <br />
+              Estimate using your rate. Traffic, tolls and other charges can
+              change it.
+            </>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
+
 function Room({ me }: { me: Identity }) {
   const { roomId, viewer } = me;
   const data = useQuery(api.guests.watch, { roomId, viewer });
@@ -384,6 +458,9 @@ function Room({ me }: { me: Identity }) {
   const [trip, setTrip] = useState<Trip>();
   const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
   const [mode, setMode] = useState<"walk" | "drive">("walk");
+  const [base, setBase] = useState("");
+  const [km, setKm] = useState("");
+  const [fare, setFare] = useState("");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
   const [voiceActive, setVoiceActive] = useState(false);
@@ -410,6 +487,19 @@ function Room({ me }: { me: Identity }) {
       setTrip(old);
       setConsent(!!old?.travel);
       setMode(old?.travel?.mode ?? "walk");
+      const fixed = old?.travel?.fixedFareMinor;
+      const rate = old?.travel?.rate;
+      setBase(
+        rate ? (rate.baseMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
+      );
+      setKm(
+        rate ? (rate.kmMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
+      );
+      setFare(
+        fixed === undefined
+          ? ""
+          : (fixed / 10 ** dest.digits).toFixed(dest.digits),
+      );
       setArea(
         old?.travel
           ? {
@@ -543,6 +633,26 @@ function Room({ me }: { me: Identity }) {
             dest.digits +
             " decimal places.",
         );
+      const fixedFareMinor =
+        consent && area && mode === "drive" && fare !== ""
+          ? minorUnits(fare, dest)
+          : undefined;
+      if (fixedFareMinor === null)
+        return setError(
+          "Enter the confirmed fare in " +
+            dest.currency +
+            " or leave it blank.",
+        );
+      let rate;
+      if (consent && area && mode === "drive" && fare === "" && (km || base)) {
+        const kmMinor = minorUnits(km, dest),
+          baseMinor = minorUnits(base || "0", dest);
+        if (!kmMinor || baseMinor === null)
+          return setError(
+            "Enter a positive per-kilometre rate and a valid starting charge.",
+          );
+        rate = { kmMinor, baseMinor };
+      }
       setTrip({
         from,
         until,
@@ -553,6 +663,8 @@ function Room({ me }: { me: Identity }) {
           area && consent
             ? {
                 consent: true,
+                ...(rate ? { rate } : {}),
+                ...(fixedFareMinor !== undefined ? { fixedFareMinor } : {}),
                 mode,
                 lat: area.lat,
                 lon: area.lon,
@@ -654,20 +766,80 @@ function Room({ me }: { me: Identity }) {
               {data.reveal.options.length ? (
                 <>
                   <h3>Best Match</h3>
-                  {data.reveal.options.map((option, i) => (
-                    <p key={option.url}>
-                      {i > 0 && "Alternative · "}
-                      <a href={option.url} target="_blank" rel="noreferrer">
-                        {option.name}
-                      </a>
-                      <br />
-                      {clock(option.start)}–
-                      {clock(option.start + option.duration)} · {dest.zone}
-                      <br />
-                      {option.costIncomplete ? "Some costs are unknown. " : ""}
-                      Check special opening hours before leaving.
-                    </p>
-                  ))}
+                  {data.reveal.options.map((option, i) => {
+                    const visits = [option, ...(option.onward ?? [])];
+                    return (
+                      <div key={JSON.stringify(visits.map((x) => x.url))}>
+                        {i > 0 && <strong>Alternative</strong>}
+                        {visits.length < (dest.stops ?? 1) && (
+                          <p>
+                            Shorter option · {visits.length} of {dest.stops}{" "}
+                            stops
+                          </p>
+                        )}
+                        {visits.map((visit, index) => (
+                          <p key={visit.url}>
+                            {visits.length > 1 && String(index + 1) + ". "}
+                            <a
+                              href={visit.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {visit.name}
+                            </a>
+                            <br />
+                            {clock(visit.start)}–
+                            {clock(visit.start + visit.duration)} · {dest.zone}
+                            <br />
+                            <small>
+                              {visit.facts?.siteHours
+                                ? "Site hours checked. "
+                                : "Special hours unconfirmed. "}
+                              {visit.facts?.admissionMinor !== undefined && (
+                                <>
+                                  General admission · {dest.currency}{" "}
+                                  {(
+                                    visit.facts.admissionMinor /
+                                    10 ** dest.digits
+                                  ).toFixed(dest.digits)}
+                                  .{" "}
+                                </>
+                              )}
+                              {visit.facts?.menuMinor !== undefined && (
+                                <>
+                                  Example menu item · {dest.currency}{" "}
+                                  {(
+                                    visit.facts.menuMinor /
+                                    10 ** dest.digits
+                                  ).toFixed(dest.digits)}
+                                  . Meal total unknown.{" "}
+                                </>
+                              )}
+                              {visit.facts?.wheelchair === true
+                                ? "Wheelchair access listed. Verify the route."
+                                : visit.facts?.wheelchair === false
+                                  ? "Wheelchair access may be restricted."
+                                  : "Wheelchair access unconfirmed."}
+                            </small>
+                          </p>
+                        ))}
+                        <p>
+                          {option.costIncomplete
+                            ? "Some costs are unknown. "
+                            : ""}
+                          Check special opening hours before leaving.
+                        </p>
+                        <PrivateCost
+                          key={data.reveal!.expires}
+                          roomId={roomId}
+                          round={round}
+                          expires={data.reveal!.expires}
+                          index={i}
+                          dest={dest}
+                        />
+                      </div>
+                    );
+                  })}
                   <small>
                     Powered by <a href="https://www.geoapify.com/">Geoapify</a>{" "}
                     ·{" "}
@@ -822,7 +994,8 @@ function Room({ me }: { me: Identity }) {
             <>
               <h2>What works for you?</h2>
               <p>
-                {dest.city} · {dest.day} · {dest.zone}
+                {dest.city} · {dest.day} · {dest.zone} · Up to {dest.stops ?? 1}{" "}
+                stops
               </p>
               <label>
                 Free from
@@ -886,6 +1059,9 @@ function Room({ me }: { me: Identity }) {
                     className={s.text}
                     onClick={() => {
                       setArea(undefined);
+                      setFare("");
+                      setKm("");
+                      setBase("");
                       setConsent(false);
                     }}
                   >
@@ -901,6 +1077,42 @@ function Room({ me }: { me: Identity }) {
                       <option value="drive">Driving</option>
                     </select>
                   </label>
+                  {mode === "drive" && (
+                    <label>
+                      Confirmed flat fare per ride ({dest.currency}, optional)
+                      <input
+                        value={fare}
+                        inputMode="decimal"
+                        onChange={(e) => setFare(e.target.value)}
+                      />
+                      Only enter a guaranteed all-inclusive rate that applies to
+                      every leg, including home. Leave blank for variable fares.
+                    </label>
+                  )}
+                  {mode === "drive" && !fare && (
+                    <>
+                      <label>
+                        Estimated rate per km ({dest.currency}, optional)
+                        <input
+                          inputMode="decimal"
+                          value={km}
+                          onChange={(e) => setKm(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Starting charge per ride ({dest.currency}, optional)
+                        <input
+                          inputMode="decimal"
+                          value={base}
+                          onChange={(e) => setBase(e.target.value)}
+                        />
+                      </label>
+                      <p>
+                        These rates give you a private estimate. Variable fares
+                        cannot qualify for a firm budget.
+                      </p>
+                    </>
+                  )}
                   <label className={s.check}>
                     <input
                       type="checkbox"
@@ -1089,6 +1301,30 @@ function Room({ me }: { me: Identity }) {
                       trip.travel.area +
                       " (sharing enabled)"
                     : "No route sharing"}
+                  {trip.travel?.rate && (
+                    <>
+                      {" "}
+                      · Estimate at {dest.currency}{" "}
+                      {(trip.travel.rate.baseMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per ride plus{" "}
+                      {(trip.travel.rate.kmMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per km
+                    </>
+                  )}
+                  {trip.travel?.fixedFareMinor !== undefined && (
+                    <>
+                      {" "}
+                      · {dest.currency}{" "}
+                      {(trip.travel.fixedFareMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per ride, including the return
+                    </>
+                  )}
                 </p>
               )}
               <h3>Anything else? (optional)</h3>

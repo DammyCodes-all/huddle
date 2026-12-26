@@ -6,6 +6,7 @@ import {
   discover,
   type Suggestion,
   type Input,
+  type Cost,
 } from "../src/server/itineraries.ts";
 export const run = internalAction({
   args: { id: v.id("searches"), revision: v.string() },
@@ -17,9 +18,14 @@ export const run = internalAction({
     );
     if (!input) return null;
     let options: Suggestion[] = [];
+    const costs: Cost[][] = [];
     try {
-      options = await discover(input, process.env, () =>
-        ctx.runQuery(internal.planning.current, args),
+      options = await discover(
+        input,
+        process.env,
+        () => ctx.runQuery(internal.planning.current, args),
+        fetch,
+        costs,
       );
     } catch {
       /* Publish a generic gap without private inputs. */
@@ -28,6 +34,7 @@ export const run = internalAction({
     await ctx.scheduler.runAt(boundary, internal.planning.release, {
       ...args,
       options,
+      ...(options.length ? { costs } : {}),
     });
     return null;
   },
