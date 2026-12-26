@@ -1,0 +1,53 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Huddle · Design review</title>
+<style>
+@font-face{font-family:F;src:url(fonts/fredoka-latin-700-normal.woff2)}
+@font-face{font-family:N;src:url(fonts/nunito-sans-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:N;src:url(fonts/nunito-sans-latin-400-normal.woff2)}
+@font-face{font-family:Money;src:url(fonts/naira.woff2);unicode-range:U+20A6}
+*{box-sizing:border-box}body{margin:0;background:#e9eaf0;color:#101344;font:16px Money,N,sans-serif}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer;border:0;background:none;font-weight:bold}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #f23824;outline-offset:3px}
+nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 3vw;background:white;border-bottom:1px solid #d3d6df;flex-wrap:wrap}nav strong{font:22px F}nav small{font:12px N;color:#626680;display:block}nav div{background:#eef0f6;padding:4px;border-radius:15px;display:flex}nav button,select{border-radius:12px;padding:10px 15px;font-size:14px}nav button[aria-pressed=true]{background:#101344;color:white}select{background:#eef0f6}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4vw;max-width:1260px;padding:0 2vw;margin:auto}section{min-width:0}header{display:flex;align-items:center;gap:10px;margin:22px 0 14px}header b{font:21px F}header span{font-size:12px;color:#555973}header button{margin-left:auto;font-size:12px;text-decoration:underline}article{container-type:inline-size;border-radius:26px;overflow:hidden;box-shadow:0 6px 20px #11144413;background:#fff6e5}
+.frame{min-height:720px;position:relative;display:flex;flex-direction:column;align-items:stretch;text-align:center;isolation:isolate;--ink:#101344;--blue:#092bd5;--gold:#ffd514}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 6%;height:82px;z-index:1}.top img{width:108px}.top small{font-weight:bold;font-size:13px}
+.art{height:230px;position:relative;display:grid;place-items:center}.sol{width:160px;height:160px;object-fit:contain;position:relative;z-index:1}.sticker{position:absolute;width:22%;top:5%;left:6%;transform:rotate(-16deg)}.sticker:last-child{left:auto;right:6%;top:52%;transform:rotate(14deg)}
+.copy{padding:15px 7% 26px;display:flex;flex-direction:column;align-items:stretch;justify-content:center;flex:1}
+h1{font:clamp(34px,11.6cqw,52px)/1 F;letter-spacing:-.035em;margin:14px 0;text-wrap:balance}p{margin:0 0 21px;line-height:1.45;text-wrap:pretty}.eyebrow{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.14em}.actions{display:grid;gap:9px;margin-top:6px}.frame button{min-height:50px;border-radius:18px;padding:10px 12px}.primary{color:var(--ink);background:var(--gold);box-shadow:0 4px var(--ink);border:2px solid var(--ink);font-size:17px}.primary:active{transform:translateY(3px);box-shadow:none}.secondary{background:transparent}.frame button:hover{text-decoration:underline}
+.a .check input{accent-color:#ffd514}.a .frame{background:var(--blue);color:white}.a .art{order:2;background:url(illustrations/lagos-768.webp) center 64%/cover;height:235px;margin-top:32px}.a .art:before{content:"";position:absolute;inset:0;background:linear-gradient(var(--blue),transparent 48%)}.a .sol{position:absolute;top:-30px;width:124px;height:124px}.a .copy{padding-bottom:0}.a .eyebrow,.a h1 em{color:var(--gold)}em{font-style:normal}.a .sticker,.c .sticker{display:none}
+.b .art{background:radial-gradient(circle,#ffe7a6 0 37%, transparent 37.5%);margin-top:10px}.b .eyebrow,.b em{color:var(--blue)}.b .copy{padding-top:4px}.b .frame{background:radial-gradient(#f2ddbb 1px,transparent 1.2px) 0 0/18px 18px,#fff6e5}.b .primary{border-radius:40px}
+.c .frame{background:#fffdf7;text-align:left}.c .art{margin:0 6% 10px;background:url(illustrations/lagos-768.webp) center 66%/cover;border:2px solid var(--ink);border-radius:100px 100px 12px 12px;height:214px}.c .sol{position:absolute;bottom:-24px;right:-10px;width:100px;height:100px;transform:rotate(9deg)}.c .eyebrow{display:flex;align-items:center;gap:8px}.c .eyebrow:before{content:"";width:10px;height:10px;border-radius:50%;background:#f23824}.c .actions{padding-top:20px;border-top:2px dashed #bbb9b1}.c .primary{border-radius:9px}.c h1{color:var(--blue)}.c .copy{padding-inline:6%}
+.inner h1{font-size:clamp(30px,9cqw,44px)}.inner .art{height:155px}.inner .sol{height:114px;width:114px}.inner .copy{padding-top:16px}.inner .eyebrow{margin-top:4px}.inner .sticker{width:16%}.budget{padding:12px;background:white;color:var(--ink);border:2px solid var(--ink);border-radius:16px;display:flex;align-items:center;gap:8px;font:28px Money,F}.budget input{border:none;min-width:0;width:100%;font:inherit}.check{display:flex;gap:8px;align-items:center;min-height:50px;font-weight:bold;font-size:14px}.check input{width:20px;height:20px;accent-color:#092bd5}.facts{display:grid;gap:8px;text-align:left;margin-bottom:14px}.facts div{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid currentColor;font-size:14px}.inner .actions{margin-top:12px}.inner .copy{justify-content:center}
+footer{text-align:center;padding:22px;color:#575a73;font-size:13px}main.wide{display:block;max-width:1470px}main.wide section{margin:0 auto 32px}main.wide header button{display:none}
+@container(min-width:760px){
+.frame{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:94px auto;min-height:590px;text-align:left}.top{grid-column:1/3;height:94px;padding:12px 6%}.top img{width:135px}.copy,.c .copy{grid-row:2;grid-column:1;padding:5% 8% 10% 12%;align-self:center}.art,.inner .art,.c .art,.a .art{grid-row:2;grid-column:2;height:auto;align-self:stretch}.a .art{margin:0;background-image:url(illustrations/lagos-1440.webp);background-position:center 65%;border-radius:130px 0 0}.a .art:before{display:none}.a .sol,.sol,.inner .sol{width:24cqw;height:24cqw;top:auto}.c .sol{width:14cqw;height:14cqw;right:4%}.c .art{margin:4% 12% 9% 0;border-radius:48% 48% 16px 16px}.c .copy{grid-column:2;padding:6% 12% 8% 6%}.c .art{grid-column:1;margin:4% 4% 9% 12%}.b .art{margin:0 8% 6% 0}.b .sticker{top:12%}.b .sticker:last-child{top:63%}h1{font-size:clamp(50px,6cqw,86px)}.inner h1{font-size:5cqw}.copy p{font-size:19px;max-width:42ch}.actions{max-width:420px}.frame button{min-height:56px}
+}
+@media(max-width:970px){main{display:block;max-width:480px}nav{justify-content:center}header{margin-top:18px}header button{display:none}main section{margin-bottom:30px}nav div{order:3}nav button{padding:10px}nav strong{font-size:18px}nav small{font-size:11px}.frame{min-height:660px}}
+.primary{display:flex;align-items:center;justify-content:center;gap:10px}.primary img{width:24px;height:24px}
+main{display:block;max-width:450px}header button{display:none}nav button{padding-inline:9px}
+</style><link rel="stylesheet" href="conversation.css"><script src="conversation.js"></script>
+<nav><strong>Huddle <small>4.0.2 &nbsp; / &nbsp; Art direction</small></strong><div id=tabs></div><select aria-label="Layout" id=mode><option value="wide">Full width</option><option value="">Phone</option></select></nav>
+<main></main><footer>Design study · Sample itinerary and prices · No answers are saved or sent</footer>
+<script>
+const names=['Lagoon Nights','Hello, Sol','Weekend Postcard'], labels=['Welcome','Chat with Sol','Best Match'], tags=['Colour first','Character first','Place first']
+let page=0
+const asset=n=>'brand/'+n+'.svg'
+function render(){
+ document.body.classList.toggle('inchat',page===1)
+ if(page===1){document.querySelector('main').innerHTML='<article></article>';conversation();return}
+ tabs.innerHTML=labels.map((l,i)=>'<button aria-pressed="'+(page===i)+'" onclick="go('+i+')">'+l+'</button>').join('')
+ document.querySelector('main').className=mode.value
+ document.querySelector('main').innerHTML=names.map((name,i)=>{
+ if(i!==1)return '';const letter='abc'[i],hero=['sol-welcome','sol-listening','activity-picnic'][page]
+ const copy=[
+ '<h1>Outside,<br><em>together.</em></h1><p>Bring your favourite people together and let Sol find something everyone can enjoy, whatever the budget or schedule.</p>',
+ '',
+ '<h1>Picnic by <em>the lagoon</em></h1><p>A relaxed afternoon that keeps travel times more even for the group.</p><div class=facts><div>Saturday · Lagos <b>2–5 pm</b></div><div>Activity estimate <b>₦4,000 each</b></div></div>'
+ ][page]
+ return '<section class="'+letter+'"><header><b>'+letter.toUpperCase()+' · '+name+'</b><span>'+tags[i]+'</span><button aria-label="Expand '+name+'" onclick="expand('+i+')">Expand</button></header><article><div class="frame '+(page?'inner':'')+'"><div class=top><img alt=Huddle src="'+asset('peekaboo'+(i?'':'-light'))+'"><small>'+['Lagos, NG','Only you','Saturday · Lagos'][page]+'</small></div><div class=art><img alt="" class=sticker src="'+asset('activity-games')+'"><img alt="" class=sol src="'+asset(hero)+'"><img alt="" class=sticker src="'+asset('activity-dinner')+'"></div><div class=copy>'+(page===2?'<div class=eyebrow>Best Match</div>':'')+''+copy+'<div class=actions><button class=primary onclick="go('+((page+1)%3)+','+i+')">'+['Plan something for us','<img alt="" src="icons/tick.svg">Save my limit','I’m in'][page]+'</button><button class=secondary onclick="go('+(page===0?1:page===1?2:1)+','+i+')">'+['I have something in mind','I’m flexible','Let’s adjust'][page]+'</button></div></div></div></article></section>'
+ }).join('')
+
+}
+function go(n,i){page=n;history.pushState(null,'',['#welcome','#chat','#match'][n]);render();scrollTo(0,0)}
+function fromLink(){page=location.hash==='#chat'?1:location.hash==='#match'?2:0;render()}
+window.addEventListener('hashchange',fromLink)
+function expand(i){mode.value='wide';go(page,i)}
+mode.onchange=()=>document.querySelector('main').className=mode.value; fromLink()
+</script></html>

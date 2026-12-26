@@ -29,6 +29,9 @@ const label = z
   .regex(/^[^<>\x00-\x1f]+$/);
 const city = z.object({
   name: label,
+  admin1: label.optional(),
+  admin2: label.optional(),
+  population: z.number().optional(),
   country_code: z.string(),
   timezone: z.string(),
   latitude: z.number(),
@@ -83,19 +86,38 @@ export async function read<T>(
 }
 
 // Development only. Search explicitly submitted city names, never participant origins.
-export async function cities(
+type Candidate = {
+  place: Location;
+  region?: string;
+  rank: number;
+  population: number;
+};
+function normalized(name: string) {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/ state$/, "");
+}
+async function candidates(
   query: string,
   country: string,
   request: typeof fetch = fetch,
-): Promise<Result<Location[]>> {
+): Promise<Result<Candidate[]>> {
+  const [name, region, ...extra] = query.split(",").map((s) => s.trim());
   if (
-    !/^[\p{L}\p{M} .’'-]{2,80}$/u.test(query.trim()) ||
-    !/^[A-Z]{2}$/.test(country)
+    !name ||
+    extra.length ||
+    (region !== undefined && !region) ||
+    query.length > 80
   )
+    return { status: "invalid" };
+
+  if (!/^[\p{L}\p{M} .’'-]{2,80}$/u.test(name) || !/^[A-Z]{2}$/.test(country))
     return { status: "invalid" };
   const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
   url.search = new URLSearchParams({
-    name: query.trim(),
+    name,
     countryCode: country,
     count: "10",
     language: "en",
@@ -107,7 +129,7 @@ export async function cities(
     z.object({ results: z.array(z.unknown()).max(10).optional() }),
   );
   if (result.status !== "ok") return result;
-  const value: Location[] = [];
+  const value: Candidate[] = [];
   for (const row of result.value.results ?? []) {
     const match = city.safeParse(row).data;
     if (!match || match.country_code !== country) continue;
@@ -118,9 +140,51 @@ export async function cities(
       lat: match.latitude,
       lon: match.longitude,
     }).data;
-    if (place) value.push(place);
+    if (!place) continue;
+    if (
+      region &&
+      ![match.admin1, match.admin2].some(
+        (s) => s && normalized(s) === normalized(region),
+      )
+    )
+      continue;
+    const exact = normalized(name) === normalized(match.name);
+    const district =
+      match.admin2 && normalized(match.admin2) === normalized(match.name);
+    value.push({
+      place,
+      region: match.admin1,
+      rank: (exact ? 2 : 0) + (district ? 1 : 0),
+      population: match.population ?? 0,
+    });
   }
   return value.length ? { status: "ok", value } : { status: "empty" };
+}
+// Keep all candidates for internal discovery probes.
+export async function cities(
+  query: string,
+  country: string,
+  request: typeof fetch = fetch,
+): Promise<Result<Location[]>> {
+  const result = await candidates(query, country, request);
+  return result.status === "ok"
+    ? { status: "ok", value: result.value.map((row) => row.place) }
+    : result;
+}
+export async function bestCity(
+  query: string,
+  country: string,
+  request: typeof fetch = fetch,
+) {
+  const result = await candidates(query, country, request);
+  if (result.status !== "ok") return result;
+  const best = result.value.sort(
+    (a, b) => b.rank - a.rank || b.population - a.population,
+  )[0]!;
+  return {
+    status: "ok" as const,
+    value: [{ ...best.place, region: best.region }],
+  };
 }
 export function nearby(a: Point, b: Point, radius = 5000) {
   return distanceMeters(a, b) <= radius;

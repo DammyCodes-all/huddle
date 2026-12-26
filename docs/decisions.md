@@ -6,6 +6,8 @@ From the [approved PRD](Huddle-PRD-v1.pdf). These checks describe planned behavi
 
 Share a WhatsApp link. Friends can reply live or later, see group progress, save places privately and suggest a venue. The host can proceed with respondents after an optional deadline.
 
+Once the decision group is frozen, late replies leave that round intact. Reopening before confirmation starts a new round. Late respondents can RSVP privately once the plan is confirmed.
+
 **Check** · Rejoin after the deadline. Verify silence never counted as agreement.
 
 ## D12 · Start with an idea or a blank page
@@ -40,9 +42,11 @@ Ask for a name, availability and a budget or “I’m flexible”. A starting ne
 
 ## D04 · Plan one day, with up to three activities
 
-Offer a single destination or a short itinerary. Allow time and money for every leg, including the journey home. Separate required costs from extras. Show each person their own estimate, flag unknown prices and never assume an uncertain cost fits a firm limit.
+For both creation paths, the host selects one outing date in the destination’s local time zone during setup. Each friend privately shares their availability for that day.
 
-**Check** · ₦8,000 entry plus ₦3,000 transport exceeds a ₦10,000 limit. Test an unknown return fare too.
+New rooms plan for one place. Keep short itineraries available for existing rooms. Allow time and money for every leg, including the journey home. Separate required costs from extras. Show each person their own estimate, flag unknown prices and never assume an uncertain cost fits a firm limit.
+
+**Check** · Verify both paths require a date and that joining from a different time zone preserves the outing day. ₦8,000 entry plus ₦3,000 transport exceeds a ₦10,000 limit. Test an unknown return fare too.
 
 ## D02 · Lead with one recommendation
 
@@ -78,7 +82,9 @@ Use animated markers, smooth transitions and venue cards with photos. Reveal opt
 
 Glide to the chosen destination and open a shareable invitation. Include a title, photos, date, time, meeting point, itinerary, estimated activity costs, directions and a calendar action. Ask each friend privately if they will attend. Share the current plan through one WhatsApp link. If the group changes it, ask everyone to confirm again.
 
-**Check** · Change a shared plan and verify the same link updates and requires new RSVPs.
+Forwarded links show a generic preview. Only verified room members can see exact meeting details. New guests need admission before viewing them.
+
+**Check** · Verify that the preview and unauthenticated response omit meeting details. Change a shared plan and verify the same link updates and requires new RSVPs.
 
 ## D15 · Give Huddle a personality
 

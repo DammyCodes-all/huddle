@@ -1,4 +1,4 @@
-import { cities } from "../../../server/live";
+import { bestCity } from "../../../server/live";
 import { location } from "../../../server/location";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
@@ -44,13 +44,14 @@ function setSession(data: {
 
 // Only forward explicitly selected fields. Never accept a session from a request body.
 export async function POST(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-  if (!url) return fail(503);
   const origin = request.headers.get("origin");
-  // Next normalizes loopback names in nextUrl. Match the browser's actual Host.
+  // TLS ends at the hosted preview proxy. Accept only the exact configured preview origin.
+  const preview = process.env.CODEX_PREVIEW_HOST;
+  const samePreview = preview && origin === "https://" + preview;
   if (
     !origin ||
-    origin !== request.nextUrl.protocol + "//" + request.headers.get("host")
+    (!samePreview &&
+      origin !== request.nextUrl.protocol + "//" + request.headers.get("host"))
   )
     return fail(403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -58,14 +59,17 @@ export async function POST(request: NextRequest) {
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return fail(400);
   const { op, name, invite, token, round, answer } = data;
-  const db = new ConvexHttpClient(url, { logger: false });
+
   try {
     if (op === "cities") {
       if (typeof data.query !== "string" || typeof data.country !== "string")
         return fail(400);
-      const result = await cities(data.query, data.country);
+      const result = await bestCity(data.query, data.country);
       return NextResponse.json(result, { headers });
     }
+    const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+    if (!url) return fail(503);
+    const db = new ConvexHttpClient(url, { logger: false });
     if (op === "create") {
       const selected = location.safeParse(data.destination).data;
       if (
@@ -84,7 +88,9 @@ export async function POST(request: NextRequest) {
         await db.mutation(guests.create, {
           name,
           title: data.title,
-          destination: data.destination,
+          destination: selected
+            ? { ...selected, day: data.destination.day, stops: 1 }
+            : undefined,
         }),
       );
     }

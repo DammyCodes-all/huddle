@@ -111,7 +111,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Compare [live agent and rule-based searches](docs/discovery.md#live-agent-comparison) in five cities and check pagination against wider searches in three.
   - [x] Expand Sol to seven bounded discovery tools with group budget guidance and [repeat the live comparison](docs/discovery.md#expanded-tool-comparison).
   - [ ] Before real use, validate live per-outing coverage for meal totals, last admission, special closures, accessible routes and variable fares. Tokyo returned insufficient evidence. Unknown prices and unverified firm needs still block approval.
-  - [x] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
+  - [x] Connect room location selection, automatic local currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
   - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).
   - [x] Test three stops, missing fares and the ₦11,000 trip against a ₦10,000 cap. Compare longest journey and average fit.
@@ -123,11 +123,17 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-The current room screens are temporary. Start Phase 4 by reviewing fresh mobile design directions with the project owner. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
+The current room screens are temporary. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
+- [ ] **4.0.1 · Journey and navigation review**
+  - [x] Agree on [date selection, late replies and plan link visibility](docs/phase-4-journeys.md#agreed-first-release-decisions).
+  - [ ] Review the [six-friend walkthrough](docs/phase-4-journeys.md) before comparing design directions.
+- [x] **4.0.2 · Art direction** — [B · Hello, Sol](docs/design.md#art-direction--hello-sol) selected for mobile and desktop. Use Hugeicons. Map work stays in 4.7.
 - [ ] **4.1 · Landing and onboarding**
-  - [ ] Introduce Sol, explain privacy and offer open discovery or an anonymous proposal.
+  - [x] [Introduce Sol and explain privacy](src/app/welcome.tsx). Offer open discovery or an idea using the shared room title without an author label. [Browser checks](scripts/check-welcome.py) used simulated room responses.
+  - [ ] Verify the shared idea across live guest sessions. Matching a specific proposal still needs planner support.
 - [ ] **4.2 · Create and join**
+  - [ ] Require the host to choose one local date for either creation path. Ask friends privately for availability on that day (D04).
   - [ ] Support WhatsApp links, live or later entry, avatars, recovery, entry controls and optional deadlines.
 - [ ] **4.3 · Waiting room**
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.
@@ -140,9 +146,11 @@ The current room screens are temporary. Start Phase 4 by reviewing fresh mobile 
 - [ ] **4.7 · Map and recommendations**
   - [ ] Show Best Match first and only useful alternatives. Verify equivalent map and list choices without personal routes.
 - [ ] **4.8 · Adjustments and voting**
+  - [ ] Keep late replies out of a frozen decision. Start a new round if reopened before confirmation.
   - [ ] Test explicit unanimity, two private adjustment rounds, membership changes and anonymous ballots.
   - [ ] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes.
 - [ ] **4.9 · Reveal and invitation**
+  - [ ] Keep link previews generic and verify room access before showing exact meeting details.
   - [ ] Share the current itinerary, directions and calendar action through one stable link.
   - [ ] Verify separate private RSVP, reconfirmation after changes and late arrival without rewriting the plan.
 

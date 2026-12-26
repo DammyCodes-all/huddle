@@ -1,0 +1,65 @@
+.field.field {
+  padding-right: 2px;
+  gap: 0;
+}
+.field.field button[data-detail] {
+  width: 48px;
+  padding: 0;
+  flex: none;
+}
+.field button svg {
+  rotate: 90deg;
+}
+.field button[aria-expanded="true"] svg {
+  rotate: -90deg;
+}
+.list {
+  position: relative;
+  max-height: clamp(144px, 29dvh, 240px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: 9px;
+  background: white;
+  border: var(--edge);
+  border-radius: 16px;
+  padding: 4px;
+  font-size: 16px;
+}
+.list:empty {
+  display: none;
+}
+.list [role="option"] {
+  cursor: pointer;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  gap: 10px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.list span {
+  font-weight: 700;
+  font-size: 13px;
+  color: #555879;
+}
+.list [aria-selected="true"] {
+  background: #ffed97;
+  font-weight: 700;
+}
+.empty {
+  font-size: 14px;
+  margin-top: 8px;
+}
+@media (hover: hover) {
+  .list [role="option"]:hover {
+    background: #e3ebff;
+    color: var(--brand);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field button svg {
+    transition: rotate 0.18s ease-out;
+  }
+}

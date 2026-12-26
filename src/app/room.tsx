@@ -17,6 +17,9 @@ import {
   type Details,
   type Category,
 } from "../details";
+import { Destination, localDay } from "./destination";
+import { Welcome, type WelcomeArt, type Entry } from "./welcome";
+import w from "./welcome.module.css";
 import { Voice } from "./voice";
 import { FindArea, clock, toMinutes } from "./outing";
 import type { Location } from "../server/location";
@@ -114,12 +117,13 @@ function Action({
   );
 }
 
-export default function Huddle() {
+export default function Huddle({ art }: { art: WelcomeArt }) {
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [planning, setPlanning] = useState(false);
-  const [city, setCity] = useState<Location>();
-  const [join, setJoin] = useState(false);
+  const [step, setStep] = useState<Entry>("welcome");
+  const [day, setDay] = useState("");
+  const [city, setCity] = useState<Location & { region?: string }>();
+  const join = step === "join";
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -136,7 +140,7 @@ export default function Huddle() {
         .catch((e) => {
           if (!current) return;
           setInvite(link);
-          setJoin(true);
+          setStep("join");
           if (!link.invite || !(e instanceof RequestError && e.status === 403))
             setError(errorMessage(e));
         })
@@ -179,17 +183,14 @@ export default function Huddle() {
           if (!(e instanceof RequestError && e.status === 409)) throw e;
         }
       } else {
-        if (planning && !city) return setError("Choose an outing city.");
+        if (!city) return setError("Choose an outing city.");
+        if (!day || day < localDay(city.zone))
+          return setError("Pick today or a later date.");
+        const { region: _region, ...place } = city;
         link = await send<Invite>("create", {
           name,
           title,
-          destination: planning
-            ? {
-                ...city,
-                day: form.get("day"),
-                stops: Number(form.get("stops")),
-              }
-            : undefined,
+          destination: { ...place, day, stops: 1 },
         });
       }
       history.replaceState(null, "", invitation(link));
@@ -200,6 +201,103 @@ export default function Huddle() {
       setPending(false);
     }
   }
+  if (!me && !loading)
+    return (
+      <Welcome
+        art={art}
+        step={step}
+        pending={pending}
+        choose={(next) => {
+          setStep(next);
+          setDay("");
+          setError("");
+          setCity(undefined);
+          setInvite(null);
+          if (invite) history.replaceState(null, "", "/");
+        }}
+      >
+        <section className={s.panel + " " + w.card} aria-label="Room details">
+          <form key={step} onSubmit={enter}>
+            <fieldset disabled={pending}>
+              <label>
+                Your name
+                <div className={s.field}>
+                  <Icon name="person" />
+                  <input
+                    name="name"
+                    required
+                    maxLength={40}
+                    placeholder="e.g. Tobi"
+                    autoComplete="nickname"
+                  />
+                </div>
+              </label>
+              {join ? (
+                !invite?.invite && (
+                  <label>
+                    Invite link
+                    <div className={s.field}>
+                      <Icon name="link" />
+                      <input
+                        name="link"
+                        required
+                        placeholder="Paste room link"
+                        autoComplete="off"
+                      />
+                    </div>
+                  </label>
+                )
+              ) : (
+                <label>
+                  {step === "idea" ? "Your outing idea" : "Outing name"}
+                  <div className={s.field}>
+                    <Icon name="group" />
+                    <input
+                      required
+                      name="title"
+                      placeholder={
+                        step === "idea"
+                          ? "e.g. Picnic by the lagoon"
+                          : "e.g. Saturday plans"
+                      }
+                      maxLength={48}
+                    />
+                  </div>
+                </label>
+              )}
+
+              {!join && (
+                <>
+                  {city ? (
+                    <Destination
+                      city={city}
+                      day={day}
+                      select={(value) => {
+                        setDay(value);
+                        setError("");
+                      }}
+                      change={() => {
+                        setCity(undefined);
+                        setDay("");
+                        setError("");
+                      }}
+                    />
+                  ) : (
+                    <FindArea onPick={setCity} />
+                  )}
+                </>
+              )}
+            </fieldset>
+            {error && <p role="alert">{error}</p>}
+            {(join || city) && (
+              <button type="submit" disabled={pending || (!join && !day)}>
+                {pending ? "One moment…" : join ? "Join room" : "Create room"}
+              </button>
+            )}
+          </form>
+        </section>
+      </Welcome>
+    );
   return (
     <main className={s.page}>
       <div className={s.scenery} />
@@ -213,153 +311,22 @@ export default function Huddle() {
         </button>
       </header>
       <div className={s.stage}>
-        <section className={s.intro} hidden={!!me}>
+        <section className={s.intro + " " + s.roomIntro}>
           <h1>
-            Outside,
+            Gather
             <br />
-            <em>together.</em>
+            <em>your crew.</em>
           </h1>
           <p>
-            You bring your people.
-            <br />
-            We’ll figure out the rest.
+            One shared room. A little space for everyone to answer privately.
           </p>
         </section>
-        {me && (
-          <section className={s.intro + " " + s.roomIntro}>
-            <h1>
-              Gather
-              <br />
-              <em>your crew.</em>
-            </h1>
-            <p>
-              One shared room. A little space for everyone to answer privately.
-            </p>
-          </section>
-        )}
+
         <section className={s.panel} aria-label="Huddle room">
-          {loading ? (
-            <p role="status">Opening your room…</p>
-          ) : me ? (
+          {me ? (
             <Room key={me.viewer} me={me} />
           ) : (
-            <>
-              <img className={s.sticker} src="/brand/sol-welcome.svg" alt="" />
-              <div className={s.tabs}>
-                {[false, true].map((isJoin) => (
-                  <button
-                    key={String(isJoin)}
-                    aria-pressed={join === isJoin}
-                    onClick={() => {
-                      setJoin(isJoin);
-                      setError("");
-                    }}
-                  >
-                    <Icon name={isJoin ? "link" : "plus"} />
-                    {isJoin ? "Join a room" : "Start a room"}
-                  </button>
-                ))}
-              </div>
-              <h2>{join ? "Join your friends" : "Who’s going out?"}</h2>
-              <form onSubmit={enter}>
-                <label>
-                  Your name
-                  <div className={s.field}>
-                    <Icon name="person" />
-                    <input
-                      name="name"
-                      required
-                      maxLength={40}
-                      placeholder="e.g. Tobi"
-                      autoComplete="nickname"
-                    />
-                  </div>
-                </label>
-                {join ? (
-                  !invite?.invite && (
-                    <label>
-                      Invite link
-                      <div className={s.field}>
-                        <Icon name="link" />
-                        <input
-                          name="link"
-                          required
-                          placeholder="Paste room link"
-                          autoComplete="off"
-                        />
-                      </div>
-                    </label>
-                  )
-                ) : (
-                  <label>
-                    Outing name
-                    <div className={s.field}>
-                      <Icon name="group" />
-                      <input
-                        required
-                        name="title"
-                        placeholder="e.g. Saturday plans"
-                        maxLength={48}
-                      />
-                    </div>
-                  </label>
-                )}
-                {!join && (
-                  <>
-                    <label className={s.check}>
-                      <input
-                        type="checkbox"
-                        checked={planning}
-                        onChange={(e) => setPlanning(e.target.checked)}
-                      />
-                      Plan for a specific city and date
-                    </label>
-                    {planning && (
-                      <>
-                        {city ? (
-                          <>
-                            <p>
-                              {city.city}, {city.country} · {city.zone}
-                            </p>
-                            <button
-                              type="button"
-                              className={s.text}
-                              onClick={() => setCity(undefined)}
-                            >
-                              Change location
-                            </button>
-                            <label>
-                              Outing date
-                              <input type="date" required name="day" />
-                            </label>
-                            <label>
-                              Preferred outing length
-                              <select name="stops" defaultValue="1">
-                                <option value="1">One stop</option>
-                                <option value="2">Two stops</option>
-                                <option value="3">Three stops</option>
-                              </select>
-                              Allow an hour per stop plus travel. We may suggest
-                              a shorter outing.
-                            </label>
-                            <label className={s.check}>
-                              <input type="checkbox" required />
-                              Use {city.currency} for everyone’s budget
-                            </label>
-                          </>
-                        ) : (
-                          <FindArea onPick={setCity} />
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-                {error && <p role="alert">{error}</p>}
-                <Action pending={pending}>
-                  {join ? "Join room" : "Create room"}
-                </Action>
-              </form>
-            </>
+            <p role="status">Opening your room…</p>
           )}
         </section>
       </div>
@@ -490,7 +457,9 @@ function Room({ me }: { me: Identity }) {
   const dest = me.destination;
   type Trip = NonNullable<NonNullable<Private["answer"]>["trip"]>;
   const [trip, setTrip] = useState<Trip>();
-  const [area, setArea] = useState<Pick<Location, "lat" | "lon" | "city">>();
+  const [area, setArea] = useState<
+    Pick<Location, "lat" | "lon" | "city"> & { region?: string }
+  >();
   const [mode, setMode] = useState<"walk" | "drive">("walk");
   const [base, setBase] = useState("");
   const [km, setKm] = useState("");
@@ -1028,8 +997,10 @@ function Room({ me }: { me: Identity }) {
             <>
               <h2>What works for you?</h2>
               <p>
-                {dest.city} · {dest.day} · {dest.zone} · Up to {dest.stops ?? 1}{" "}
-                stops
+                {dest.city} · {dest.day} · {dest.zone}
+                {dest.stops && dest.stops > 1
+                  ? " · Up to " + dest.stops + " places"
+                  : ""}
               </p>
               <label>
                 Free from
@@ -1086,7 +1057,9 @@ function Room({ me }: { me: Identity }) {
               {area ? (
                 <>
                   <p>
-                    {area.city} · {area.lat.toFixed(3)}, {area.lon.toFixed(3)}
+                    {area.city}
+                    {area.region && ", " + area.region} · {area.lat.toFixed(3)},{" "}
+                    {area.lon.toFixed(3)}
                   </p>
                   <button
                     type="button"
