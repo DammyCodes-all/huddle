@@ -103,7 +103,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 - [ ] **3.2 · Discovery and fairness**
   - [x] Resolve destinations, use local dates and currency precision, and test [live landmark discovery](docs/discovery.md) in five cities without storing venues.
   - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
-  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use. [Development limits](docs/discovery.md#dated-rooms) and regular weekday hours are in place. Confirm provider allowances and authoritative evidence for exceptions, charges and firm needs.
+  - [ ] Verify plan limits, date-specific exceptions, menus and accessibility before real participant use. [Source review and provider checks](docs/discovery.md#verification-review-on-26-december-2026) cover examples and explicit date rules. Still need per-outing verification of missing exceptions, prices, fares and access, plus Geoapify account confirmation.
   - [x] Connect room location selection, confirmed currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
   - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).

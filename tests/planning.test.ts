@@ -179,7 +179,7 @@ test("select the outing weekday, including ranges across Sunday", () => {
     "Mo-We 09:00-18:00",
     "Mo-Su 09:00-18:00; Th off",
     "Mo-Su 09:00-18:00; PH off",
-    "Th 09:00-18:00; Dec 25 off",
+    "Th 09:00-18:00; Dec 32 off",
   ])
     assert.equal(regularHours(rule, "2027-01-07"), null);
 });
@@ -199,6 +199,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     categories: ["leisure.park"],
     place_id: "search",
   };
+  const extra: Record<string, string> = {};
   let name = poi.name,
     routes = 0;
   const request: typeof fetch = async (url) => {
@@ -214,7 +215,9 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
               name,
               place_id: "canonical",
               opening_hours: "Tu-Fr 09:00-17:00",
-              datasource: { raw: { osm_type: "w", osm_id: 123, fee: "no" } },
+              datasource: {
+                raw: { osm_type: "w", osm_id: 123, fee: "no", ...extra },
+              },
             },
           },
         ],
@@ -229,6 +232,17 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   const search = () => discover(input, env, async () => true, request);
   assert.deepEqual(await search(), [option]);
   assert.equal(routes, 8);
+  for (const key of [
+    "fee:conditional",
+    "charge",
+    "charge:conditional",
+    "access:conditional",
+    "opening_hours:conditional",
+  ]) {
+    extra[key] = "restricted";
+    assert.deepEqual(await search(), []);
+    delete extra[key];
+  }
   name = "Different park";
   assert.deepEqual(await search(), []);
   assert.equal(routes, 8);
@@ -241,4 +255,17 @@ test("a timed-out job gives a batched gap and rejects late results", async () =>
   mock.timers.tick(15000);
   await t.finishInProgressScheduledFunctions();
   assert.deepEqual((await read()).reveal?.options, []);
+});
+
+test("explicit closures and shorter special openings can only restrict the normal window", () => {
+  const hours = "Fr 10:00-20:30; Dec 24-26 off; 2027 Jan 01 09:00-17:00";
+  assert.equal(regularHours(hours, "2026-12-25"), null);
+  assert.deepEqual(regularHours(hours, "2027-01-01"), [600, 1020]);
+  assert.deepEqual(regularHours(hours, "2027-01-08"), [600, 1230]);
+  assert.equal(regularHours("24/7; Dec 24-26 off", "2026-12-26"), null);
+  assert.equal(regularHours("24/7; Dec 25 off; PH off", "2026-12-30"), null);
+  assert.equal(
+    regularHours("Mo 10:00-17:00; Jan 01 10:00-12:00", "2027-01-01"),
+    null,
+  );
 });

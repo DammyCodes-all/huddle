@@ -45,6 +45,11 @@ const details = z.object({
               osm_type: z.string(),
               opening_hours: z.string().optional(),
               fee: z.string().optional(),
+              "fee:conditional": z.unknown().optional(),
+              charge: z.unknown().optional(),
+              "charge:conditional": z.unknown().optional(),
+              "access:conditional": z.unknown().optional(),
+              "opening_hours:conditional": z.unknown().optional(),
               access: z.string().optional(),
             }),
           }),
@@ -61,11 +66,53 @@ export function regularHours(
   day?: string,
 ): [number, number] | null {
   if (value === "24/7") return [0, 1440];
+  // Dated overrides may only narrow ordinary hours. Never reopen a closed
+  // weekday or guess the priority of overlapping exceptions.
+  const weekly: string[] = [];
+  let special: [number, number] | null = null;
+  const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  for (const clause of value.split(/; */)) {
+    const override =
+      /^(?:(\d{4}) )?([A-Z][a-z]{2}) (\d{2})(?:-(\d{2}))? (off|\d{2}:\d{2}-\d{2}:\d{2})$/.exec(
+        clause,
+      );
+    if (!override) {
+      weekly.push(clause);
+      continue;
+    }
+    if (!day || !weekly.length) return null;
+    const date = Temporal.PlainDate.from(day);
+    const month = months.indexOf(override[2]!) + 1;
+    const first = Number(override[3]),
+      last = Number(override[4] ?? override[3]);
+    if (
+      !month ||
+      first < 1 ||
+      last < first ||
+      last >
+        Temporal.PlainYearMonth.from({
+          year: Number(override[1] ?? 2000),
+          month,
+        }).daysInMonth
+    )
+      return null;
+    if (
+      (override[1] && Number(override[1]) !== date.year) ||
+      month !== date.month ||
+      date.day < first ||
+      date.day > last
+    )
+      continue;
+    if (special || override[5] === "off") return null;
+    special = regularHours(override[5]!);
+    if (!special) return null;
+  }
+  if (weekly.length === 1 && weekly[0] === "24/7") return special ?? [0, 1440];
   const weekdays = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
   const target = day ? Temporal.PlainDate.from(day).dayOfWeek - 1 : 0;
   let result: [number, number] | null = null;
   let matched = false;
-  for (const rule of value.split(/; */)) {
+  for (const rule of weekly) {
     const match =
       /^(?:([A-Z][a-z])(?:-([A-Z][a-z]))? )?(off|([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d))$/.exec(
         rule,
@@ -83,6 +130,11 @@ export function regularHours(
       close = Number(match[6]) * 60 + Number(match[7]);
     if (close <= open) return null;
     result = [open, close];
+  }
+  if (result && special) {
+    const open = Math.max(result[0], special[0]),
+      close = Math.min(result[1], special[1]);
+    return open < close ? [open, close] : null;
   }
   return result;
 }
@@ -125,6 +177,11 @@ async function inspect(
   ]).get(raw.osm_type);
   if (
     !kind ||
+    raw["access:conditional"] !== undefined ||
+    raw["opening_hours:conditional"] !== undefined ||
+    (raw.opening_hours !== undefined &&
+      props.opening_hours !== undefined &&
+      raw.opening_hours !== props.opening_hours) ||
     !/^[1-9]\d*$/.test(String(raw.osm_id)) ||
     (raw.access && !["yes", "public", "permissive"].includes(raw.access))
   )
@@ -142,7 +199,12 @@ async function inspect(
     hours,
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
-    free: raw.fee === "no" && ["park", "museum"].includes(activity),
+    free:
+      raw.fee === "no" &&
+      raw.charge === undefined &&
+      raw["charge:conditional"] === undefined &&
+      raw["fee:conditional"] === undefined &&
+      ["park", "museum"].includes(activity),
   };
 }
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
