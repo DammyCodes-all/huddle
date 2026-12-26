@@ -8,17 +8,19 @@
 - **Frontend:** not deployed
 - **Convex deployment:** https://glorious-rabbit-223.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, mastra
+- **Partner stack:** convex, firecrawl, mastra, assemblyai
 - **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions on local and hosted development deployments
 - **Auth:** room-scoped guest sessions and one-use recovery
-- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only)
+- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, forwarding disabled and live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-25T15:13:29Z
+- **Last updated:** 2026-12-26T14:40:02Z
 
 ## Partner evidence
 
-- **Convex:** hosted development queries and mutations verify membership, store private replies separately and rotate sessions on recovery (`convex/schema.ts`, `convex/guests.ts`). Convex scheduled mutations publish group progress to a read-only subscription (`convex/batches.ts`, `src/app/room.tsx`). The frontend runs in a private workspace preview.
-- **Mastra:** the private-turn workflow validates synthetic Cloudflare drafts and limits fallback to one additional call (`src/server/solTurn.ts`, `convex/solCheck.ts`). A typed workflow validates a synthetic outing quote and handles failed lookups with bounded retries inside a Convex Node action on local and hosted development deployments (`src/server/solProbe.ts`, `convex/solProbe.ts`, `tests/solProbe.test.ts`).
+- **Convex:** local and hosted development queries, atomic mutations and scheduled group progress isolate private replies, rotate guest sessions and bind private journey estimates to the current room revision (`convex/schema.ts`, `convex/guests.ts`, `convex/batches.ts`, `convex/planning.ts`, `src/app/room.tsx`).
+- **Firecrawl:** hosted development verified two public venue text checks and five-city Search responses; the planner uses bounded search and scraping for matching public venue pages and linked HTML menus. Verified hours from the five-city sample came from listings, not scraped pages (`convex/discovery.ts`, `src/server/sourceCheck.ts`, `src/server/venueSite.ts`, `tests/site.test.ts`, `docs/discovery.md`).
+- **Mastra:** server-side workflows validate synthetic Cloudflare drafts and bound retries; the optional discovery agent selects seven bounded tools using anonymous cost and schedule signals. Hosted development probes compare it with deterministic rules; the agent is opt-in and cannot override firm caps or publish plans (`src/server/solTurn.ts`, `src/server/solProbe.ts`, `src/server/researchAgent.ts`, `src/server/itineraries.ts`, `convex/solCheck.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
+- **AssemblyAI:** optional voice transcription adapter is wired to the server action with explicit audio consent, editable review and typed fallback. Provider forwarding defaults off; the browser can still upload a clip to the Huddle server when Send is pressed. Simulated provider and browser checks only; no live transcription, retention or physical-phone verification (`src/server/voice.ts`, `convex/solCheck.ts`, `src/app/voice.tsx`, `tests/voice.test.ts`, `docs/voice.md`).
 
 ## Log
 
@@ -79,3 +81,13 @@ Tested stale and duplicate draft release, quota exhaustion and typed recovery (`
 ### 2026-12-25 - 806c99f
 
 Connected Sol to private replies with consent, six optional preferences and editable confirmation (`src/app/room.tsx`, `convex/solCheck.ts`). Four synthetic messages passed on hosted development after fixing missing time and exclusion wording (`docs/ai-runtime.md`). Review added local tests for reversed corrections, flexible transport and older forms retaining requirements (`tests/solTurn.test.ts`, `tests/guests.test.ts`). All 38 tests and the production build passed locally. Physical phone testing remains open.
+
+### 2026-12-26 - d7a1191
+
+Merged dated rooms, live venue discovery, round-trip comparison and private budget ranking ([#9](https://github.com/DammyCodes-all/huddle/pull/9)). Local checks reported 61 tests; hosted synthetic probes used public points and room replies, and missing firm costs still block approval (`convex/discovery.ts`, `convex/planning.ts`, `src/server/travel.ts`, `docs/discovery.md`).
+
+Added optional voice drafts and on-demand local question playback ([#10](https://github.com/DammyCodes-all/huddle/pull/10)). The simulated microphone and provider tests covered denial, explicit upload, editable review, stale drafts and failure. AssemblyAI forwarding remains off; live transcription and physical phone checks remain open (`src/app/voice.tsx`, `src/server/voice.ts`, `docs/voice.md`).
+
+Extended the planner to up to three stops, private return-trip estimates, bounded Firecrawl source checks, pagination and seven optional Mastra discovery tools ([#11](https://github.com/DammyCodes-all/huddle/pull/11), [#12](https://github.com/DammyCodes-all/huddle/pull/12)). In a hosted synthetic five-city paired comparison with Firecrawl disabled, both rule and agent modes produced five options across four cities; the agent added 11 model calls (59.43 s versus 47.47 s combined elapsed time). The #12 checks reported 85 tests. Keep the agent opt-in; meal totals, last admission, closures, accessibility and variable fares still require live per-outing verification (`src/server/researchAgent.ts`, `src/server/itineraries.ts`, `src/server/venueSite.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
+
+Replaced the temporary welcome with mobile-first onboarding, city and currency selection, a destination-local calendar, and accessible touch/keyboard interaction with reduced motion ([#13](https://github.com/DammyCodes-all/huddle/pull/13)). Local Chromium checks intercepted room creation; live Badagry and Ojo lookups returned Africa/Lagos and NGN. No hosted room writes from the onboarding checks, physical-phone end-to-end check, production deployment or event submission (`src/app/welcome.tsx`, `src/app/country-picker.tsx`, `src/app/destination.tsx`, `scripts/check-welcome.py`).
