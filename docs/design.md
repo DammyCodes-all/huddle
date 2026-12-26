@@ -15,6 +15,47 @@ Huddle feels like the friend who gets everyone outside. Give the room colour, ke
 
 Future flow — landing, create or join, private input, review, waiting room, reveal, adjustments or voting if needed, private RSVP and shareable invitation. Layouts remain open.
 
+## Art direction · Hello, Sol
+
+Direction B is approved for phone and desktop. Use warm ivory, playful activity illustrations, expressive Sol artwork and rounded yellow primary actions.
+
+- Keep the welcome focused on the two planning choices. Omit the group-size label. The 2–12 participant rule still applies.
+- Keep “Only you” on private questions. Omit the numbered reply label and step count.
+- Use Hugeicons alongside action text. Keep “Plan something for us” text-only, centred in the yellow button. Never use AI sparkle icons anywhere in Huddle. Hide decorative icons from screen readers. Avoid text arrows.
+- Defer the Best Match map to Phase 4.7. Preserve the equivalent list experience.
+
+Welcome subtitle · “Bring your favourite people together and let Sol find something everyone can enjoy, whatever the budget or schedule.”
+
+### Sol’s conversation
+
+Keep availability, budget and follow-ups in one private thread. Give Sol a fixed space above scrolling messages without a navbar or Peekaboo logo. Keep Sol visible as a character throughout. Animate the eyes, gaze, smile and posture for listening, considering a reply and acknowledging confirmation. Keep idle motion gentle. Respect reduced motion. Avoid reactions that judge an amount or a refusal. Keep “Only you” visible. Ask about the ride home in the budget prompt and clarify firm versus approximate in context. Offer quick replies alongside typed and optional voice input. Let people edit before confirming without sending them to a separate budget page.
+
+## Responsive design
+
+**Decision** — Design mobile first. Review desktop alongside mobile before accepting each flow. Both must feel intentional and support the same tasks, privacy boundaries and recovery paths. Use one responsive experience. Let content determine when the layout changes.
+
+**Proposed review process**
+
+1. Walk through a six-person Saturday outing in Lagos. Trace the host creating an open room, a friend joining later from WhatsApp and a returning guest editing a private limit. Repeat with an anonymous proposal. Record who can see what, the primary action and how to resume at each step.
+2. Compare three visual directions using the same content on the welcome screen, a private question and the recommendation. Pair phone and desktop views. Compare clarity, privacy, character, accessibility and performance on a modest phone. Choose a direction with the owner before building screens.
+3. Sketch the chosen flow through review, waiting, matching and the reveal. Include empty, loading, offline, closed room, unavailable provider and no-match states. Show how to adjust, vote or decline privately. Identify any missing backend behaviour before implementation.
+4. Build in [roadmap order](../ROADMAP.md#phase-4), reusing the existing tokens and room behaviour. Review each working flow at both sizes. Revisit voice during 4.4 when the conversation UI is ready.
+
+**Layout ideas to evaluate**
+
+| Moment | Phone | Desktop |
+| --- | --- | --- |
+| Welcome | Show the main action early, even while artwork loads | Balance a concise introduction with the Lagos waterfront |
+| Reply privately | Keep the question and controls visible above the keyboard | Keep a comfortable reading width. Show only safe room context alongside it |
+| Compare outings | Start with the list and preserve selection when opening the map | Pair the list and map where space allows. Keep the list usable on its own |
+
+**Proposed acceptance checks**
+
+- Review at 320, 390, 768, 1024 and 1440 CSS pixels and resize between them. These are test widths. Check for clipping, horizontal scrolling, excessive line lengths and lost input or selection.
+- Complete the task by touch and keyboard. Check 48 px targets, visible focus, 200% zoom, reduced motion and a phone keyboard covering part of the viewport. Keep actions available without hover.
+- Try long names, naira amounts, a full room and a slow connection. Keep typing and taps available without a microphone. Keep venue choices available without map tiles.
+- Compare private and shared views as guest, host and outsider. Check wide layouts, link previews and loading states for accidental disclosure. Record actual device checks separately from browser simulations.
+
 ## Lagos and maps · D13
 
 [First identity proof and waterfront artwork](../assets/brand/README.md). Use the illustrated lagoon to welcome the group. Transition to real venue coordinates for planning. Keep the list available before loading any tiles.

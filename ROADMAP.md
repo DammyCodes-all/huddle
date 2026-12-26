@@ -116,11 +116,16 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-The current room screens are temporary. Start Phase 4 by reviewing fresh mobile design directions with the project owner. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
+The current room screens are temporary. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
+- [ ] **4.0.1 · Journey and navigation review**
+  - [x] Agree on [date selection, late replies and plan link visibility](docs/phase-4-journeys.md#agreed-first-release-decisions).
+  - [ ] Review the [six-friend walkthrough](docs/phase-4-journeys.md) before comparing design directions.
+- [x] **4.0.2 · Art direction** — [B · Hello, Sol](docs/design.md#art-direction--hello-sol) selected for mobile and desktop. Use Hugeicons. Map work stays in 4.7.
 - [ ] **4.1 · Landing and onboarding**
   - [ ] Introduce Sol, explain privacy and offer open discovery or an anonymous proposal.
 - [ ] **4.2 · Create and join**
+  - [ ] Require the host to choose one local date for either creation path. Ask friends privately for availability on that day (D04).
   - [ ] Support WhatsApp links, live or later entry, avatars, recovery, entry controls and optional deadlines.
 - [ ] **4.3 · Waiting room**
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.
@@ -133,9 +138,11 @@ The current room screens are temporary. Start Phase 4 by reviewing fresh mobile 
 - [ ] **4.7 · Map and recommendations**
   - [ ] Show Best Match first and only useful alternatives. Verify equivalent map and list choices without personal routes.
 - [ ] **4.8 · Adjustments and voting**
+  - [ ] Keep late replies out of a frozen decision. Start a new round if reopened before confirmation.
   - [ ] Test explicit unanimity, two private adjustment rounds, membership changes and anonymous ballots.
   - [ ] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes.
 - [ ] **4.9 · Reveal and invitation**
+  - [ ] Keep link previews generic and verify room access before showing exact meeting details.
   - [ ] Share the current itinerary, directions and calendar action through one stable link.
   - [ ] Verify separate private RSVP, reconfirmation after changes and late arrival without rewriting the plan.
 

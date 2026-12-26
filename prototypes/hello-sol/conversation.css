@@ -1,0 +1,56 @@
+
+.inchat{background:#fff6e5;overflow:hidden}
+.inchat nav,.inchat footer{display:none}
+.inchat main,.inchat main.wide{margin:0;display:block;max-width:none;padding:0}
+.inchat article{box-shadow:none;border-radius:0}
+.chat{height:100dvh;display:flex;flex-direction:column;max-width:700px;margin:auto;color:#101344}
+.thread,.controls{padding-inline:clamp(14px,4vw,28px)}
+.stage{flex:none;height:clamp(88px,20dvh,186px);display:grid;place-items:center}
+
+.signal{width:clamp(76px,14dvh,128px);aspect-ratio:1;display:grid;place-items:center}
+.sun{width:100%;animation:drift 4.2s ease-in-out infinite}
+.sun svg{width:100%;display:block;overflow:visible;transition:transform .38s cubic-bezier(.22,1.4,.45,1)}
+.signal #face,.signal #rays,.signal #pupils,.signal #smile{transition:transform .3s ease}
+.signal #rays,.signal #face{transform-origin:100px 100px}
+.signal #face{transform:rotate(-12deg)}
+.signal #eyes{transform-origin:100px 91px;animation:blink 4.8s infinite}
+.signal #smile{transform-origin:100px 115px;transform:scale(.94,.83)}
+.signal #pupils{transform:translateX(-6px)}
+.signal[data-state=typing] svg{transform:translateY(4px) rotate(9deg) scale(1.04)}
+.signal[data-state=typing] #face{transform:translateY(9px) rotate(-4deg)}
+.signal[data-state=typing] #pupils{transform:translate(var(--gaze,-7px),4px)}
+.signal[data-state=typing] #smile{transform:scale(.81,.52)}
+.signal[data-state=thinking] #face{transform:translate(4px,-7px) rotate(9deg)}
+.signal[data-state=thinking] #pupils{transform:translate(0,-7px)}
+.signal[data-state=thinking] #smile{transform:scale(.46,.45)}
+.signal[data-state=thinking] #rays{transform:rotate(16deg)}
+.signal[data-state=reply] #face{transform:rotate(-4deg)}
+.signal[data-state=reply] #smile{animation:chat .57s ease-in-out 2}
+.signal[data-state=reply] svg{animation:nod .74s ease-in-out}
+.signal[data-state=welcome] svg{animation:nod .66s ease-in-out}
+.signal[data-state=welcome] #eyes{transform:scaleY(.5);animation:none}
+.signal[data-state=welcome] #smile{transform:scale(1.08)}
+@keyframes chat{0%,100%{transform:scale(.9,.55)}30%{transform:scale(.98,1)}60%{transform:scale(.76,.4)}80%{transform:scale(.9,.75)}}
+@keyframes nod{35%{transform:translateY(6px) rotate(6deg)}70%{transform:translateY(-3px) rotate(-3deg)}}
+@keyframes drift{50%{transform:translateY(-3px) rotate(3deg)}}
+@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+.privacy,.day{font-size:13px;color:#51506a;text-align:center;font-weight:700;margin-bottom:14px}
+.privacy{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px}
+.privacy img{width:15px}
+.thread{overflow:auto;flex:1;min-height:0;padding-block:18px;overscroll-behavior:contain}
+.thread p{width:fit-content;max-width:86%;border-radius:20px 20px 20px 5px;background:white;border:1px solid #10134424;margin:0 0 12px;padding:12px 16px;overflow-wrap:anywhere}
+.thread .mine{margin-left:auto;background:#092bd5;color:white;border-radius:20px 20px 5px 20px}
+.controls{padding-bottom:18px;padding-top:8px}
+.chat button{min-height:48px;padding:8px 14px;border-radius:24px;border:1.5px solid #101344;background:white;font-size:15px}
+.choices{display:flex;gap:8px;flex-wrap:wrap}
+.chat button:hover{background:#ffe987}
+.chat .cta,.chat .send{background:#ffd514;border:2px solid #101344;box-shadow:0 2px #101344}
+.chat form{display:flex;align-items:center;gap:6px;border-radius:30px;background:white;border:2px solid #101344;padding:5px;margin-top:12px}
+.chat input{min-width:0;flex:1;border:none;padding:9px;background:none}
+.chat .send{padding:10px;width:48px;display:grid;place-items:center;box-shadow:none}.send img{width:22px}
+
+.chat .thread{padding-top:4px}
+.chat .controls{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+.chat .choices{justify-content:center}
+@media(max-height:540px){.stage{height:58px}.signal{width:48px}.chat .controls{padding-block:4px}.privacy{margin-bottom:4px}.chat form{margin-top:5px}}
+@media(prefers-reduced-motion:reduce){.signal *{transition:none!important;animation:none!important}}
