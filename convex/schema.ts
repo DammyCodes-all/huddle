@@ -46,6 +46,14 @@ export const reply = v.object({
 });
 
 const stop = {
+  facts: v.optional(
+    v.object({
+      admissionMinor: v.optional(v.number()),
+      menuMinor: v.optional(v.number()),
+      wheelchair: v.optional(v.boolean()),
+      siteHours: v.optional(v.boolean()),
+    }),
+  ),
   name: v.string(),
   url: v.string(),
   start: v.number(),

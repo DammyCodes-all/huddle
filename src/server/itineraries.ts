@@ -3,6 +3,8 @@ import { z } from "zod";
 import { type Group, type Plan, type Venue, shortlist } from "./discovery.ts";
 import { point, location, localDay, elapsed } from "./location.ts";
 import { nearby, places, read, type Category, type Place } from "./live.ts";
+import { siteReader } from "./venueSite.ts";
+import { minorUnits } from "../money.ts";
 import { routing, roundTrip } from "./travel.ts";
 import type { Doc } from "../../convex/_generated/dataModel.js";
 
@@ -13,7 +15,14 @@ export type Input = {
   answers: Answer[];
   revision: string;
 };
+type PublicFacts = {
+  admissionMinor?: number;
+  menuMinor?: number;
+  wheelchair?: boolean;
+  siteHours?: boolean;
+};
 type Visit = {
+  facts?: PublicFacts;
   name: string;
   url: string;
   start: number;
@@ -21,6 +30,8 @@ type Visit = {
 };
 export type Suggestion = Visit & { onward?: Visit[]; costIncomplete: boolean };
 type Listing = {
+  facts?: PublicFacts;
+  paidMinor?: number;
   name: string;
   url: string;
   lat: number;
@@ -39,10 +50,13 @@ const details = z.object({
           country_code: z.string(),
           opening_hours: z.string().optional(),
           place_id: z.string(),
+          website: z.unknown().optional(),
           datasource: z.object({
             raw: z.object({
               osm_id: z.union([z.string(), z.number()]),
               osm_type: z.string(),
+              website: z.unknown().optional(),
+              wheelchair: z.unknown().optional(),
               opening_hours: z.string().optional(),
               fee: z.string().optional(),
               "fee:conditional": z.unknown().optional(),
@@ -144,6 +158,7 @@ async function inspect(
   activity: Category,
   key: string,
   request: typeof fetch,
+  checkSite: ReturnType<typeof siteReader>,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
   const url = new URL("https://api.geoapify.com/v2/place-details");
@@ -186,12 +201,49 @@ async function inspect(
     (raw.access && !["yes", "public", "permissive"].includes(raw.access))
   )
     return null;
-  const hours = regularHours(
-    raw.opening_hours ?? props.opening_hours ?? "",
-    destination.day,
+  const rules = raw.opening_hours ?? props.opening_hours;
+  const mapped = rules ? regularHours(rules, destination.day) : null;
+  if (rules && !mapped) return null;
+  const site = await checkSite(
+    raw.website ?? props.website,
+    { name: hit.name, lat: hit.lat, lon: hit.lon, activity },
+    destination,
   );
+  if (site === "closed") return null;
+  const hours = mapped ?? site?.hours;
   if (!hours) return null;
+  if (site?.hours) {
+    hours[0] = Math.max(hours[0], site.hours[0]);
+    hours[1] = Math.min(hours[1], site.hours[1]);
+    if (hours[1] <= hours[0]) return null;
+  }
+  const facts: PublicFacts = {};
+  if (site?.hours) facts.siteHours = true;
+  if (site?.menu !== undefined) facts.menuMinor = site.menu;
+  if (site?.accessible === true && raw.wheelchair === "yes")
+    facts.wheelchair = true;
+  if (site?.accessible === false || raw.wheelchair === "no")
+    facts.wheelchair = false;
+  const unconditional =
+    raw["fee:conditional"] === undefined &&
+    raw["charge:conditional"] === undefined;
+  const charge =
+    typeof raw.charge === "string"
+      ? /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(raw.charge)
+      : null;
+  const paidMinor =
+    unconditional &&
+    raw.fee === "yes" &&
+    charge &&
+    charge[2] === destination.currency &&
+    site?.admission &&
+    minorUnits(charge[1]!, destination) === site.admission
+      ? site.admission
+      : undefined;
+  if (paidMinor !== undefined) facts.admissionMinor = paidMinor;
   return {
+    ...(Object.keys(facts).length ? { facts } : {}),
+    ...(paidMinor !== undefined ? { paidMinor } : {}),
     name: hit.name,
     lat: hit.lat,
     lon: hit.lon,
@@ -200,6 +252,7 @@ async function inspect(
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
     free:
+      !site?.paid &&
       raw.fee === "no" &&
       raw.charge === undefined &&
       raw["charge:conditional"] === undefined &&
@@ -234,6 +287,7 @@ export async function discover(
       return [];
     votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
+  const checkSite = siteReader(env.FIRECRAWL_API_KEY, request);
   const requested = input.destination.stops ?? 1;
   const limit = requested > 1 ? 3 : input.answers.length > 8 ? 1 : 2;
   const listings: Listing[] = [];
@@ -267,6 +321,7 @@ export async function discover(
           activity,
           key,
           request,
+          checkSite,
         );
         if (item === "stop") return [];
         if (!item || seen.has(item.url)) continue;
@@ -275,7 +330,7 @@ export async function discover(
             ({ trip }) =>
               trip &&
               ((trip.budgetMinor !== "flexible" &&
-                (!item.free ||
+                ((!item.free && item.paidMinor === undefined) ||
                   (trip.travel?.mode !== "walk" &&
                     trip.travel?.fixedFareMinor === undefined))) ||
                 Math.max(item.hours[0], trip.from) + 60 >
@@ -397,7 +452,7 @@ export async function evaluateListings(
           budgetMinor !== "flexible" &&
           (fare === undefined ||
             fare * (size + 1) > budgetMinor ||
-            items.some((item) => !item.free))
+            items.some((item) => !item.free && item.paidMinor === undefined))
         )
           break;
         if (!(await current())) return [];
@@ -444,11 +499,22 @@ export async function evaluateListings(
           revision,
           source: item.url,
           checked: item.checked,
-          admission: item.free ? { minor: 0, currency } : null,
+          admission:
+            item.paidMinor !== undefined
+              ? { minor: item.paidMinor, currency }
+              : item.free
+                ? { minor: 0, currency }
+                : null,
           hours: item.hours,
         });
         stops.push({ venue, start, duration });
-        visits.push({ name: item.name, url: item.url, start, duration });
+        visits.push({
+          ...(item.facts ? { facts: item.facts } : {}),
+          name: item.name,
+          url: item.url,
+          start,
+          duration,
+        });
       }
       plans.push({ id, revision, stops, journeys });
       options.set(id, {

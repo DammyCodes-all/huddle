@@ -714,6 +714,37 @@ function Room({ me }: { me: Identity }) {
                             <br />
                             {clock(visit.start)}–
                             {clock(visit.start + visit.duration)} · {dest.zone}
+                            <br />
+                            <small>
+                              {visit.facts?.siteHours
+                                ? "Site hours checked. "
+                                : "Special hours unconfirmed. "}
+                              {visit.facts?.admissionMinor !== undefined && (
+                                <>
+                                  General admission · {dest.currency}{" "}
+                                  {(
+                                    visit.facts.admissionMinor /
+                                    10 ** dest.digits
+                                  ).toFixed(dest.digits)}
+                                  .{" "}
+                                </>
+                              )}
+                              {visit.facts?.menuMinor !== undefined && (
+                                <>
+                                  Example menu item · {dest.currency}{" "}
+                                  {(
+                                    visit.facts.menuMinor /
+                                    10 ** dest.digits
+                                  ).toFixed(dest.digits)}
+                                  . Meal total unknown.{" "}
+                                </>
+                              )}
+                              {visit.facts?.wheelchair === true
+                                ? "Wheelchair access listed. Verify the route."
+                                : visit.facts?.wheelchair === false
+                                  ? "Wheelchair access may be restricted."
+                                  : "Wheelchair access unconfirmed."}
+                            </small>
                           </p>
                         ))}
                         <p>
