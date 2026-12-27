@@ -36,6 +36,9 @@ with sync_playwright() as playwright:
         page.get_by_text("₦10,000", exact=True).wait_for()
         page.wait_for_timeout(550)
         assert page.evaluate("window.pops") == (["sent", "received"] if width == 390 else [])
+        assert page.locator(".thread p:not(:first-child)").evaluate_all("""messages =>
+            messages.every(el => ['::before', '::after'].every(part =>
+                getComputedStyle(el, part).content === 'none'))""")
         capture("Budget")
         assert page.locator(".thread .tail").count() == 2
         assert page.locator(".thread .tail").evaluate_all("""tails =>

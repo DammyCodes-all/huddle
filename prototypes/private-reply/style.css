@@ -291,73 +291,31 @@ button:active {
 @media (prefers-reduced-motion: no-preference) {
   /* Keep older messages still when a new turn is appended. */
   .chat .thread p:not(:first-child) {
-    --side: -1;
     transform-origin: bottom left;
-    animation: bubble-pop 460ms ease-out;
+    animation: bubble-pop 480ms ease-in-out;
   }
   .chat .thread p.mine {
-    --side: 1;
     transform-origin: bottom right;
-    animation-duration: 390ms;
-  }
-  .thread p:not(:first-child)::before,
-  .thread p:not(:first-child)::after {
-    content: "";
-    position: absolute;
-    bottom: 100%;
-    left: 12px;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--sun);
-    box-shadow: 0 0 0 1.5px var(--ink);
-    opacity: 0;
-    pointer-events: none;
-    animation: bubble-rise 360ms 100ms ease-out;
-  }
-  .thread p:not(:first-child)::after {
-    width: 4px;
-    height: 4px;
-    left: 24px;
-    background: white;
-    animation-delay: 160ms;
-  }
-  .thread p.mine::before {
-    left: auto;
-    right: 12px;
-  }
-  .thread p.mine::after {
-    left: auto;
-    right: 24px;
+    animation-duration: 420ms;
   }
   @keyframes bubble-pop {
     0% {
       opacity: 0;
-      transform: translateY(12px) scale(0.88, 0.76);
-    }
-    42% {
-      opacity: 1;
-      transform: translateY(-2px) scale(1.015, 1.055);
-    }
-    70% {
-      transform: translateY(1px) scale(0.995, 0.975);
-    }
-    100% {
-      transform: none;
-    }
-  }
-  @keyframes bubble-rise {
-    0% {
-      opacity: 0;
-      transform: translateY(5px) scale(0.3);
+      transform: translateY(10px) scale(0.78, 0.62);
+      animation-timing-function: cubic-bezier(0.18, 0.74, 0.32, 1);
     }
     38% {
       opacity: 1;
-      transform: translateY(-3px) scale(1);
+      transform: translateY(-2px) scale(1.025, 1.085);
+    }
+    63% {
+      transform: translateY(1px) scale(0.995, 0.965);
+    }
+    83% {
+      transform: scale(1.002, 1.012);
     }
     100% {
-      opacity: 0;
-      transform: translate(calc(var(--side) * 8px), -14px) scale(0.45);
+      transform: none;
     }
   }
   .chat button {
