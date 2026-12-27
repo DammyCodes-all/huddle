@@ -65,16 +65,22 @@ with sync_playwright() as playwright:
         assert parse_qs(target.query)["text"] == [
             page.locator("section p").inner_text() + "\n\n" + page.url
         ]
-        press("Copy link")
-        page.get_by_text("Link copied").wait_for()
-        assert page.evaluate("window.copied === location.href")
+        expected = parse_qs(target.query)["text"][0]
+        press("Copy invite")
+        page.get_by_text("Invite copied").wait_for()
+        assert page.evaluate("window.copied") == expected
         page.evaluate("window.deny = true")
-        press("Link copied")
-        page.get_by_label("Copy this link manually").wait_for()
-        assert page.evaluate("document.activeElement.value === location.href")
+        press("Invite copied")
+        page.get_by_label("Copy the message and link").wait_for()
+        assert page.evaluate("document.activeElement.value") == expected
         page.locator("i").first.wait_for(state="detached")
         press("Go to room")
         page.get_by_role("heading", name=title, exact=True).wait_for()
+        assert page.get_by_role("link", name="Share on WhatsApp").get_attribute("href")==target.geturl()
+        page.evaluate("window.deny = false; window.copied = null")
+        press("Copy invite")
+        page.get_by_text("Invite copied").wait_for()
+        assert page.evaluate("window.copied") == expected
         page.reload()
         page.get_by_role("heading", name=title, exact=True).wait_for()
         assert not page.locator("i").count()

@@ -21,7 +21,8 @@ import {
   type Category,
 } from "../details";
 import { Destination, localDay } from "./destination";
-import { Invitation, whatsapp } from "./invitation";
+import { ShareActions, message as inviteMessage } from "./share-actions";
+import { Invitation } from "./invitation";
 import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
@@ -734,11 +735,10 @@ function Room({
   const [panel, setPanel] = useState<"invite" | "profile" | "close">("profile");
   function show(panel: "invite" | "profile" | "close") {
     setPanel(panel);
-    setManual(false);
+
     setMessage("");
     sheet.current?.showModal();
   }
-  const [manual, setManual] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(
@@ -898,15 +898,6 @@ function Room({
         setMessage("");
       });
   }
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage("Invite link copied.");
-    } catch {
-      setMessage("Select the invitation below to copy it.");
-      setManual(true);
-    }
-  }
   if (step === "room") {
     const invite =
       data.entryOpen && me.invite && data.names.length < 12
@@ -946,6 +937,7 @@ function Room({
           busy={pending}
           editable={editable}
           result={!!data.reveal}
+          sharing={invite ? <ShareActions link={invite} /> : undefined}
           onInvite={invite ? () => show("invite") : undefined}
           onReply={startReply}
           onProfile={() => show("profile")}
@@ -1109,21 +1101,8 @@ function Room({
               <h2 id="room-action">Invite friends</h2>
               {invite ? (
                 <>
-                  <button className="primary" onClick={() => copy(invite)}>
-                    Copy invite
-                  </button>
-                  {manual && (
-                    <input
-                      aria-label="Room invitation"
-                      value={invite}
-                      readOnly
-                      onFocus={(e) => e.target.select()}
-                    />
-                  )}
-                  <a href={whatsapp(invite)} target="_blank" rel="noreferrer">
-                    WhatsApp
-                  </a>
-                  {message && <p role="status">{message}</p>}
+                  <p>{inviteMessage}</p>
+                  <ShareActions link={invite} />
                 </>
               ) : (
                 <p>Entry is unavailable.</p>

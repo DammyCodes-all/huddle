@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { WaitingRoom, states } from "../../src/app/waiting-room";
+import { message, ShareActions, inviteText } from "../../src/app/share-actions";
 const people = [
   ["Ada", 5],
   ["Dami", 0],
@@ -15,6 +16,7 @@ const people = [
   ["Sade", 2],
   ["Timi", 11],
 ];
+const link = "https://huddle.example/room/sample";
 function Room() {
   const [stage, setStage] = useState(1);
   const [host, setHost] = useState(true);
@@ -60,6 +62,9 @@ function Room() {
         searching={searching}
         closed={closed}
         onInvite={() => open("Invite friends")}
+        sharing={
+          <ShareActions link={link} preview={() => open("WhatsApp preview")} />
+        }
         onReply={() => open(saved ? "Edit my reply" : "Reply privately")}
         onPlan={() => go(4)}
         onClose={() => open("Close entry?")}
@@ -130,13 +135,21 @@ function Room() {
           </>
         ) : mode === "Invite friends" ? (
           <>
-            <p>
-              This sample won’t send an invitation. Try what happens when your
-              crew joins.
-            </p>
-            <button className="primary" onClick={() => go(early ? 2 : 1)}>
-              Simulate friends joining
-            </button>
+            <p>{message}</p>
+            <ShareActions
+              link={link}
+              preview={() => open("WhatsApp preview")}
+            />
+          </>
+        ) : mode === "WhatsApp preview" ? (
+          <>
+            <p className="invitePreview">{inviteText(link)}</p>
+            <p>Sample only. No message was sent.</p>
+            {stage === 0 && (
+              <button className="primary" onClick={() => go(early ? 2 : 1)}>
+                Simulate friends joining
+              </button>
+            )}
           </>
         ) : mode === "Your profile" ? (
           <p>

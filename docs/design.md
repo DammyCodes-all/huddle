@@ -47,7 +47,7 @@ Approval covers the host preview. The Host and Guest switch and sample data are 
 
 **Approved for Phase 4.2** · [Phone](../prototypes/invitation/phone.png) · [Desktop](../prototypes/invitation/desktop.png) · [Implementation](../src/app/invitation.tsx)
 
-Show the confirmation and postcard after the host creates a room. Keep the WhatsApp message generic. Display the host portion of the link on the postcard and use the full admission link for WhatsApp and copying. Offer manual selection if copying fails. Let the host go straight to the room without sharing. Reopening the room skips this screen.
+Show the confirmation and postcard after the host creates a room. Keep the WhatsApp message generic. Display the host portion of the link on the postcard and use the same generic message and full admission link for both **Share on WhatsApp** and **Copy invite**. Offer manual selection if copying fails. Let the host go straight to the room without sharing. Reopening the room skips this screen.
 
 ### Sol’s entrances
 
@@ -71,7 +71,7 @@ Show deadlines in the outing city’s time zone. Ask before closing entry or loc
 
 The approved gathering card shows the ready count and progress bar alone. Omit timing and privacy subtitles beneath the bar. Keep the personal save receipt separate from group progress. The roster shows names and avatars without marks for individual replies. Use the thinking pose when the server reports a search.
 
-Place the share icon beside the title with a 44px tap target and an “Invite friends” accessible label. Hide it when the room is full, entry is closed or no invitation is available. Keep the main action focused on replying or planning.
+While the host is alone, show **Share on WhatsApp** first and **Copy invite** below it. Keep the private reply action available. Once a friend joins, put the two sharing actions behind the dashed **+** beside the avatars. Give it a 44px tap target and an “Invite friends” accessible label. Hide sharing when the room is full, entry is closed or no admission link is available. Keep recovery links separate.
 
 ## Pop-ups and feedback
 

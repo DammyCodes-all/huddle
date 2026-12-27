@@ -182,7 +182,7 @@
   font-size: 15px;
   font-weight: 700;
 }
-.screen input {
+.screen textarea {
   display: block;
   width: 100%;
   min-height: 48px;

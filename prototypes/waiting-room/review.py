@@ -46,7 +46,9 @@ with sync_playwright() as pw:
                     state.select_option(str(i))
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(width,i)
                     assert page.locator(".faces .avatar").count()==(1 if i==0 else 6)
-                    assert share.count()==int(i!=4 and (not full or i==0))
+                    assert share.count()==int(i not in (0,4) and not full)
+                    assert page.get_by_role("button",name="Share on WhatsApp").count()==int(i==0)
+                    assert page.get_by_role("button",name="Copy invite",exact=True).count()==int(i==0)
                     if role=="Guest" and i:
                         assert not page.get_by_text("Room controls").count()
         page.close()

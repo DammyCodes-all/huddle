@@ -146,6 +146,7 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
 - [x] **4.3 · Waiting room**
   - [x] Prototype [five waiting room states](prototypes/waiting-room/) with sample data. Check host and guest layouts at 320, 390 and 1280 pixels.
   - [x] Connect the [approved waiting room](src/app/waiting-room.tsx) to live sessions, replies and room controls.
+  - [x] Share the same [message and room link](src/app/share-actions.tsx) via WhatsApp or Copy invite. Move sharing beside the avatars when a friend joins.
   - [x] Show batched progress and server-confirmed search activity without per-person response indicators. [Planning tests](tests/planning.test.ts) cover release and cancellation.
 - [ ] **4.4 · Private conversation**
   - [ ] Connect voice, typing, adaptive controls and review. Verify edits preserve unrelated firm limits.

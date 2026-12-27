@@ -76,6 +76,7 @@ type Props = {
   editable?: boolean;
   result?: boolean;
   onInvite?: () => void;
+  sharing?: ReactNode;
   onReply: () => void;
   onPlan?: () => void;
   onClose: () => void;
@@ -101,6 +102,7 @@ export function WaitingRoom({
   editable = true,
   result,
   onInvite,
+  sharing,
   onReply,
   onPlan,
   onClose,
@@ -192,35 +194,7 @@ export function WaitingRoom({
               </button>
             )}
           </div>
-          <div className="line">
-            <h2>{title}</h2>
-            {canInvite && (
-              <button
-                className="share"
-                aria-label="Invite friends"
-                title="Invite friends"
-                aria-haspopup="dialog"
-                onClick={onInvite}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  width="22"
-                  height="22"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M8.2 10.5 15.8 6M8.2 13.5l7.6 4.5" />
-                  <circle cx="5.5" cy="12" r="3.1" />
-                  <circle cx="18.5" cy="4.7" r="3.1" />
-                  <circle cx="18.5" cy="19.3" r="3.1" />
-                </svg>
-              </button>
-            )}
-          </div>
+          <h2>{title}</h2>
           {date && (
             <p className="date">
               <Icon name="calendar" />
@@ -231,20 +205,43 @@ export function WaitingRoom({
             <p className="deadline">Reply deadline · {deadline}</p>
           )}
           <div className="crew">
-            <div className="faces" aria-hidden="true">
-              {roster.slice(0, 6).map(([person, id], i) => {
-                // Keep existing faces still when the alphabetized roster grows.
-                const duplicate = roster
-                  .slice(0, i)
-                  .filter(([n, face]) => n === person && face === id).length;
-                return (
-                  <Avatar
-                    key={JSON.stringify([person, id, duplicate])}
-                    id={id}
-                  />
-                );
-              })}
-              {total > 6 && <span>+{total - 6}</span>}
+            <div className="friends">
+              <div className="faces" aria-hidden="true">
+                {roster.slice(0, 6).map(([person, id], i) => {
+                  // Keep existing faces still when the alphabetized roster grows.
+                  const duplicate = roster
+                    .slice(0, i)
+                    .filter(([n, face]) => n === person && face === id).length;
+                  return (
+                    <Avatar
+                      key={JSON.stringify([person, id, duplicate])}
+                      id={id}
+                    />
+                  );
+                })}
+                {total > 6 && <span>+{total - 6}</span>}
+              </div>
+              {canInvite && total > 1 && (
+                <button
+                  className="addFriend"
+                  aria-label="Invite friends"
+                  title="Invite friends"
+                  aria-haspopup="dialog"
+                  onClick={onInvite}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  >
+                    <path d="M5 12h14M12 5v14" />
+                  </svg>
+                </button>
+              )}
             </div>
             {total > 1 ? (
               <button
@@ -299,19 +296,30 @@ export function WaitingRoom({
               Your private reply is saved.
             </p>
           )}
-          {!searching && (editable || canPlan) && (
-            <button
-              className="primary"
-              disabled={busy || !connected}
-              onClick={primary}
-            >
-              {action === "Reply privately" ? (
+          {canInvite && total === 1 ? (
+            <>
+              {sharing}
+              <button className="secondary" onClick={onReply}>
                 <Lock />
-              ) : (
-                <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
-              )}
-              {action}
-            </button>
+                {saved ? "Edit my reply" : "Reply privately"}
+              </button>
+            </>
+          ) : (
+            !searching &&
+            (editable || canPlan) && (
+              <button
+                className="primary"
+                disabled={busy || !connected}
+                onClick={primary}
+              >
+                {action === "Reply privately" ? (
+                  <Lock />
+                ) : (
+                  <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
+                )}
+                {action}
+              </button>
+            )
           )}
           {!searching && editable && canPlan && (
             <button className="secondary" onClick={onReply}>
