@@ -1,7 +1,7 @@
 "use client";
 import { CheckIn, deadlineText } from "./check-in";
-import { Avatar } from "./avatars";
-import { SolPose } from "./sol-pose";
+import { WaitingRoom } from "./waiting-room";
+import "./waiting-room.css";
 import {
   useEffect,
   useRef,
@@ -140,7 +140,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const help = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
     let current = true;
     const link = fromHash(location.hash);
@@ -376,6 +376,25 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       </Welcome>
     );
   return (
+    <>
+      {me ? (
+        <Room
+          key={me.viewer}
+          me={me}
+          open={open}
+          setSaved={(answer) => setMe({ ...me, answer })}
+        />
+      ) : (
+        <PrivateLayout>
+          <p role="status">Opening your room…</p>
+        </PrivateLayout>
+      )}
+    </>
+  );
+}
+function PrivateLayout({ children }: { children: ReactNode }) {
+  const help = useRef<HTMLDialogElement>(null);
+  return (
     <main className={s.page}>
       <div className={s.scenery} />
       <header className={s.header}>
@@ -400,16 +419,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         </section>
 
         <section className={s.panel} aria-label="Huddle room">
-          {me ? (
-            <Room
-              key={me.viewer}
-              me={me}
-              open={open}
-              setSaved={(answer) => setMe({ ...me, answer })}
-            />
-          ) : (
-            <p role="status">Opening your room…</p>
-          )}
+          {children}{" "}
         </section>
       </div>
       <dialog className={s.dialog} ref={help} aria-label="How it works">
@@ -720,6 +730,14 @@ function Room({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
+  const sheet = useRef<HTMLDialogElement>(null);
+  const [panel, setPanel] = useState<"invite" | "profile" | "close">("profile");
+  function show(panel: "invite" | "profile" | "close") {
+    setPanel(panel);
+    setManual(false);
+    setMessage("");
+    sheet.current?.showModal();
+  }
   const [manual, setManual] = useState(false);
 
   useEffect(() => {
@@ -877,7 +895,7 @@ function Room({
         });
         setSaved(answer);
         setStep("room");
-        setMessage("Your private reply is saved.");
+        setMessage("");
       });
   }
   async function copy(value: string) {
@@ -889,55 +907,62 @@ function Room({
       setManual(true);
     }
   }
-  const count = data.progress?.ready ?? 0;
-  return (
-    <>
-      {step === "room" ? (
-        <>
-          <div className={s.banner}>
-            <span className={s.badge}>
-              {isWebSocketConnected ? "Live room" : "Reconnecting…"}
-            </span>
-            <span>
-              {me.role === "host" ? "Hosting as" : "Joined as"} {me.name}
-            </span>
-          </div>
-          <h2>{data.title}</h2>
-          {dest && (
-            <p>
-              {dest.city}, {dest.country} · {dest.day} · {dest.zone} ·{" "}
-              {dest.currency}
-            </p>
-          )}
-          <div className={s.members}>
-            {data.names.map((n, i) => (
-              <span key={i}>
-                <Avatar id={data.avatars[i] ?? 0} />
-                <bdi>{n}</bdi>
-              </span>
-            ))}
-          </div>
-          {dest && data.deadline && !data.frozenCount && (
-            <p>Reply deadline · {deadlineText(data.deadline, dest.zone)}</p>
-          )}
-          <div className={s.progress}>
-            <SolPose pose="waiting" width="82" />
-            <div aria-live="polite">
-              <strong>
-                {data.frozenCount
-                  ? "Planning with " + count + " replies"
-                  : data.progress
-                    ? count + " of " + data.names.length + " ready"
-                    : "Updating…"}
-              </strong>
-              <progress max={data.names.length} value={count} />
-              {count === data.names.length && count > 1 && (
-                <small>Everyone has replied.</small>
-              )}
-            </div>
-          </div>
+  if (step === "room") {
+    const invite =
+      data.entryOpen && me.invite && data.names.length < 12
+        ? invitation(me)
+        : undefined;
+    const date = dest
+      ? new Intl.DateTimeFormat("en-GB", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }).format(new Date(dest.day)) +
+        " · " +
+        dest.city
+      : undefined;
+    const host = me.role === "host" && collecting;
+    return (
+      <div className="waiting">
+        <WaitingRoom
+          title={data.title}
+          date={date}
+          name={me.name}
+          avatar={me.avatar ?? 0}
+          host={host}
+          roster={data.names.map((n, i) => [n, data.avatars[i] ?? 0])}
+          ready={data.progress?.ready}
+          saved={!!saved}
+          searching={!!data.searching}
+          closed={!data.entryOpen}
+          frozen={data.frozenCount}
+          deadline={
+            dest && data.deadline
+              ? deadlineText(data.deadline, dest.zone)
+              : undefined
+          }
+          connected={isWebSocketConnected}
+          busy={pending}
+          editable={editable}
+          result={!!data.reveal}
+          onInvite={invite ? () => show("invite") : undefined}
+          onReply={startReply}
+          onProfile={() => show("profile")}
+          onControls={() => open("host")}
+          onClose={() => show("close")}
+          onPlan={
+            dest && host
+              ? () =>
+                  perform(async () => {
+                    await send("plan", { roomId, round });
+                  })
+              : undefined
+          }
+        >
+          {error && <p role="alert">{error}</p>}
           {dest && data.reveal && (
-            <section aria-live="polite">
+            <div className="results" aria-live="polite">
               {data.reveal.options.length ? (
                 <>
                   <h3>Best Match</h3>
@@ -1075,570 +1100,550 @@ function Room({
                   activity.
                 </p>
               )}
-            </section>
+            </div>
           )}
-          {dest &&
-            me.role === "host" &&
-            collecting &&
-            count === (data.frozenCount ?? data.names.length) &&
-            count >= 2 &&
-            (data.entryOpen ? (
-              <p>Close entry in Room controls to search with these replies.</p>
-            ) : (
-              <button
-                className={s.primary}
-                disabled={pending}
-                onClick={() =>
-                  perform(async () => {
-                    await send("plan", { roomId, round });
-                    setMessage(
-                      "Search requested. Results update in batches. If replies change, search again.",
-                    );
-                  })
-                }
-              >
-                Find a plan
-              </button>
-            ))}
-          {data.entryOpen && me.invite ? (
+        </WaitingRoom>
+        <dialog ref={sheet} aria-labelledby="room-action">
+          {panel === "invite" ? (
             <>
-              <div className={s.links}>
-                <button onClick={() => copy(invitation(me))}>
-                  <Icon name="copy" />
-                  Copy invite
-                </button>
-                <a
-                  href={whatsapp(invitation(me))}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  WhatsApp{" "}
-                  <span
-                    style={{ transform: "rotate(-45deg)", display: "flex" }}
-                  >
-                    <Icon name="arrow" />
-                  </span>
-                </a>
-              </div>
-              {manual && (
-                <input
-                  aria-label="Room invitation"
-                  value={invitation(me)}
-                  readOnly
-                  onFocus={(e) => e.target.select()}
-                />
+              <h2 id="room-action">Invite friends</h2>
+              {invite ? (
+                <>
+                  <button className="primary" onClick={() => copy(invite)}>
+                    Copy invite
+                  </button>
+                  {manual && (
+                    <input
+                      aria-label="Room invitation"
+                      value={invite}
+                      readOnly
+                      onFocus={(e) => e.target.select()}
+                    />
+                  )}
+                  <a href={whatsapp(invite)} target="_blank" rel="noreferrer">
+                    WhatsApp
+                  </a>
+                  {message && <p role="status">{message}</p>}
+                </>
+              ) : (
+                <p>Entry is unavailable.</p>
               )}
             </>
-          ) : !data.entryOpen ? (
-            <p>Entry is closed.</p>
-          ) : null}
-          {editable ? (
-            <button className={s.primary} onClick={startReply}>
-              <Icon name="lock" />
-              {saved ? "Edit my reply" : "Reply privately"}
-              <Icon name="arrow" />
-            </button>
-          ) : (
-            <p>
-              Replies for this round are closed. Reopen the room for updates.
-            </p>
-          )}
-          {me.role === "host" && collecting && (
-            <button className={s.text} onClick={() => open("host")}>
-              Room controls
-            </button>
-          )}
-          <button className={s.text} onClick={() => open("profile")}>
-            Edit my profile
-          </button>
-          <button className={s.text} onClick={() => open("recovery")}>
-            Switch devices
-          </button>
-        </>
-      ) : (
-        <form onSubmit={next} key={step} autoComplete="off">
-          <div className={s.banner}>
-            <span className={s.badge}>
-              <Icon name="lock" />
-              Only you
-            </span>
-            <span>Sol</span>
-          </div>
-          {step === "trip" && dest ? (
+          ) : panel === "close" ? (
             <>
-              <h2>What works for you?</h2>
+              <h2 id="room-action">Close entry?</h2>
               <p>
-                {dest.city} · {dest.day} · {dest.zone}
-                {dest.stops && dest.stops > 1
-                  ? " · Up to " + dest.stops + " places"
-                  : ""}
+                New friends won’t be able to join. People already here can still
+                reply. You can’t undo this.
               </p>
-              <label>
-                Free from
-                <input
-                  required
-                  name="from"
-                  type="time"
-                  defaultValue={trip ? clock(trip.from) : ""}
-                />
-              </label>
-              <label>
-                Back by
-                <input
-                  required
-                  name="until"
-                  type="time"
-                  defaultValue={trip ? clock(trip.until) : ""}
-                />
-              </label>
-              <label>
-                Maximum including travel ({dest.currency})
-                <input
-                  inputMode="decimal"
-                  required
-                  disabled={flexible}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
-              </label>
-              <label className={s.check}>
-                <input
-                  type="checkbox"
-                  checked={flexible}
-                  onChange={(e) => setFlexible(e.target.checked)}
-                />
-                I’m flexible
-              </label>
-              <label>
-                Preferred activity
-                <select
-                  name="interest"
-                  defaultValue={trip?.interest ?? ""}
-                  required
+              <button
+                className="primary"
+                onClick={() => {
+                  sheet.current?.close();
+                  void perform(async () => {
+                    await send("closeEntry", { roomId, round });
+                  });
+                }}
+              >
+                Confirm closing entry
+              </button>
+            </>
+          ) : (
+            <>
+              <h2 id="room-action">Your profile</h2>
+              <button className="primary" onClick={() => open("profile")}>
+                Edit my profile
+              </button>
+              <button className="secondary" onClick={() => open("recovery")}>
+                Switch devices
+              </button>
+            </>
+          )}
+          <button className="secondary" onClick={() => sheet.current?.close()}>
+            Back to room
+          </button>
+        </dialog>
+      </div>
+    );
+  }
+  return (
+    <PrivateLayout>
+      <form onSubmit={next} key={step} autoComplete="off">
+        <div className={s.banner}>
+          <span className={s.badge}>
+            <Icon name="lock" />
+            Only you
+          </span>
+          <span>Sol</span>
+        </div>
+        {step === "trip" && dest ? (
+          <>
+            <h2>What works for you?</h2>
+            <p>
+              {dest.city} · {dest.day} · {dest.zone}
+              {dest.stops && dest.stops > 1
+                ? " · Up to " + dest.stops + " places"
+                : ""}
+            </p>
+            <label>
+              Free from
+              <input
+                required
+                name="from"
+                type="time"
+                defaultValue={trip ? clock(trip.from) : ""}
+              />
+            </label>
+            <label>
+              Back by
+              <input
+                required
+                name="until"
+                type="time"
+                defaultValue={trip ? clock(trip.until) : ""}
+              />
+            </label>
+            <label>
+              Maximum including travel ({dest.currency})
+              <input
+                inputMode="decimal"
+                required
+                disabled={flexible}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <label className={s.check}>
+              <input
+                type="checkbox"
+                checked={flexible}
+                onChange={(e) => setFlexible(e.target.checked)}
+              />
+              I’m flexible
+            </label>
+            <label>
+              Preferred activity
+              <select
+                name="interest"
+                defaultValue={trip?.interest ?? ""}
+                required
+              >
+                <option value="">Choose one</option>
+                {["park", "museum", "cafe", "restaurant", "cinema"].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+            <h3>Travel estimates (optional)</h3>
+            {area ? (
+              <>
+                <p>
+                  {area.city}
+                  {area.region && ", " + area.region} · {area.lat.toFixed(3)},{" "}
+                  {area.lon.toFixed(3)}
+                </p>
+                <button
+                  type="button"
+                  className={s.text}
+                  onClick={() => {
+                    setArea(undefined);
+                    setFare("");
+                    setMaximum("");
+                    setMinute("");
+                    setKm("");
+                    setBase("");
+                    setConsent(false);
+                  }}
                 >
-                  <option value="">Choose one</option>
-                  {["park", "museum", "cafe", "restaurant", "cinema"].map(
-                    (k) => (
-                      <option key={k}>{k}</option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <h3>Travel estimates (optional)</h3>
-              {area ? (
-                <>
-                  <p>
-                    {area.city}
-                    {area.region && ", " + area.region} · {area.lat.toFixed(3)},{" "}
-                    {area.lon.toFixed(3)}
-                  </p>
-                  <button
-                    type="button"
-                    className={s.text}
-                    onClick={() => {
-                      setArea(undefined);
-                      setFare("");
-                      setMaximum("");
-                      setMinute("");
-                      setKm("");
-                      setBase("");
+                  Remove starting area
+                </button>
+                <label>
+                  Travel by
+                  <select
+                    value={mode}
+                    onChange={(e) => {
+                      setMode(e.target.value as typeof mode);
                       setConsent(false);
                     }}
                   >
-                    Remove starting area
-                  </button>
+                    <option value="walk">Walking only, no paid legs</option>
+                    <option value="wheelchair">
+                      Wheelchair route, no paid legs
+                    </option>
+                    <option value="drive">Driving</option>
+                  </select>
+                </label>
+                {mode === "wheelchair" && (
+                  <p>
+                    Coverage is limited. If route restrictions or a step-free
+                    entrance cannot be checked, Huddle may return no plan.
+                    OpenRouteService checks each direction for wheelchair
+                    routing. Geoapify estimates walking time. Check lifts, kerbs
+                    and temporary obstructions before leaving.
+                  </p>
+                )}
+                {mode === "drive" && (
                   <label>
-                    Travel by
-                    <select
-                      value={mode}
-                      onChange={(e) => {
-                        setMode(e.target.value as typeof mode);
-                        setConsent(false);
-                      }}
-                    >
-                      <option value="walk">Walking only, no paid legs</option>
-                      <option value="wheelchair">
-                        Wheelchair route, no paid legs
-                      </option>
-                      <option value="drive">Driving</option>
-                    </select>
-                  </label>
-                  {mode === "wheelchair" && (
-                    <p>
-                      Coverage is limited. If route restrictions or a step-free
-                      entrance cannot be checked, Huddle may return no plan.
-                      OpenRouteService checks each direction for wheelchair
-                      routing. Geoapify estimates walking time. Check lifts,
-                      kerbs and temporary obstructions before leaving.
-                    </p>
-                  )}
-                  {mode === "drive" && (
-                    <label>
-                      Confirmed flat fare per ride ({dest.currency}, optional)
-                      <input
-                        value={fare}
-                        inputMode="decimal"
-                        onChange={(e) => setFare(e.target.value)}
-                      />
-                      Only enter a guaranteed all-inclusive rate that applies to
-                      every leg, including home. Leave blank for variable fares.
-                    </label>
-                  )}
-                  {mode === "drive" && !fare && (
-                    <label>
-                      Guaranteed maximum per ride ({dest.currency}, optional)
-                      <input
-                        inputMode="decimal"
-                        value={maximum}
-                        onChange={(e) => setMaximum(e.target.value)}
-                      />
-                      Only use a provider-guaranteed ceiling covering all
-                      charges on every ride, including the trip home. Leave
-                      blank for estimates.
-                    </label>
-                  )}
-                  {mode === "drive" && !fare && !maximum && (
-                    <>
-                      <label>
-                        Estimated rate per km ({dest.currency}, optional)
-                        <input
-                          inputMode="decimal"
-                          value={km}
-                          onChange={(e) => setKm(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Estimated rate per minute ({dest.currency}, optional)
-                        <input
-                          inputMode="decimal"
-                          value={minute}
-                          onChange={(e) => setMinute(e.target.value)}
-                        />
-                      </label>
-                      <label>
-                        Starting charge per ride ({dest.currency}, optional)
-                        <input
-                          inputMode="decimal"
-                          value={base}
-                          onChange={(e) => setBase(e.target.value)}
-                        />
-                      </label>
-                      <p>
-                        These rates give you a private estimate. An estimate
-                        alone cannot qualify for a firm budget.
-                      </p>
-                    </>
-                  )}
-                  <label className={s.check}>
+                    Confirmed flat fare per ride ({dest.currency}, optional)
                     <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
+                      value={fare}
+                      inputMode="decimal"
+                      onChange={(e) => setFare(e.target.value)}
                     />
-                    Allow Huddle to send this area’s coordinates and travel mode
-                    to Geoapify and OpenRouteService for this outing.
+                    Only enter a guaranteed all-inclusive rate that applies to
+                    every leg, including home. Leave blank for variable fares.
                   </label>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={s.text}
-                    onClick={() => setArea(dest)}
-                  >
-                    Start at {dest.city} centre
-                  </button>
-                  <FindArea country={dest.country} onPick={setArea} />
-                </>
-              )}
-              <p>
-                You can reply without permission. A group plan needs a route for
-                everyone. Withdraw permission for future checks by editing and
-                confirming again.
-              </p>
-            </>
-          ) : step === "detail" ? (
-            <>
-              <h2>{questions[category][0]}</h2>
-              <label>
-                {questions[category][1]}
-                <input
-                  maxLength={160}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </label>
-              <Voice
-                onActive={setVoiceActive}
-                key={category + me.round}
-                prompt={questions[category][0]}
-                limit={160}
-                disabled={pending || !editable}
-                apply={setDescription}
-                transcribe={transcribe}
-              />
-              {category === "dealBreakers" ? (
-                <p>These are always firm.</p>
-              ) : (
+                )}
+                {mode === "drive" && !fare && (
+                  <label>
+                    Guaranteed maximum per ride ({dest.currency}, optional)
+                    <input
+                      inputMode="decimal"
+                      value={maximum}
+                      onChange={(e) => setMaximum(e.target.value)}
+                    />
+                    Only use a provider-guaranteed ceiling covering all charges
+                    on every ride, including the trip home. Leave blank for
+                    estimates.
+                  </label>
+                )}
+                {mode === "drive" && !fare && !maximum && (
+                  <>
+                    <label>
+                      Estimated rate per km ({dest.currency}, optional)
+                      <input
+                        inputMode="decimal"
+                        value={km}
+                        onChange={(e) => setKm(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Estimated rate per minute ({dest.currency}, optional)
+                      <input
+                        inputMode="decimal"
+                        value={minute}
+                        onChange={(e) => setMinute(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Starting charge per ride ({dest.currency}, optional)
+                      <input
+                        inputMode="decimal"
+                        value={base}
+                        onChange={(e) => setBase(e.target.value)}
+                      />
+                    </label>
+                    <p>
+                      These rates give you a private estimate. An estimate alone
+                      cannot qualify for a firm budget.
+                    </p>
+                  </>
+                )}
                 <label className={s.check}>
                   <input
                     type="checkbox"
-                    checked={firm}
-                    onChange={(e) => setFirm(e.target.checked)}
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
                   />
-                  This is a firm requirement
+                  Allow Huddle to send this area’s coordinates and travel mode
+                  to Geoapify and OpenRouteService for this outing.
                 </label>
-              )}
-              <p>Clear the field to remove it. Only you see this answer.</p>
-            </>
-          ) : step === "sol" ? (
-            <>
-              <h2>What works for you?</h2>
-              <p>
-                Tell me when you’re free and a comfortable budget, including
-                your ride home.
-              </p>
-              <label>
-                Your message
-                <textarea
-                  value={note}
-                  disabled={pending}
-                  maxLength={480}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Saturday evening, 15k max including transport."
-                />
-              </label>
-              <Voice
-                onActive={setVoiceActive}
-                key={"sol" + me.round}
-                prompt="What works for you? Tell me when you’re free and a comfortable budget, including your ride home."
-                limit={480}
-                disabled={pending || !editable}
-                apply={setNote}
-                transcribe={transcribe}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={s.text}
+                  onClick={() => setArea(dest)}
+                >
+                  Start at {dest.city} centre
+                </button>
+                <FindArea country={dest.country} onPick={setArea} />
+              </>
+            )}
+            <p>
+              You can reply without permission. A group plan needs a route for
+              everyone. Withdraw permission for future checks by editing and
+              confirming again.
+            </p>
+          </>
+        ) : step === "detail" ? (
+          <>
+            <h2>{questions[category][0]}</h2>
+            <label>
+              {questions[category][1]}
+              <input
+                maxLength={160}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
               />
-              <p className={s.consent}>
-                “Send to Sol” shares this message with Cloudflare AI for a
-                draft. Leave out names and addresses. You’ll check it before
-                saving.
-              </p>
-            </>
-          ) : step === "time" ? (
-            <>
-              <h2>When are you free?</h2>
-              <p>Use Lagos time. You can give a day or a range.</p>
-              <label>
-                Availability
-                <input
-                  value={availability}
-                  maxLength={160}
-                  required
-                  onChange={(e) => setTime(e.target.value)}
-                  placeholder="Saturday after 3 pm"
-                />
-              </label>
-            </>
-          ) : step === "budget" ? (
-            <>
-              <h2>What’s your maximum?</h2>
-              <p>
-                {hint} Include your ride home. Your friends won’t see this
-                amount.
-              </p>
-              <label>
-                Budget (₦)
-                <input
-                  inputMode="numeric"
-                  disabled={flexible}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="10000"
-                />
-              </label>
+            </label>
+            <Voice
+              onActive={setVoiceActive}
+              key={category + me.round}
+              prompt={questions[category][0]}
+              limit={160}
+              disabled={pending || !editable}
+              apply={setDescription}
+              transcribe={transcribe}
+            />
+            {category === "dealBreakers" ? (
+              <p>These are always firm.</p>
+            ) : (
               <label className={s.check}>
                 <input
                   type="checkbox"
-                  checked={flexible}
-                  onChange={(e) => setFlexible(e.target.checked)}
+                  checked={firm}
+                  onChange={(e) => setFirm(e.target.checked)}
                 />
-                I’m flexible
+                This is a firm requirement
               </label>
-            </>
-          ) : (
-            <>
-              <h2>Check your reply</h2>
+            )}
+            <p>Clear the field to remove it. Only you see this answer.</p>
+          </>
+        ) : step === "sol" ? (
+          <>
+            <h2>What works for you?</h2>
+            <p>
+              Tell me when you’re free and a comfortable budget, including your
+              ride home.
+            </p>
+            <label>
+              Your message
+              <textarea
+                value={note}
+                disabled={pending}
+                maxLength={480}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Saturday evening, 15k max including transport."
+              />
+            </label>
+            <Voice
+              onActive={setVoiceActive}
+              key={"sol" + me.round}
+              prompt="What works for you? Tell me when you’re free and a comfortable budget, including your ride home."
+              limit={480}
+              disabled={pending || !editable}
+              apply={setNote}
+              transcribe={transcribe}
+            />
+            <p className={s.consent}>
+              “Send to Sol” shares this message with Cloudflare AI for a draft.
+              Leave out names and addresses. You’ll check it before saving.
+            </p>
+          </>
+        ) : step === "time" ? (
+          <>
+            <h2>When are you free?</h2>
+            <p>Use Lagos time. You can give a day or a range.</p>
+            <label>
+              Availability
+              <input
+                value={availability}
+                maxLength={160}
+                required
+                onChange={(e) => setTime(e.target.value)}
+                placeholder="Saturday after 3 pm"
+              />
+            </label>
+          </>
+        ) : step === "budget" ? (
+          <>
+            <h2>What’s your maximum?</h2>
+            <p>
+              {hint} Include your ride home. Your friends won’t see this amount.
+            </p>
+            <label>
+              Budget (₦)
+              <input
+                inputMode="numeric"
+                disabled={flexible}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="10000"
+              />
+            </label>
+            <label className={s.check}>
+              <input
+                type="checkbox"
+                checked={flexible}
+                onChange={(e) => setFlexible(e.target.checked)}
+              />
+              I’m flexible
+            </label>
+          </>
+        ) : (
+          <>
+            <h2>Check your reply</h2>
 
-              <dl>
-                <dt>Availability</dt>
-                <dd>{availability}</dd>
-                <dd>
-                  <button
-                    className={s.text}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => {
-                      setEditing(true);
-                      setStep(dest ? "trip" : "time");
-                    }}
-                  >
-                    Edit availability
-                  </button>
-                </dd>
-                <dt>Maximum including transport</dt>
-                <dd>
-                  {flexible
-                    ? "Flexible"
-                    : dest
-                      ? dest.currency + " " + amount
-                      : "₦" + Number(amount).toLocaleString("en-NG")}
-                </dd>
-                <dd>
-                  <button
-                    className={s.text}
-                    type="button"
-                    disabled={pending}
-                    onClick={() => {
-                      setEditing(true);
-                      setStep(dest ? "trip" : "budget");
-                    }}
-                  >
-                    Edit budget
-                  </button>
-                </dd>
-              </dl>
-              {dest && trip && (
-                <p>
-                  Activity · {trip.interest}
-                  <br />
-                  Travel ·{" "}
-                  {trip.travel
-                    ? trip.travel.mode +
-                      " from " +
-                      trip.travel.area +
-                      " (sharing enabled)"
-                    : "No route sharing"}
-                  {trip.travel?.rate && (
-                    <>
-                      {" "}
-                      · Estimate at {dest.currency}{" "}
-                      {(trip.travel.rate.baseMinor / 10 ** dest.digits).toFixed(
-                        dest.digits,
-                      )}{" "}
-                      per ride plus{" "}
-                      {(trip.travel.rate.kmMinor / 10 ** dest.digits).toFixed(
-                        dest.digits,
-                      )}{" "}
-                      per km
-                      {trip.travel.rate.minuteMinor
-                        ? " plus " +
-                          dest.currency +
-                          " " +
-                          (
-                            trip.travel.rate.minuteMinor /
-                            10 ** dest.digits
-                          ).toFixed(dest.digits) +
-                          " per minute"
-                        : ""}
-                    </>
-                  )}
-                  {trip.travel?.maxFareMinor !== undefined && (
-                    <>
-                      {" "}
-                      · Guaranteed maximum {dest.currency}{" "}
-                      {(trip.travel.maxFareMinor / 10 ** dest.digits).toFixed(
-                        dest.digits,
-                      )}{" "}
-                      per ride including home
-                    </>
-                  )}
-                  {trip.travel?.fixedFareMinor !== undefined && (
-                    <>
-                      {" "}
-                      · {dest.currency}{" "}
-                      {(trip.travel.fixedFareMinor / 10 ** dest.digits).toFixed(
-                        dest.digits,
-                      )}{" "}
-                      per ride, including the return
-                    </>
-                  )}
-                </p>
-              )}
-              <h3>Anything else? (optional)</h3>
-              <p>Tap a detail to add or change it.</p>
-              {categories
-                .filter(
-                  (key) => !dest || !["origin", "transport"].includes(key),
-                )
-                .map((key) => (
-                  <button
-                    className={s.detail}
-                    type="button"
-                    key={key}
-                    disabled={pending}
-                    onClick={() => editDetail(key)}
-                  >
-                    <span>
-                      {questions[key][0]}
-                      {details[key] && (
-                        <small>
-                          {details[key].text} ·{" "}
-                          {details[key].firm ? "Firm" : "Flexible"}
-                        </small>
-                      )}
-                    </span>
-                    <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
-                  </button>
-                ))}
-            </>
-          )}
-          {!voiceActive && (
-            <Action pending={pending || !editable}>
-              {step === "sol"
-                ? "Send to Sol"
-                : step === "review"
-                  ? "Confirm private reply"
-                  : "Continue"}
-            </Action>
-          )}
-          {step === "sol" && (
-            <button
-              type="button"
-              className={s.text}
-              disabled={pending}
-              onClick={() => {
-                setNote("");
-                setError("");
-                setStep("time");
-              }}
-            >
-              Use the form without AI
-            </button>
-          )}
+            <dl>
+              <dt>Availability</dt>
+              <dd>{availability}</dd>
+              <dd>
+                <button
+                  className={s.text}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setEditing(true);
+                    setStep(dest ? "trip" : "time");
+                  }}
+                >
+                  Edit availability
+                </button>
+              </dd>
+              <dt>Maximum including transport</dt>
+              <dd>
+                {flexible
+                  ? "Flexible"
+                  : dest
+                    ? dest.currency + " " + amount
+                    : "₦" + Number(amount).toLocaleString("en-NG")}
+              </dd>
+              <dd>
+                <button
+                  className={s.text}
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    setEditing(true);
+                    setStep(dest ? "trip" : "budget");
+                  }}
+                >
+                  Edit budget
+                </button>
+              </dd>
+            </dl>
+            {dest && trip && (
+              <p>
+                Activity · {trip.interest}
+                <br />
+                Travel ·{" "}
+                {trip.travel
+                  ? trip.travel.mode +
+                    " from " +
+                    trip.travel.area +
+                    " (sharing enabled)"
+                  : "No route sharing"}
+                {trip.travel?.rate && (
+                  <>
+                    {" "}
+                    · Estimate at {dest.currency}{" "}
+                    {(trip.travel.rate.baseMinor / 10 ** dest.digits).toFixed(
+                      dest.digits,
+                    )}{" "}
+                    per ride plus{" "}
+                    {(trip.travel.rate.kmMinor / 10 ** dest.digits).toFixed(
+                      dest.digits,
+                    )}{" "}
+                    per km
+                    {trip.travel.rate.minuteMinor
+                      ? " plus " +
+                        dest.currency +
+                        " " +
+                        (
+                          trip.travel.rate.minuteMinor /
+                          10 ** dest.digits
+                        ).toFixed(dest.digits) +
+                        " per minute"
+                      : ""}
+                  </>
+                )}
+                {trip.travel?.maxFareMinor !== undefined && (
+                  <>
+                    {" "}
+                    · Guaranteed maximum {dest.currency}{" "}
+                    {(trip.travel.maxFareMinor / 10 ** dest.digits).toFixed(
+                      dest.digits,
+                    )}{" "}
+                    per ride including home
+                  </>
+                )}
+                {trip.travel?.fixedFareMinor !== undefined && (
+                  <>
+                    {" "}
+                    · {dest.currency}{" "}
+                    {(trip.travel.fixedFareMinor / 10 ** dest.digits).toFixed(
+                      dest.digits,
+                    )}{" "}
+                    per ride, including the return
+                  </>
+                )}
+              </p>
+            )}
+            <h3>Anything else? (optional)</h3>
+            <p>Tap a detail to add or change it.</p>
+            {categories
+              .filter((key) => !dest || !["origin", "transport"].includes(key))
+              .map((key) => (
+                <button
+                  className={s.detail}
+                  type="button"
+                  key={key}
+                  disabled={pending}
+                  onClick={() => editDetail(key)}
+                >
+                  <span>
+                    {questions[key][0]}
+                    {details[key] && (
+                      <small>
+                        {details[key].text} ·{" "}
+                        {details[key].firm ? "Firm" : "Flexible"}
+                      </small>
+                    )}
+                  </span>
+                  <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
+                </button>
+              ))}
+          </>
+        )}
+        {!voiceActive && (
+          <Action pending={pending || !editable}>
+            {step === "sol"
+              ? "Send to Sol"
+              : step === "review"
+                ? "Confirm private reply"
+                : "Continue"}
+          </Action>
+        )}
+        {step === "sol" && (
           <button
             type="button"
             className={s.text}
             disabled={pending}
             onClick={() => {
-              setStep(
-                step === "detail"
-                  ? "review"
-                  : step === "budget" && !editing
-                    ? "time"
-                    : "room",
-              );
-              setMessage("");
-              setError("");
               setNote("");
+              setError("");
+              setStep("time");
             }}
           >
-            {step === "budget" && !editing ? "Back" : "Cancel"}
+            Use the form without AI
           </button>
-        </form>
-      )}
+        )}
+        <button
+          type="button"
+          className={s.text}
+          disabled={pending}
+          onClick={() => {
+            setStep(
+              step === "detail"
+                ? "review"
+                : step === "budget" && !editing
+                  ? "time"
+                  : "room",
+            );
+            setMessage("");
+            setError("");
+            setNote("");
+          }}
+        >
+          {step === "budget" && !editing ? "Back" : "Cancel"}
+        </button>
+      </form>
       <div role="status" className={s.feedback}>
         {message}
       </div>
       {error && <p role="alert">{error}</p>}
-    </>
+    </PrivateLayout>
   );
 }

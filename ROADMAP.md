@@ -126,7 +126,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-Creation and check-in are integrated. The waiting room and later steps still use temporary screens. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
+Creation, check-in and the waiting room are integrated. Later steps still use temporary screens. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
 - [ ] **4.0.1 · Journey and navigation review**
   - [x] Agree on [date selection, late replies and plan link visibility](docs/phase-4-journeys.md#agreed-first-release-decisions).
@@ -143,10 +143,10 @@ Creation and check-in are integrated. The waiting room and later steps still use
   - [x] Show the [invitation postcard](docs/design.md#invitation-and-sharing) with a WhatsApp link, copy fallback and one-time room celebration (D01, D15).
   - [x] Verify [check-in, avatar editing, return visits, device transfer and host controls](scripts/check-entry.py) in separate Chromium sessions against local Convex (D01, D07, D09).
   - [x] Set and remove an optional deadline. Verify [explicit continuation with confirmed replies](tests/planning.test.ts), locked replies and private costs (D07, D09).
-- [ ] **4.3 · Waiting room**
+- [x] **4.3 · Waiting room**
   - [x] Prototype [five waiting room states](prototypes/waiting-room/) with sample data. Check host and guest layouts at 320, 390 and 1280 pixels.
-  - [ ] Review the waiting room design and connect it to live sessions and room controls.
-  - [ ] Show batched progress and truthful planning activity without per-person response indicators.
+  - [x] Connect the [approved waiting room](src/app/waiting-room.tsx) to live sessions, replies and room controls.
+  - [x] Show batched progress and server-confirmed search activity without per-person response indicators. [Planning tests](tests/planning.test.ts) cover release and cancellation.
 - [ ] **4.4 · Private conversation**
   - [ ] Connect voice, typing, adaptive controls and review. Verify edits preserve unrelated firm limits.
 - [ ] **4.5 · Venue discovery**

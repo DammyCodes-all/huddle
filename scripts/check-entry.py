@@ -79,7 +79,13 @@ with sync_playwright() as pw:
     press(moved, "Move my place here")
     moved.get_by_text("Adanna", exact=True).wait_for()
     press(moved, "Go to room")
-    moved.get_by_text("Entry is closed.").wait_for()
+    moved.get_by_text("Entry closed",exact=True).wait_for()
+    assert moved.locator(".summary p").count() == 0
+    press(moved, "2 joined")
+    assert moved.locator(".roster .avatar").count() == 2
+    moved.keyboard.press("Escape")
+    press(moved, "Reply privately")
+    moved.get_by_text("What works for you?").wait_for()
     guest.get_by_text("Session ended.", exact=False).wait_for()
     outsider.goto(transfer)
     press(outsider, "Move my place here")

@@ -183,6 +183,7 @@ test("closed roster, host-only request, atomic current revision and one-use reve
   assert.equal(await release(), true);
   assert.equal(await release(), false);
   const snapshot = await read();
+  assert.equal(snapshot.searching, undefined);
   assert.deepEqual(snapshot.reveal?.options, [option]);
   assert.doesNotMatch(
     JSON.stringify(snapshot),
@@ -199,6 +200,7 @@ test("closed roster, host-only request, atomic current revision and one-use reve
 });
 test("withdrawal revokes a running job before routing and release", async () => {
   const { t, guest, args, release, read } = await ready();
+  assert.equal((await read()).searching, true);
   await t.mutation(api.guests.save, {
     ...guest,
     answer: { ...answer, trip: { ...trip, travel: null } },
@@ -206,6 +208,10 @@ test("withdrawal revokes a running job before routing and release", async () => 
   assert.equal(await t.query(internal.planning.current, args), false);
   assert.equal(await release(), false);
   assert.equal((await read()).reveal, undefined);
+  assert.equal((await read()).searching, true);
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  assert.equal((await read()).searching, undefined);
 });
 test("simple opening windows are accepted, exceptions and split hours are not guessed", () => {
   assert.deepEqual(regularHours("Mo-Su 09:00-17:00"), [540, 1020]);

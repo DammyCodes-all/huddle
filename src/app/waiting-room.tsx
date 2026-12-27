@@ -1,0 +1,325 @@
+import { Avatar } from "./avatars";
+import { SolPose } from "./sol-pose";
+import { WelcomeIcon as Icon } from "./welcome-icon";
+
+export const states = [
+  [
+    "First in",
+    "welcome",
+    "Who’s ",
+    "coming?",
+    "Share the invite so your friends can join and reply in their own time.",
+  ],
+  [
+    "Gathering",
+    "waiting",
+    "The crew’s ",
+    "gathering.",
+    "Tell Sol what works for you. Your friends can reply whenever they’re ready.",
+  ],
+  [
+    "Reply saved",
+    "waiting",
+    "You’re ",
+    "all set.",
+    "Come back anytime to see how the group’s doing.",
+  ],
+  [
+    "Ready",
+    "celebrating",
+    "Everyone’s ",
+    "ready!",
+    "All the replies are in. Close entry when everyone you’re expecting has joined.",
+  ],
+  [
+    "Searching",
+    "thinking",
+    "Sol’s ",
+    "on it.",
+    "Sol is looking for a plan that works for the group, including the trip home.",
+  ],
+] as const;
+import { useRef, useEffect, type ReactNode } from "react";
+function Lock() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <rect x="4" y="10" width="16" height="11" rx="4" />
+      <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
+    </svg>
+  );
+}
+
+type Props = {
+  name: string;
+  avatar: number;
+  host: boolean;
+  title: string;
+  date?: string;
+  roster: [string, number][];
+  ready?: number;
+  saved: boolean;
+  searching: boolean;
+  closed: boolean;
+  frozen?: number;
+  deadline?: string;
+  connected?: boolean;
+  busy?: boolean;
+  editable?: boolean;
+  result?: boolean;
+  onInvite?: () => void;
+  onReply: () => void;
+  onPlan?: () => void;
+  onClose: () => void;
+  onProfile: () => void;
+  onControls: () => void;
+  children?: ReactNode;
+};
+export function WaitingRoom({
+  name,
+  avatar,
+  host,
+  title,
+  date,
+  roster,
+  ready,
+  saved,
+  searching,
+  closed,
+  frozen,
+  deadline,
+  connected = true,
+  busy = false,
+  editable = true,
+  result,
+  onInvite,
+  onReply,
+  onPlan,
+  onClose,
+  onProfile,
+  onControls,
+  children,
+}: Props) {
+  const total = roster.length;
+  const allReady = total > 1 && ready === total;
+  const stage = searching
+    ? 4
+    : total === 1
+      ? 0
+      : allReady || frozen
+        ? 3
+        : saved
+          ? 2
+          : 1;
+  const [, pose, lead, end, description] = states[stage];
+  const canInvite = !closed && total < 12 && onInvite;
+  const canPlan = stage === 3 && host && onPlan;
+  const firstInvite = stage === 0 && canInvite;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, []);
+  const action = firstInvite
+    ? "Invite friends"
+    : canPlan
+      ? closed
+        ? "Find a plan"
+        : "Close entry"
+      : saved
+        ? "Edit my reply"
+        : "Reply privately";
+  const primary = firstInvite
+    ? onInvite
+    : canPlan
+      ? closed
+        ? onPlan
+        : onClose
+      : onReply;
+  return (
+    <>
+      <header>
+        <a href="/">
+          <img src="/brand/peekaboo.svg" alt="Huddle" />
+        </a>
+        <button className="account" onClick={onProfile}>
+          <Avatar id={avatar} />
+          <bdi>{name}</bdi> <Icon name="edit" />
+        </button>
+      </header>
+      <main>
+        <aside>
+          <SolPose key={pose} pose={pose} width="254" height="254" />
+          <h1 ref={heading} tabIndex={-1}>
+            {result ? "Search " : frozen && !searching ? "Replies " : lead}
+            <em>
+              {result ? "complete." : frozen && !searching ? "locked." : end}
+            </em>
+          </h1>
+          <p>
+            {result
+              ? "See what Sol found for your group."
+              : frozen && !searching
+                ? "Only confirmed replies are included in this round."
+                : stage === 0 && !canInvite
+                  ? "You can reply while you wait for your friends."
+                  : stage === 3
+                    ? !host
+                      ? "The host can ask Sol to find a plan for the group."
+                      : closed
+                        ? "Entry is closed. Ask Sol to find a plan for everyone."
+                        : description
+                    : description}
+          </p>
+        </aside>
+        <section>
+          <div className="line">
+            <span className="tag">
+              {!connected
+                ? "Reconnecting…"
+                : searching
+                  ? "Planning"
+                  : closed
+                    ? "Entry closed"
+                    : total === 12
+                      ? "Room full"
+                      : "Room open"}
+            </span>
+            {host && (
+              <button className="text" onClick={onControls}>
+                Room controls <Icon name="next" />
+              </button>
+            )}
+          </div>
+          <h2>{title}</h2>
+          {date && (
+            <p className="date">
+              <Icon name="calendar" />
+              {date}
+            </p>
+          )}{" "}
+          {deadline && !frozen && (
+            <p className="deadline">Reply deadline · {deadline}</p>
+          )}
+          <div className="crew">
+            <div className="faces" aria-hidden="true">
+              {roster.slice(0, 6).map(([, id], i) => (
+                <Avatar key={i} id={id} />
+              ))}
+              {total > 6 && <span>+{total - 6}</span>}
+            </div>
+            {total > 1 ? (
+              <button
+                className="text"
+                onClick={() => dialog.current?.showModal()}
+              >
+                {total} joined <Icon name="next" />
+              </button>
+            ) : (
+              <b>Just you for now</b>
+            )}
+          </div>
+          <div className="summary" aria-live="polite">
+            <div className="line">
+              <strong>
+                {searching
+                  ? "Looking for options"
+                  : stage === 0
+                    ? "Waiting for friends"
+                    : frozen
+                      ? "Planning with " + frozen + " replies"
+                      : ready === undefined
+                        ? "Waiting for replies"
+                        : ready + " of " + total + " ready"}
+              </strong>
+              {searching && (
+                <div className="dots">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              )}
+            </div>
+            {total > 1 && !searching && !frozen && ready !== undefined && (
+              <progress
+                aria-label="Confirmed replies"
+                value={ready}
+                max={total}
+              />
+            )}
+            {searching && (
+              <p>Results will appear here when the search finishes.</p>
+            )}
+            {stage === 0 && <p>You can reply before anyone else joins.</p>}
+            {stage === 3 && !frozen && (
+              <p>Everyone has replied. Attendance comes later.</p>
+            )}
+          </div>
+          {saved && (
+            <p className="receipt">
+              <Lock />
+              Your private reply is saved.
+            </p>
+          )}
+          {!searching && (editable || canPlan || firstInvite) && (
+            <button
+              className="primary"
+              disabled={busy || !connected}
+              onClick={primary}
+            >
+              {action === "Reply privately" ? (
+                <Lock />
+              ) : (
+                <Icon
+                  name={
+                    stage === 0
+                      ? "join"
+                      : action === "Edit my reply"
+                        ? "edit"
+                        : "plan"
+                  }
+                />
+              )}
+              {action}
+            </button>
+          )}
+          {!searching && editable && (firstInvite || canPlan) && (
+            <button className="secondary" onClick={onReply}>
+              {saved ? "Edit my reply" : "Reply privately"}
+            </button>
+          )}
+          {stage !== 0 && canInvite && (
+            <button className="secondary" onClick={onInvite}>
+              <Icon name="join" />
+              Invite friends
+            </button>
+          )}
+          {children}
+        </section>
+      </main>
+      <dialog ref={dialog} aria-label="Who’s here?">
+        <h2>Who’s here?</h2>
+        <div className="roster">
+          {roster.map(([person, id], i) => (
+            <div key={i}>
+              <Avatar id={id} />
+              <bdi>{person}</bdi>
+            </div>
+          ))}
+        </div>
+        <button className="secondary" onClick={() => dialog.current?.close()}>
+          Back to room
+        </button>
+      </dialog>
+    </>
+  );
+}

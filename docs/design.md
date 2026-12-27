@@ -65,6 +65,12 @@ Keep the name visible while choosing a face. **See all** opens the twelve custom
 
 Show deadlines in the outing city’s time zone. Ask before closing entry or locking replies. Explain that the private transfer link signs out the previous device. Keep this link separate from the group’s invitation.
 
+## Waiting room
+
+[Phase 4.3 screen](../src/app/waiting-room.tsx) · [Interactive sample](../prototypes/waiting-room/)
+
+The approved gathering card shows the ready count and progress bar alone. Omit timing and privacy subtitles beneath the bar. Keep the personal save receipt separate from group progress. The roster shows names and avatars without marks for individual replies. Use the thinking pose when the server reports a search.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

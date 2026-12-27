@@ -119,6 +119,7 @@ export const request = mutation({
       started,
       state: "pending",
     });
+    await ctx.db.patch(snapshot._id, { searching: true, reveal: undefined });
     await ctx.scheduler.runAfter(0, internal.planWorker.run, { id, revision });
     // A failed worker must leave a visible outcome on the next batch tick.
     await ctx.scheduler.runAt(
@@ -195,7 +196,10 @@ export const release = internalMutation({
       .unique();
     if (!row) return false;
     const expires = started + 15 * 60000;
-    await ctx.db.patch(row._id, { reveal: { options, expires } });
+    await ctx.db.patch(row._id, {
+      searching: undefined,
+      reveal: { options, expires },
+    });
     await ctx.db.patch(id, { state: "done", costs });
     await ctx.scheduler.runAt(expires, internal.planning.expire, {
       roomId,

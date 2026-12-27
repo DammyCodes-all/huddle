@@ -204,6 +204,7 @@ export const resume = query({
   },
 });
 const sharedFields = {
+  searching: v.optional(v.boolean()),
   reveal: v.optional(reveal),
   phase: v.string(),
   round: v.number(),
@@ -227,6 +228,7 @@ async function readSnapshot(ctx: QueryCtx, room: Doc<"rooms">) {
     ...(snapshot?.reveal && snapshot.reveal.expires > Date.now()
       ? { reveal: snapshot.reveal }
       : {}),
+    ...(snapshot?.searching ? { searching: true } : {}),
     progress: snapshot ? publicProgress(snapshot) : null,
   };
 }

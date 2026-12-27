@@ -12,6 +12,7 @@ with sync_playwright() as pw:
         def tap(text):
             page.get_by_role("button",name=text,exact=True).tap()
         page.get_by_text("4 of 6 ready").wait_for()
+        assert page.locator(".summary p").count() == 0
         page.evaluate("document.fonts.ready")
         if os.getenv("SHOTS"):
             page.screenshot(path=os.environ["SHOTS"]+str(width)+".png",full_page=True)

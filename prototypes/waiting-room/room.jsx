@@ -1,46 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { Avatar } from "../../src/app/avatars";
-import { SolPose } from "../../src/app/sol-pose";
-import { WelcomeIcon as Icon } from "../../src/app/welcome-icon";
-
-const states = [
-  [
-    "First in",
-    "welcome",
-    "Who’s ",
-    "coming?",
-    "Share the invite so your friends can join and reply in their own time.",
-  ],
-  [
-    "Gathering",
-    "waiting",
-    "The crew’s ",
-    "gathering.",
-    "Tell Sol what works for you. Your friends can reply whenever they’re ready.",
-  ],
-  [
-    "Reply saved",
-    "waiting",
-    "You’re ",
-    "all set.",
-    "Come back anytime to see how the group’s doing.",
-  ],
-  [
-    "Ready",
-    "celebrating",
-    "Everyone’s ",
-    "ready!",
-    "All the replies are in. Close entry when everyone you’re expecting has joined.",
-  ],
-  [
-    "Searching",
-    "thinking",
-    "Sol’s ",
-    "on it.",
-    "Sol is looking for a plan that works for the group, including the trip home.",
-  ],
-];
+import { WaitingRoom, states } from "../../src/app/waiting-room";
 const people = [
   ["Ada", 5],
   ["Dami", 0],
@@ -55,23 +15,6 @@ const people = [
   ["Sade", 2],
   ["Timi", 11],
 ];
-function Lock() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <rect x="4" y="10" width="16" height="11" rx="4" />
-      <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
-    </svg>
-  );
-}
 function Room() {
   const [stage, setStage] = useState(1);
   const [host, setHost] = useState(true);
@@ -95,8 +38,6 @@ function Room() {
           : 4;
   const saved = stage >= 2 || early;
   const searching = stage === 4;
-  const canInvite = !closed && !searching && total < 12;
-  const [, pose, lead, end, description] = states[stage];
   const roster = stage === 0 ? [people[5]] : people.slice(0, total);
   function go(index) {
     setStage(index);
@@ -104,163 +45,27 @@ function Room() {
     setEarly(false);
     open("");
   }
-  function primary() {
-    if (stage === 0) open("Invite friends");
-    else if (stage === 3 && host) {
-      if (closed) go(4);
-      else open("Close entry?");
-    } else open(saved ? "Edit my reply" : "Reply privately");
-  }
-  const action =
-    stage === 0
-      ? "Invite friends"
-      : stage === 3 && host
-        ? closed
-          ? "Find a plan"
-          : "Close entry"
-        : saved
-          ? "Edit my reply"
-          : "Reply privately";
+
   return (
-    <>
-      <header>
-        <img src="/brand/peekaboo.svg" alt="Huddle" />
-        <button className="account" onClick={() => open("Your profile")}>
-          <Avatar id={host || stage === 0 ? 3 : 5} />
-          {host || stage === 0 ? "Tola" : "Ada"} <Icon name="edit" />
-        </button>
-      </header>
-      <main>
-        <aside key={stage}>
-          <SolPose pose={pose} width="254" height="254" />
-          <h1>
-            {lead}
-            <em>{end}</em>
-          </h1>
-          <p>
-            {stage === 3
-              ? !host
-                ? "The host can ask Sol to find a plan for the group."
-                : closed
-                  ? "Entry is closed. Ask Sol to find a plan for everyone."
-                  : description
-              : description}
-          </p>
-        </aside>
-        <section>
-          <div className="line">
-            <span className="tag">
-              {searching
-                ? "Planning"
-                : closed
-                  ? "Entry closed"
-                  : total === 12
-                    ? "Room full"
-                    : "Room open"}
-            </span>
-            {(host || stage === 0) && (
-              <button className="text" onClick={() => open("Room controls")}>
-                Room controls <Icon name="next" />
-              </button>
-            )}
-          </div>
-          <h2>Saturday in Lagos</h2>
-          <p className="date">
-            <Icon name="calendar" />
-            Saturday 16 January · Lagos
-          </p>
-          <div className="crew">
-            <div className="faces" aria-hidden="true">
-              {roster.slice(0, 6).map(([name, id]) => (
-                <Avatar key={name} id={id} />
-              ))}
-              {total > 6 && <span>+{total - 6}</span>}
-            </div>
-            {total > 1 ? (
-              <button className="text" onClick={() => open("Who’s here?")}>
-                {total} joined <Icon name="next" />
-              </button>
-            ) : (
-              <b>Just you for now</b>
-            )}
-          </div>
-          <div className="summary" aria-live="polite">
-            <div className="line">
-              <strong>
-                {searching
-                  ? "Looking for options"
-                  : stage === 0
-                    ? "Waiting for friends"
-                    : ready + " of " + total + " ready"}
-              </strong>
-              {searching && (
-                <div className="dots">
-                  <i />
-                  <i />
-                  <i />
-                </div>
-              )}
-            </div>
-            {total > 1 && !searching && (
-              <progress
-                aria-label="Confirmed replies"
-                value={ready}
-                max={total}
-              />
-            )}
-            <p>
-              {searching
-                ? "Results will appear here when the search finishes."
-                : stage === 0
-                  ? "You can reply before anyone else joins."
-                  : stage === 3
-                    ? "Everyone has replied. Attendance comes later."
-                    : "The count updates every 15 seconds. Your answers stay private."}
-            </p>
-          </div>
-          {saved && (
-            <p className="receipt">
-              <Lock />
-              Your private reply is saved.
-            </p>
-          )}
-          {!searching && (
-            <button className="primary" onClick={primary}>
-              {action === "Reply privately" ? (
-                <Lock />
-              ) : (
-                <Icon
-                  name={
-                    stage === 0
-                      ? "join"
-                      : action === "Edit my reply"
-                        ? "edit"
-                        : "plan"
-                  }
-                />
-              )}
-              {action}
-            </button>
-          )}
-          {stage === 0 && (
-            <button
-              className="secondary"
-              onClick={() => open(saved ? "Edit my reply" : "Reply privately")}
-            >
-              {saved ? "Edit my reply" : "Reply privately"}
-            </button>
-          )}
-          {stage !== 0 && canInvite && (
-            <button
-              className="secondary"
-              onClick={() => open("Invite friends")}
-            >
-              <Icon name="join" />
-              Invite friends
-            </button>
-          )}
-        </section>
-      </main>
+    <div className="waiting">
+      <WaitingRoom
+        name={host || stage === 0 ? "Tola" : "Ada"}
+        avatar={host || stage === 0 ? 3 : 5}
+        host={host || stage === 0}
+        title="Saturday in Lagos"
+        date="Saturday 16 January · Lagos"
+        roster={roster}
+        ready={ready}
+        saved={saved}
+        searching={searching}
+        closed={closed}
+        onInvite={() => open("Invite friends")}
+        onReply={() => open(saved ? "Edit my reply" : "Reply privately")}
+        onPlan={() => go(4)}
+        onClose={() => open("Close entry?")}
+        onProfile={() => open("Your profile")}
+        onControls={() => open("Room controls")}
+      />
       <footer>
         <b>Design preview · Sample data</b>
         <select
@@ -295,16 +100,7 @@ function Room() {
       </footer>
       <dialog ref={dialog} onCancel={() => open("")} aria-labelledby="sheet">
         <h2 id="sheet">{mode}</h2>
-        {mode === "Who’s here?" ? (
-          <div className="roster">
-            {roster.map(([name, id]) => (
-              <div key={name}>
-                <Avatar id={id} />
-                {name}
-              </div>
-            ))}
-          </div>
-        ) : mode === "Room controls" ? (
+        {mode === "Room controls" ? (
           <>
             <p>
               {total} {total === 1 ? "person" : "people"} joined · {ready} ready
@@ -370,7 +166,7 @@ function Room() {
           Back to room
         </button>
       </dialog>
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")).render(<Room />);

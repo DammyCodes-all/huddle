@@ -1,4 +1,4 @@
-# Waiting room · Phase 4.3 draft
+# Waiting room · Phase 4.3
 
 Run from the repository root after installing dependencies. Use a dedicated output directory.
 
@@ -11,4 +11,4 @@ Open `http://127.0.0.1:3112/waiting.html`. With Playwright installed, run `pytho
 
 Use the sample controls below the room to review five stages as a host or guest. The first arrival is the host. Try the full room, inspect the roster, confirm a sample reply and check the unchanged shared count. In Ready, close entry and request a plan. All state stays in memory. These actions never create a room, contact friends or start a real search.
 
-For integration, use the authenticated room roster and the published progress snapshot. Keep reply confirmation personal. Show search activity only while the server reports an active search. Include reconnection, failure, frozen rounds and actual deadlines before replacing the current room.
+The sample and the app share [WaitingRoom](../../src/app/waiting-room.tsx). The app reads real membership and published progress through the authenticated room subscription.
