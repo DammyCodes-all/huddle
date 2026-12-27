@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, forwarding disabled and live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-26T14:40:02Z
+- **Last updated:** 2026-12-27T06:34:54Z
 
 ## Partner evidence
 
@@ -91,3 +91,17 @@ Added optional voice drafts and on-demand local question playback ([#10](https:/
 Extended the planner to up to three stops, private return-trip estimates, bounded Firecrawl source checks, pagination and seven optional Mastra discovery tools ([#11](https://github.com/DammyCodes-all/huddle/pull/11), [#12](https://github.com/DammyCodes-all/huddle/pull/12)). In a hosted synthetic five-city paired comparison with Firecrawl disabled, both rule and agent modes produced five options across four cities; the agent added 11 model calls (59.43 s versus 47.47 s combined elapsed time). The #12 checks reported 85 tests. Keep the agent opt-in; meal totals, last admission, closures, accessibility and variable fares still require live per-outing verification (`src/server/researchAgent.ts`, `src/server/itineraries.ts`, `src/server/venueSite.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
 
 Replaced the temporary welcome with mobile-first onboarding, city and currency selection, a destination-local calendar, and accessible touch/keyboard interaction with reduced motion ([#13](https://github.com/DammyCodes-all/huddle/pull/13)). Local Chromium checks intercepted room creation; live Badagry and Ojo lookups returned Africa/Lagos and NGN. No hosted room writes from the onboarding checks, physical-phone end-to-end check, production deployment or event submission (`src/app/welcome.tsx`, `src/app/country-picker.tsx`, `src/app/destination.tsx`, `scripts/check-welcome.py`).
+
+### 2026-12-27 - working tree
+
+Merged venue text checks for meal packages and last entry, plus private fare ceilings and wheelchair journey checks ([#15](https://github.com/DammyCodes-all/huddle/pull/15), `src/server/venueText.ts`, `src/server/travel.ts`).
+
+Verified a shared idea with separate synthetic host and guest cookies against local Convex. The room sorts names to avoid revealing join order. The guest API checks the outing date in the destination time zone. The guest’s availability and budget stayed private and a signed-out request was denied (`convex/guests.ts`, `src/app/api/guest/route.ts`, `scripts/check-shared-idea.mjs`). Local checks and the production build passed.
+
+Connected proposal titles to the search revision and limited suggestions to matching activities or venue names (`convex/planning.ts`, `src/server/proposal.ts`, `src/server/itineraries.ts`). Chromium verified the two creation paths with simulated guest responses. Planner tests used simulated listings and routes to check exact names, meal times and private limits (`scripts/check-welcome.py`, `tests/planning.test.ts`). Live venue coverage for proposals remains unverified.
+
+Added an editable host preview before room creation on both paths (`src/app/room-preview.tsx`, `src/app/room.tsx`). Chromium checked long titles, date display, keyboard and touch interactions and failed requests (`scripts/check-welcome.py`). A separate local Convex run with simulated city lookup created one synthetic room per path after confirmation. Physical devices and hosted room creation remain untested for this screen.
+
+Added the invitation postcard, six animated Sol entrances and a reduced-motion fallback (`src/app/invitation.tsx`, `assets/brand/poses.mjs`, `src/app/sol-pose.tsx`). Chromium checked both creation paths with local Convex, simulated city and clipboard responses, and a return to the room without replaying the celebration (`scripts/check-invitation.py`). The test inspected the WhatsApp URL without sending a message.
+
+Connected guest check-in, twelve custom avatars, profile edits, one-use device transfer and host controls to local Convex (`src/app/check-in.tsx`, `convex/guests.ts`). Chromium verified separate sessions, a throttled 320px guest viewport, deadline edits, entry closure and rejected recovery replay (`scripts/check-entry.py`). A simulated clock verified explicit deadline continuation with a nonresponding host and separate private costs (`tests/planning.test.ts`). Physical phones and hosted verification remain open.

@@ -80,11 +80,16 @@ export async function verify(
     deny();
   return { credential, room, member };
 }
+function checkedAvatar(id: number) {
+  if (!Number.isInteger(id) || id < 0 || id >= 12) deny();
+  return id;
+}
 async function addMember(
   ctx: MutationCtx,
   room: Doc<"rooms">,
   name: string,
   role: "host" | "guest",
+  avatar?: number,
 ) {
   const roomId = room._id;
   await scheduleProgress(ctx, room);
@@ -92,6 +97,7 @@ async function addMember(
     roomId,
     name: clean(name, 40),
     role,
+    ...(avatar === undefined ? {} : { avatar: checkedAvatar(avatar) }),
     active: true,
   });
   const session = mint(),
@@ -107,10 +113,12 @@ export const create = mutation({
   args: {
     name: v.string(),
     title: v.optional(v.string()),
+    isIdea: v.optional(v.boolean()),
     destination: v.optional(destination),
   },
   returns: v.object({ ...auth, expiresAt: v.number(), invite: v.string() }),
-  handler: async (ctx, { name, title, destination }) => {
+  handler: async (ctx, { name, title, destination, isIdea }) => {
+    if (isIdea && (!title || !destination)) deny();
     if (destination) {
       const { city, country, currency, digits, zone, day, lat, lon } =
         destination;
@@ -132,6 +140,7 @@ export const create = mutation({
     const invite = mint();
     const roomId = await ctx.db.insert("rooms", {
       ...(destination ? { destination } : {}),
+      ...(isIdea ? { isIdea } : {}),
       title: clean(title ?? "Our day out", 48),
       inviteHash: await digest("invite", invite),
       phase: "collecting",
@@ -144,27 +153,30 @@ export const create = mutation({
   },
 });
 export const join = mutation({
-  args: { name: v.string(), invite: v.string(), roomId: v.id("rooms") },
+  args: {
+    avatar: v.optional(v.number()),
+    name: v.string(),
+    invite: v.string(),
+    roomId: v.id("rooms"),
+  },
   returns: sessionResult,
-  handler: async (ctx, { name, invite, roomId }) => {
+  handler: async (ctx, { name, invite, roomId, avatar }) => {
     const room = await ctx.db.get(roomId);
-    if (
-      !room?.entryOpen ||
-      room.phase !== "collecting" ||
-      room.inviteHash !== (await digest("invite", invite))
-    )
-      deny();
+    if (!room || room.inviteHash !== (await digest("invite", invite))) deny();
+    if (!room.entryOpen || room.phase !== "collecting")
+      throw new ConvexError("Entry closed");
     const members = await ctx.db
       .query("members")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(12);
-    if (members.length >= 12) deny();
-    return addMember(ctx, room, name, "guest");
+    if (members.length >= 12) throw new ConvexError("Room full");
+    return addMember(ctx, room, name, "guest", avatar);
   },
 });
 export const resume = query({
   args: auth,
   returns: v.object({
+    avatar: v.optional(v.number()),
     name: v.string(),
     role: v.union(v.literal("host"), v.literal("guest")),
     phase: v.string(),
@@ -182,6 +194,7 @@ export const resume = query({
       .unique();
     return {
       name: member.name,
+      ...(member.avatar === undefined ? {} : { avatar: member.avatar }),
       role: member.role,
       phase: room.phase,
       round: room.round,
@@ -248,6 +261,9 @@ export const watch = query({
       ...sharedFields,
       title: v.string(),
       names: v.array(v.string()),
+      avatars: v.array(v.number()),
+      deadline: v.optional(v.number()),
+      frozenCount: v.optional(v.number()),
     }),
   ),
   handler: async (ctx, { roomId, viewer }) => {
@@ -265,10 +281,19 @@ export const watch = query({
       .query("members")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(12);
+    const roster = members
+      .filter((m) => m.active)
+      .map((m) => ({ name: m.name, avatar: m.avatar ?? 0 }))
+      .sort((a, b) =>
+        a.name < b.name ? -1 : a.name > b.name ? 1 : a.avatar - b.avatar,
+      );
     return {
       ...(await readSnapshot(ctx, room)),
       title: room.title ?? "Our day out",
-      names: members.filter((m) => m.active).map((m) => m.name),
+      names: roster.map((m) => m.name),
+      avatars: roster.map((m) => m.avatar),
+      ...(room.deadline ? { deadline: room.deadline } : {}),
+      ...(room.respondents ? { frozenCount: room.respondents.length } : {}),
     };
   },
 });
@@ -282,7 +307,8 @@ export const beginTurn = internalMutation({
   },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, args) => {
-    const { credential } = await verify(ctx, args);
+    const { credential, room } = await verify(ctx, args);
+    if (room.respondents) deny();
     if (
       args.voice &&
       credential.lastVoice !== undefined &&
@@ -329,6 +355,7 @@ export const save = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { room, member, credential } = await verify(ctx, args);
+    if (room.respondents) deny();
     await ctx.db.patch(credential._id, {
       turnVersion: (credential.turnVersion ?? 0) + 1,
       pendingTurn: undefined,
@@ -435,6 +462,81 @@ export const save = mutation({
         revision,
       });
     }
+    return null;
+  },
+});
+export const profile = mutation({
+  args: { ...access, name: v.string(), avatar: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { member } = await verify(ctx, args);
+    await ctx.db.patch(member._id, {
+      name: clean(args.name, 40),
+      avatar: checkedAvatar(args.avatar),
+    });
+    return null;
+  },
+});
+export const deadline = mutation({
+  args: { ...access, deadline: v.union(v.number(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    if (member.role !== "host" || room.respondents || !room.destination) deny();
+    const value = args.deadline;
+    // The API resolves the exact local midnight. Bound even direct calls by UTC-12.
+    if (
+      value !== null &&
+      (!Number.isSafeInteger(value) ||
+        value <= Date.now() ||
+        value >= Date.parse(room.destination.day) + 12 * 3600000)
+    )
+      deny();
+    await ctx.db.patch(room._id, { deadline: value ?? undefined });
+    return null;
+  },
+});
+export const freeze = mutation({
+  args: { ...access, count: v.number(), deadline: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    if (
+      member.role !== "host" ||
+      room.respondents ||
+      !room.destination ||
+      !room.deadline ||
+      room.deadline !== args.deadline ||
+      room.deadline > Date.now() ||
+      args.count < 2
+    )
+      deny();
+    const snapshot = await ctx.db
+      .query("snapshots")
+      .withIndex("by_room_round", (q) =>
+        q.eq("roomId", room._id).eq("round", room.round),
+      )
+      .unique();
+    if (snapshot?.ready !== args.count) deny();
+    const members = (
+      await ctx.db
+        .query("members")
+        .withIndex("by_room", (q) => q.eq("roomId", room._id))
+        .take(12)
+    ).filter((m) => m.active);
+    const respondents = [];
+    for (const m of members) {
+      const row = await ctx.db
+        .query("privateReplies")
+        .withIndex("by_member_round", (q) =>
+          q.eq("memberId", m._id).eq("round", room.round),
+        )
+        .unique();
+      if (row?.answer.trip) respondents.push(m._id);
+    }
+    if (respondents.length !== args.count || members.length !== snapshot.total)
+      deny();
+    await ctx.db.patch(room._id, { entryOpen: false, respondents });
     return null;
   },
 });

@@ -1,4 +1,7 @@
 "use client";
+import { CheckIn, deadlineText } from "./check-in";
+import { Avatar } from "./avatars";
+import { SolPose } from "./sol-pose";
 import {
   useEffect,
   useRef,
@@ -18,6 +21,8 @@ import {
   type Category,
 } from "../details";
 import { Destination, localDay } from "./destination";
+import { Invitation, whatsapp } from "./invitation";
+import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
@@ -58,7 +63,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 type Private = FunctionReturnType<typeof api.guests.resume>;
 type Access = FunctionReturnType<typeof api.guests.connect>;
 type Invite = { roomId: Id<"rooms">; invite?: string };
-type Identity = Private & Access & Invite;
+export type Identity = Private & Access & Invite;
 function fromHash(hash: string): Invite | null {
   const match = /^#room=([a-z0-9]{16,64})(?:\.([a-f0-9]{64}))?$/.exec(hash);
   return match ? { roomId: match[1] as Id<"rooms">, invite: match[2] } : null;
@@ -118,11 +123,19 @@ function Action({
 }
 
 export default function Huddle({ art }: { art: WelcomeArt }) {
+  const [screen, open] = useState<
+    "joined" | "profile" | "host" | "recovery" | "returning"
+  >();
+  const [failure, fail] = useState<"closed" | "full" | "invalid">();
   const [me, setMe] = useState<Identity>();
   const [invite, setInvite] = useState<Invite | null>(null);
   const [step, setStep] = useState<Entry>("welcome");
   const [day, setDay] = useState("");
   const [city, setCity] = useState<Location & { region?: string }>();
+  const [preview, setPreview] = useState(false);
+  const [hostName, setHostName] = useState("");
+  const [outingTitle, setOutingTitle] = useState("");
+  const titleInput = useRef<HTMLInputElement>(null);
   const join = step === "join";
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -131,11 +144,18 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   useEffect(() => {
     let current = true;
     const link = fromHash(location.hash);
+    if (!link && location.hash.startsWith("#room=")) {
+      setStep("join");
+      fail("invalid");
+    }
     if (link) {
       setLoading(true);
       resume(link)
         .then((m) => {
-          if (current) setMe(m);
+          if (current) {
+            setMe(m);
+            if (m.role === "guest") open("returning");
+          }
         })
         .catch((e) => {
           if (!current) return;
@@ -159,10 +179,21 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
     e.preventDefault();
     setError("");
     const form = new FormData(e.currentTarget);
-    const name = String(form.get("name")).trim();
-    const title = String(form.get("title") ?? "").trim();
+    if (pending) return;
+    const name = preview ? hostName : String(form.get("name") ?? "").trim();
+    const title = outingTitle.trim();
     if (!name || (!join && !title))
       return setError("Please fill in each field.");
+    if (!join) {
+      if (!city) return setError("Choose an outing city.");
+      if (!day || day < localDay(city.zone))
+        return setError("Pick today or a later date.");
+      if (!preview) {
+        setHostName(name);
+        setPreview(true);
+        return;
+      }
+    }
     setPending(true);
     try {
       let link = invite;
@@ -178,21 +209,34 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
             return setError("Paste the full room invitation from your friend.");
         }
         try {
-          await send("join", { ...link, name });
+          await send("join", {
+            ...link,
+            name,
+            avatar: Number(form.get("avatar")),
+          });
+          open("joined");
         } catch (e) {
+          if (e instanceof RequestError && [410, 422, 403].includes(e.status))
+            return fail(
+              e.status === 410
+                ? "closed"
+                : e.status === 422
+                  ? "full"
+                  : "invalid",
+            );
           if (!(e instanceof RequestError && e.status === 409)) throw e;
+          open("returning");
         }
-      } else {
-        if (!city) return setError("Choose an outing city.");
-        if (!day || day < localDay(city.zone))
-          return setError("Pick today or a later date.");
+      } else if (city) {
         const { region: _region, ...place } = city;
         link = await send<Invite>("create", {
           name,
           title,
+          isIdea: step === "idea",
           destination: { ...place, day, stops: 1 },
         });
       }
+      if (!link) return;
       history.replaceState(null, "", invitation(link));
       setMe(await resume(link));
     } catch (e) {
@@ -201,6 +245,50 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setPending(false);
     }
   }
+  // Only this tab's successful creation has a preview. Restored sessions and
+  // guests bypass the celebration, even if the invitation is still open.
+  if (me && preview && me.role === "host" && me.invite)
+    return <CreatedRoom me={me} enter={() => setPreview(false)} />;
+  if (!me && !loading && preview && city)
+    return (
+      <RoomPreview
+        art={art}
+        city={city}
+        title={outingTitle.trim()}
+        day={day}
+        pending={pending}
+        error={error}
+        create={enter}
+        edit={() => {
+          setError("");
+          setPreview(false);
+          requestAnimationFrame(() => titleInput.current?.focus());
+        }}
+      />
+    );
+  if (!me && !loading && join)
+    return (
+      <CheckIn
+        failure={failure}
+        send={send}
+        enter={enter}
+        manual={!invite?.invite}
+        pending={pending}
+        error={error}
+        back={() => location.assign("/")}
+      />
+    );
+  if (me && screen)
+    return (
+      <CheckIn
+        key={me.viewer}
+        me={me}
+        screen={screen}
+        send={send}
+        update={(profile) => setMe({ ...me, ...profile })}
+        back={() => open(undefined)}
+      />
+    );
   if (!me && !loading)
     return (
       <Welcome
@@ -209,6 +297,8 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         pending={pending}
         choose={(next) => {
           setStep(next);
+          setHostName("");
+          setOutingTitle("");
           setDay("");
           setError("");
           setCity(undefined);
@@ -225,6 +315,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                   <Icon name="person" />
                   <input
                     name="name"
+                    defaultValue={hostName}
                     required
                     maxLength={40}
                     placeholder="e.g. Tobi"
@@ -232,66 +323,52 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                   />
                 </div>
               </label>
-              {join ? (
-                !invite?.invite && (
-                  <label>
-                    Invite link
-                    <div className={s.field}>
-                      <Icon name="link" />
-                      <input
-                        name="link"
-                        required
-                        placeholder="Paste room link"
-                        autoComplete="off"
-                      />
-                    </div>
-                  </label>
-                )
-              ) : (
-                <label>
-                  {step === "idea" ? "Your outing idea" : "Outing name"}
-                  <div className={s.field}>
-                    <Icon name="group" />
-                    <input
-                      required
-                      name="title"
-                      placeholder={
-                        step === "idea"
-                          ? "e.g. Picnic by the lagoon"
-                          : "e.g. Saturday plans"
-                      }
-                      maxLength={48}
-                    />
-                  </div>
-                </label>
-              )}
+              <label>
+                {step === "idea" ? "Your outing idea" : "Outing name"}
+                <div className={s.field}>
+                  <Icon name="group" />
+                  <input
+                    required
+                    name="title"
+                    ref={titleInput}
+                    value={outingTitle}
+                    onChange={(e) => setOutingTitle(e.target.value)}
+                    aria-describedby="title-count"
+                    placeholder={
+                      step === "idea"
+                        ? "e.g. Picnic or Dinner at Terra Kulture"
+                        : "e.g. Saturday plans"
+                    }
+                    maxLength={48}
+                  />
+                </div>
+                <span id="title-count" aria-hidden="true" className={w.counter}>
+                  {outingTitle.length} / 48 characters
+                </span>
+              </label>
 
-              {!join && (
-                <>
-                  {city ? (
-                    <Destination
-                      city={city}
-                      day={day}
-                      select={(value) => {
-                        setDay(value);
-                        setError("");
-                      }}
-                      change={() => {
-                        setCity(undefined);
-                        setDay("");
-                        setError("");
-                      }}
-                    />
-                  ) : (
-                    <FindArea onPick={setCity} />
-                  )}
-                </>
+              {city ? (
+                <Destination
+                  city={city}
+                  day={day}
+                  select={(value) => {
+                    setDay(value);
+                    setError("");
+                  }}
+                  change={() => {
+                    setCity(undefined);
+                    setDay("");
+                    setError("");
+                  }}
+                />
+              ) : (
+                <FindArea onPick={setCity} />
               )}
             </fieldset>
             {error && <p role="alert">{error}</p>}
-            {(join || city) && (
-              <button type="submit" disabled={pending || (!join && !day)}>
-                {pending ? "One moment…" : join ? "Join room" : "Create room"}
+            {city && (
+              <button type="submit" disabled={pending || !day}>
+                {pending ? "One moment…" : "Preview room"}
               </button>
             )}
           </form>
@@ -324,7 +401,12 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
 
         <section className={s.panel} aria-label="Huddle room">
           {me ? (
-            <Room key={me.viewer} me={me} />
+            <Room
+              key={me.viewer}
+              me={me}
+              open={open}
+              setSaved={(answer) => setMe({ ...me, answer })}
+            />
           ) : (
             <p role="status">Opening your room…</p>
           )}
@@ -346,6 +428,39 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         </button>
       </dialog>
     </main>
+  );
+}
+
+function CreatedRoom({ me, enter }: { me: Identity; enter: () => void }) {
+  const data = useQuery(api.guests.watch, {
+    roomId: me.roomId,
+    viewer: me.viewer,
+  });
+  const { isWebSocketConnected } = useConvexConnectionState();
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, me.expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [me.expiresAt]);
+  const notice =
+    expired || data === null
+      ? "Session ended."
+      : !isWebSocketConnected || !data
+        ? "Connecting to Huddle…"
+        : !data.entryOpen || data.phase !== "collecting"
+          ? "Entry is closed."
+          : data.names.length >= 12
+            ? "The room is full."
+            : "";
+  return (
+    <Invitation
+      link={notice ? undefined : invitation(me)}
+      notice={notice}
+      enter={enter}
+    />
   );
 }
 
@@ -434,7 +549,15 @@ function PrivateCost({
   );
 }
 
-function Room({ me }: { me: Identity }) {
+function Room({
+  me,
+  open,
+  setSaved,
+}: {
+  me: Identity;
+  open: (screen: "profile" | "host" | "recovery") => void;
+  setSaved: (answer: Identity["answer"]) => void;
+}) {
   const { roomId, viewer } = me;
   const data = useQuery(api.guests.watch, { roomId, viewer });
   const { isWebSocketConnected } = useConvexConnectionState();
@@ -475,7 +598,7 @@ function Room({ me }: { me: Identity }) {
   const [maximum, setMaximum] = useState("");
   const [fare, setFare] = useState("");
   const [consent, setConsent] = useState(false);
-  const [saved, setSaved] = useState(me.answer);
+  const saved = me.answer;
   const [voiceActive, setVoiceActive] = useState(false);
   const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
@@ -486,7 +609,7 @@ function Room({ me }: { me: Identity }) {
     setHint("");
     setMessage("");
     setError("");
-    setRecovery("");
+
     setDetails(saved?.details ?? {});
     setTime(saved?.availability ?? "");
     setAmount(
@@ -596,9 +719,9 @@ function Room({ me }: { me: Identity }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const [recovery, setRecovery] = useState("");
+
   const [manual, setManual] = useState(false);
-  const [closing, setClosing] = useState(false);
+
   useEffect(() => {
     const timer = setTimeout(
       () => setExpired(true),
@@ -621,7 +744,8 @@ function Room({ me }: { me: Identity }) {
       </p>
     );
   const round = me.round;
-  const editable = data.phase === "collecting" && round === data.round;
+  const collecting = data.phase === "collecting" && round === data.round;
+  const editable = collecting && !data.frozenCount;
   const budget = flexible ? "flexible" : Number(amount);
   async function perform(task: () => Promise<void>) {
     setPending(true);
@@ -788,16 +912,23 @@ function Room({ me }: { me: Identity }) {
           <div className={s.members}>
             {data.names.map((n, i) => (
               <span key={i}>
-                <b>{Array.from(n)[0]?.toUpperCase()}</b>
-                {n}
+                <Avatar id={data.avatars[i] ?? 0} />
+                <bdi>{n}</bdi>
               </span>
             ))}
           </div>
+          {dest && data.deadline && !data.frozenCount && (
+            <p>Reply deadline · {deadlineText(data.deadline, dest.zone)}</p>
+          )}
           <div className={s.progress}>
-            <img width="82" src="/brand/sol-waiting.svg" alt="" />
+            <SolPose pose="waiting" width="82" />
             <div aria-live="polite">
               <strong>
-                {count} of {data.names.length} ready
+                {data.frozenCount
+                  ? "Planning with " + count + " replies"
+                  : data.progress
+                    ? count + " of " + data.names.length + " ready"
+                    : "Updating…"}
               </strong>
               <progress max={data.names.length} value={count} />
               {count === data.names.length && count > 1 && (
@@ -948,11 +1079,11 @@ function Room({ me }: { me: Identity }) {
           )}
           {dest &&
             me.role === "host" &&
-            editable &&
-            count === data.names.length &&
+            collecting &&
+            count === (data.frozenCount ?? data.names.length) &&
             count >= 2 &&
             (data.entryOpen ? (
-              <p>Close entry in Room settings to search with these replies.</p>
+              <p>Close entry in Room controls to search with these replies.</p>
             ) : (
               <button
                 className={s.primary}
@@ -977,10 +1108,7 @@ function Room({ me }: { me: Identity }) {
                   Copy invite
                 </button>
                 <a
-                  href={
-                    "https://wa.me/?text=" +
-                    encodeURIComponent("Join my Huddle! " + invitation(me))
-                  }
+                  href={whatsapp(invitation(me))}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -1015,59 +1143,17 @@ function Room({ me }: { me: Identity }) {
               Replies for this round are closed. Reopen the room for updates.
             </p>
           )}
-          <details
-            onToggle={(e) => {
-              if (!e.currentTarget.open) {
-                setRecovery("");
-                setClosing(false);
-              }
-            }}
-          >
-            <summary>Room settings</summary>
-            {me.role === "host" && editable && data.entryOpen && (
-              <button
-                className={s.text}
-                disabled={pending || data.names.length < 2}
-                onClick={() =>
-                  closing
-                    ? perform(async () => {
-                        await send("closeEntry", { roomId, round });
-                      })
-                    : setClosing(true)
-                }
-              >
-                {closing ? "Confirm closing entry" : "Close entry"}
-              </button>
-            )}
-            <button
-              className={s.text}
-              disabled={pending}
-              onClick={() =>
-                perform(async () => {
-                  const r = await send<{ link: string }>("issueRecovery", {
-                    roomId,
-                  });
-                  setRecovery(r.link);
-                })
-              }
-            >
-              Get private recovery link
+          {me.role === "host" && collecting && (
+            <button className={s.text} onClick={() => open("host")}>
+              Room controls
             </button>
-            {recovery && (
-              <>
-                <p>
-                  Keep this secret. It moves your session to another device
-                  once, within 15 minutes.
-                </p>
-                <input
-                  aria-label="Private recovery link"
-                  readOnly
-                  value={recovery}
-                  onFocus={(e) => e.target.select()}
-                />
-              </>
-            )}
-          </details>
+          )}
+          <button className={s.text} onClick={() => open("profile")}>
+            Edit my profile
+          </button>
+          <button className={s.text} onClick={() => open("recovery")}>
+            Switch devices
+          </button>
         </>
       ) : (
         <form onSubmit={next} key={step} autoComplete="off">

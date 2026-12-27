@@ -1,4 +1,5 @@
 "use client";
+import { SolPose } from "../sol-pose";
 import { useState } from "react";
 import s from "./gallery.module.css";
 
@@ -12,6 +13,10 @@ const poses = [
 ];
 const activities = ["Cinema", "Games", "Picnic", "Dinner"];
 function Art({ name, size }: { name: string; size: number }) {
+  if (name.startsWith("sol-"))
+    return (
+      <SolPose pose={name.slice(4).toLowerCase()} width={size} height={size} />
+    );
   return (
     <img
       src={`/brand/${name.toLowerCase()}.svg`}

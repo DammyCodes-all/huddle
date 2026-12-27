@@ -330,41 +330,43 @@ function ThinkingHands() {
           strokeWidth="4.5"
         />
       </g>
-      <g transform="translate(297 -4) rotate(0) scale(1 1)">
-        <ellipse
-          cx="0"
-          cy="0"
-          rx="28"
-          ry="27"
-          fill="#FFD514"
-          stroke="#101344"
-          strokeWidth="0"
-        />
-        <path
-          d="M-12 30C-12 20 -30 16 -28 -3C-26 -36 26 -37 28 -3Q29 12 12 30Z"
-          fill="#FFD514"
-          stroke="#ff8117"
-          strokeWidth="6"
-        />
-        <path
-          d="M-5 30C-4 27 -21 -10 -1 4Q19 -10 6 30"
-          fill="none"
-          stroke="#F23824"
-          strokeWidth="4"
-        />
-        <path
-          d="M-15 30H15L12 47Q0 58 -12 47Z"
-          fill="#fff"
-          stroke="#101344"
-          strokeWidth="5"
-        />
-        <path d="M-12 40H13" fill="none" stroke="#101344" strokeWidth="4" />
-        <path
-          d="M-41 -6L-56 -8M-30 -31L-37 -42M2 -44V-54M32 -31L42 -41M44 -6H56M42 17L52 23M-42 16L-50 21"
-          fill="none"
-          stroke="#FFD514"
-          strokeWidth="9"
-        />
+      <g className={w.bulb}>
+        <g transform="translate(297 -4) rotate(0) scale(1 1)">
+          <ellipse
+            cx="0"
+            cy="0"
+            rx="28"
+            ry="27"
+            fill="#FFD514"
+            stroke="#101344"
+            strokeWidth="0"
+          />
+          <path
+            d="M-12 30C-12 20 -30 16 -28 -3C-26 -36 26 -37 28 -3Q29 12 12 30Z"
+            fill="#FFD514"
+            stroke="#ff8117"
+            strokeWidth="6"
+          />
+          <path
+            d="M-5 30C-4 27 -21 -10 -1 4Q19 -10 6 30"
+            fill="none"
+            stroke="#F23824"
+            strokeWidth="4"
+          />
+          <path
+            d="M-15 30H15L12 47Q0 58 -12 47Z"
+            fill="#fff"
+            stroke="#101344"
+            strokeWidth="5"
+          />
+          <path d="M-12 40H13" fill="none" stroke="#101344" strokeWidth="4" />
+          <path
+            d="M-41 -6L-56 -8M-30 -31L-37 -42M2 -44V-54M32 -31L42 -41M44 -6H56M42 17L52 23M-42 16L-50 21"
+            fill="none"
+            stroke="#FFD514"
+            strokeWidth="9"
+          />
+        </g>
       </g>
     </g>
   );

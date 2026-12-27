@@ -28,7 +28,7 @@ Use six fictional friends for design review. Walk the same story on a phone and 
 
 Tola chooses **Plan something for us**. She chooses Lagos, sees the local currency and picks Saturday. For both open discovery and an anonymous proposal, the host selects one day during creation. Leave the activity open. Explain that the group can change the date if nothing fits. The host can create the room alone, then needs at least one other participant to match.
 
-For **I have something in mind**, collect the proposed activity privately. Preview exactly what everyone will see before sharing. Strip author details from shared data and previews. Explain that friends may still infer who suggested it, especially in a small room. Apply the same private checks and decision rules to a proposal.
+For **I have something in mind**, collect the proposed activity privately. Preview exactly what everyone will see before sharing. Strip author details from shared data and previews. Friends may still infer who suggested it in a small room. Keep the [approved host preview](design.md#host-room-preview) free of authorship disclaimers. Apply the same private checks and decision rules to a proposal.
 
 Tola shares the admission link through WhatsApp or copies it. Cancelling the share sheet returns to the same room. Tola also answers privately. Hosting gives control over entry and timing, never access to anyone else’s answers or the power to pick the winner.
 
@@ -50,7 +50,7 @@ Ada edits her availability. Until she confirms, the last saved answer stands. If
 
 With four replies from six members, show **4 of 6 ready** after the next batch. Do not mark individual faces. Anyone can explore, save a venue privately or suggest one without attribution. Show actual search activity only when it happens.
 
-Tola can close entry to new guests. Existing members can still reply. With all six ready and entry closed, Tola requests options. If an optional deadline passes with four responses, propose an explicit **Continue with 4 replies** step that freezes those respondents for this decision. Do not reveal names, infer approval from silence or offer an arbitrary subset picker. With fewer than two responses, keep gathering.
+Tola can close entry to new guests. Existing members can still reply. With all six ready and entry closed, Tola requests options. If an optional deadline passes with four responses, offer an explicit **Continue with 4 replies** step that freezes those respondents for this decision. Do not reveal names, infer approval from silence or offer an arbitrary subset picker. With fewer than two responses, keep gathering.
 
 ### 5. Sol offers a feasible outing · 4.6–4.7 · D02, D04, D08, D13
 
@@ -103,9 +103,9 @@ Use the [responsive checks](design.md#responsive-design) across widths. Inspect 
 
 | Existing foundation | Work to plan before promising the flow |
 | --- | --- |
-| [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Avatar customisation, anonymous proposals, deadlines, roster changes and late admission after confirmation |
+| [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Roster changes and late admission after confirmation |
 | [Room UI](../src/app/room.tsx) and [voice](voice.md) | Bring Sol’s original draft flow and dated trip fields together without assuming Lagos time or naira. Live voice checks remain deferred |
-| [Planning request](../convex/planning.ts) | Currently requires a dated destination, closed entry and trip replies from every active member. Add explicit respondent eligibility before enabling deadline continuation |
+| [Planning request](../convex/planning.ts) | Carry the frozen respondent set into voting and start a new round on reopening |
 | [Discovery](discovery.md) | Separate personal saves from published suggestions, verify provider coverage and keep map and list equivalent |
 | [Room schema](../convex/schema.ts) and [decision rules](decisions.md) | Implement agreement rounds, voting, ties, versioned invitation and private RSVP transitions server-side before enabling them in the UI |
 

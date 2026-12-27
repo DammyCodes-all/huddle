@@ -30,6 +30,41 @@ Welcome subtitle · “Bring your favourite people together and let Sol find som
 
 Keep availability, budget and follow-ups in one private thread. Give Sol a fixed space above scrolling messages without a navbar or Peekaboo logo. Keep Sol visible as a character throughout. Animate the eyes, gaze, smile and posture for listening, considering a reply and acknowledging confirmation. Keep idle motion gentle. While thinking, Sol glances up toward three small dots above the head. Clear them and nod as the reply appears. Skip the motion when reduced motion is enabled. Keep the larger full-body poses for welcome and reveal. Respect reduced motion. Avoid reactions that judge an amount or a refusal. Keep “Only you” visible. Ask about the ride home in the budget prompt and clarify firm versus approximate in context. Offer quick replies alongside typed and optional voice input. Let people edit before confirming without sending them to a separate budget page.
 
+## Host room preview
+
+**Approved for Phase 4.2** · [Phone](../prototypes/room-preview/Host-390.png) · [Desktop](../prototypes/room-preview/Host-1280.png) · [Interactive reference](../prototypes/room-preview/index.html)
+
+After setup, show “Ready to invite your friends?” and “Here’s what everyone will see in the room.” Place Sol and the heading above the card on phones and to its left on desktop.
+
+- Put **Edit** beside **Room preview**. Show the full title on the pale blue ticket, then the local date and city below the dashed line. Keep **Create room** as the single yellow primary action.
+- Use the custom tilted calendar sticker for every outing. Keep the navy outline and shadow, red binding, yellow page and folded corner. The number follows the selected local day of the month. The date below provides the accessible text.
+- Wrap titles up to 48 characters, including unbroken words. Grow the card vertically. Keep the sticker visible and show the character count while editing.
+- Omit author labels and the authorship disclaimer from this card. Keep the guest message “Friends see your name and avatar. Your answers stay private.”
+
+Approval covers the host preview. The Host and Guest switch and sample data are review aids. The other screens in the reference remain drafts.
+
+## Invitation and sharing
+
+**Approved for Phase 4.2** · [Phone](../prototypes/invitation/phone.png) · [Desktop](../prototypes/invitation/desktop.png) · [Implementation](../src/app/invitation.tsx)
+
+Show the confirmation and postcard after the host creates a room. Keep the WhatsApp message generic. Display the host portion of the link on the postcard and use the full admission link for WhatsApp and copying. Offer manual selection if copying fails. Let the host go straight to the room without sharing. Reopening the room skips this screen.
+
+### Sol’s entrances
+
+Animate each full-body pose into its resting illustration. Welcome waves and swings the basket. Listening leans in and cups a hand. Waiting lifts the book. Exploring raises the binoculars. Thinking points as the bulb appears. Celebrating jumps twice, kicking out both trainers and raising both hands.
+
+Only the newly created room gets the screen-wide confetti. The bursts follow the jump and leave the controls usable. Keep the experience silent. Use static PNGs and skip the confetti for reduced motion. The original pose illustrations and their motion live in [the brand generator](../assets/brand/poses.mjs).
+
+Run `CHROMIUM=/usr/bin/chromium python3 scripts/check-invitation.py` against a production build on port 3101 connected to a local Convex development deployment. This creates two synthetic rooms and checks the handoff URL without sending a message.
+
+## Guest check-in and room controls
+
+[Approved reference](../prototypes/check-in/) · [Implementation](../src/app/check-in.tsx)
+
+Keep the name visible while choosing a face. **See all** opens the twelve custom avatars. Confirm the choice before applying it. Friends see names and avatars in the room. Show only faces in host controls with the actual joined count and a separate batched ready count. Never put readiness on an avatar or use room capacity as the expected turnout.
+
+Show deadlines in the outing city’s time zone. Ask before closing entry or locking replies. Explain that the private transfer link signs out the previous device. Keep this link separate from the group’s invitation.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

@@ -26,7 +26,9 @@ async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
       .query("members")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(13)
-  ).filter((m) => m.active);
+  ).filter(
+    (m) => m.active && (!room.respondents || room.respondents.includes(m._id)),
+  );
   if (members.length < 2 || members.length > 12) return null;
   const revisions = [],
     answers = [];
@@ -41,14 +43,27 @@ async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
     revisions.push([m._id, row.revision]);
     answers.push(row.answer);
   }
+  const proposal = room.isIdea ? room.title : undefined;
+  if (room.isIdea && !proposal) return null;
   const bytes = new TextEncoder().encode(
-    JSON.stringify([roomId, round, room.destination, revisions]),
+    JSON.stringify([
+      roomId,
+      round,
+      room.destination,
+      revisions,
+      ...(proposal ? [proposal] : []),
+    ]),
   );
   const revision = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (x) => x.toString(16).padStart(2, "0"),
   ).join("");
-  return { revision, destination: room.destination, answers };
+  return {
+    revision,
+    destination: room.destination,
+    answers,
+    ...(proposal ? { proposal } : {}),
+  };
 }
 export const request = mutation({
   args: { roomId: v.id("rooms"), session: v.string(), round: v.number() },
@@ -63,7 +78,10 @@ export const request = mutation({
         q.eq("roomId", roomId).eq("round", round),
       )
       .unique();
-    if (!snapshot || snapshot.ready !== snapshot.total)
+    if (
+      !snapshot ||
+      snapshot.ready !== (room.respondents?.length ?? snapshot.total)
+    )
       throw new ConvexError("Wait for group progress");
     const input = await participants(ctx, roomId, round);
     if (!input) throw new ConvexError("Close entry and collect replies first");
@@ -132,7 +150,12 @@ export const load = internalQuery({
   args: runArgs,
   returns: v.union(
     v.null(),
-    v.object({ revision: v.string(), destination, answers: v.array(reply) }),
+    v.object({
+      revision: v.string(),
+      destination,
+      proposal: v.optional(v.string()),
+      answers: v.array(reply),
+    }),
   ),
   handler: async (ctx, { id, revision }) =>
     (await active(ctx, id, revision))?.input ?? null,
@@ -215,7 +238,7 @@ export const mine = query({
   },
   returns: v.union(v.null(), v.array(privateCost)),
   handler: async (ctx, args) => {
-    const { member } = await verify(ctx, args);
+    const { member, room } = await verify(ctx, args);
     const run = await ctx.db
       .query("searches")
       .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
@@ -235,7 +258,10 @@ export const mine = query({
         .query("members")
         .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
         .take(13)
-    ).filter((m) => m.active);
+    ).filter(
+      (m) =>
+        m.active && (!room.respondents || room.respondents.includes(m._id)),
+    );
     const index = members.findIndex((m) => m._id === member._id);
     if (index < 0) return null;
     return run.costs.map((option) => option[index]!);

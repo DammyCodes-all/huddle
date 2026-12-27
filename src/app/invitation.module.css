@@ -1,0 +1,277 @@
+.screen * {
+  box-sizing: border-box;
+}
+.screen {
+  margin: -8px;
+  color: var(--ink);
+  background:
+    radial-gradient(#eddcbf 0.85px, transparent 1px) center/19px 19px,
+    var(--cream);
+  font: 400 17px/1.45 var(--body);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+.screen header,
+.screen main {
+  width: min(1090px, 90%);
+  margin-inline: auto;
+}
+.screen header {
+  padding: 18px 0;
+}
+.screen header img {
+  display: block;
+  width: clamp(96px, 12vw, 132px);
+  height: auto;
+}
+.screen main {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 5%;
+  margin-block: auto;
+  padding: 18px 0 32px;
+}
+.intro {
+  text-align: center;
+}
+.sol {
+  display: block;
+  object-fit: contain;
+  margin: 0 auto 16px;
+}
+.screen h1,
+.screen h2 {
+  font: 700 clamp(48px, 5vw, 66px)/0.99 var(--display);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.screen h1 em {
+  display: block;
+  font-style: normal;
+  color: var(--brand);
+}
+.screen p {
+  margin: 0;
+}
+.screen .intro p {
+  margin-top: 14px;
+  font-size: 19px;
+}
+.screen section {
+  min-width: 0;
+  background: #fffdf7;
+  color: inherit;
+  border: var(--edge);
+  border-radius: 28px;
+  box-shadow: 5px 6px var(--ink);
+  padding: 30px 32px 16px;
+  width: min(100%, 470px);
+}
+.screen h2 {
+  font-size: 33px;
+}
+.postcard {
+  position: relative;
+  background: #e9efff;
+  border: var(--edge);
+  border-radius: 18px;
+  margin: 24px 0;
+  padding: 18px 20px 14px;
+}
+.postmark {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--brand);
+  margin: 0 0 14px;
+}
+.postmark svg {
+  position: absolute;
+  width: 96px;
+  right: 9px;
+  top: -15px;
+}
+.postcard p {
+  font-size: 18px;
+  max-width: 32ch;
+  text-wrap: pretty;
+}
+.address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 13px;
+  border-top: 2px dashed #acbadf;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.screen :is(button, a, .address) svg {
+  width: 23px;
+  height: 23px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.address svg {
+  max-width: 19px;
+}
+.screen button,
+.screen a {
+  font: 700 17px/1.25 var(--body);
+  border: var(--edge);
+  border-radius: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  width: 100%;
+  color: var(--ink);
+  text-decoration: none;
+  background: white;
+  padding: 10px;
+  cursor: pointer;
+}
+.screen button:hover {
+  background: #fff4ce;
+}
+.screen .primary {
+  background: var(--sun);
+  box-shadow: var(--lift);
+  font-size: 18px;
+  min-height: 56px;
+  margin: 20px 0 16px;
+}
+.screen .primary:hover {
+  background: #ffdf50;
+}
+.screen .primary:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px var(--ink);
+}
+.screen .plain {
+  margin-top: 8px;
+  color: var(--brand);
+  background: none;
+  border: none;
+  font-size: 16px;
+}
+.screen .plain:hover {
+  background: #edf0ff;
+}
+.screen :focus-visible {
+  outline: var(--focus);
+  outline-offset: 4px;
+}
+.manual {
+  display: block;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.screen input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: var(--edge);
+  border-radius: 12px;
+  padding: 8px;
+  color: inherit;
+  font: 400 16px var(--body);
+}
+@media (max-width: 850px) {
+  .screen main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 0 0 22px;
+  }
+  .screen header {
+    padding: 12px 0;
+  }
+  .sol {
+    height: clamp(100px, 16svh, 158px);
+    width: auto;
+    margin: 0 auto 8px;
+  }
+  .screen h1 {
+    font-size: clamp(31px, 9.6vw, 46px);
+  }
+  .screen h1 em {
+    display: inline;
+  }
+  .screen .intro p {
+    font-size: 16px;
+    margin-top: 8px;
+  }
+  .screen section {
+    padding: 22px 20px 9px;
+    box-shadow: 3px 4px var(--ink);
+    border-radius: 24px;
+  }
+  .screen h2 {
+    font-size: clamp(25px, 6.8vw, 30px);
+  }
+  .postcard {
+    margin: 20px 0;
+    padding: 14px;
+  }
+  .postmark {
+    margin-bottom: 13px;
+  }
+  .postmark svg {
+    width: 78px;
+    top: -10px;
+  }
+  .postcard p,
+  .screen .primary {
+    font-size: 16px;
+  }
+  .address {
+    font-size: 14px;
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+  .screen .primary {
+    min-height: 52px;
+  }
+  .screen button {
+    min-height: 48px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 360px) {
+  .screen section {
+    padding: 18px 14px 8px;
+  }
+  .postmark svg {
+    width: 65px;
+  }
+  .address {
+    font-size: 13px;
+    gap: 6px;
+  }
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.screen h1:focus {
+  outline: none;
+}
