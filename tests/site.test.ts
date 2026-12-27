@@ -629,3 +629,145 @@ test("a non-HTML response cannot provide menu facts", async () => {
   );
   assert.equal(await reader(website, target, d), undefined);
 });
+
+test("museum navigation is not a price and date closures override ordinary hours", () => {
+  const html =
+    identity +
+    "<a>Adult learning</a><p>Free entry</p><p>Daily: 10.00–17.00 (Fridays: 20.30)</p><p>Last entry: 16.45 (Fridays: 20.15)</p><p>The Museum is closed 24–26 December.</p>";
+  assert.deepEqual(inspectPage(html, listed, d), {
+    hours: [600, 1020],
+    lastEntry: 1005,
+    admission: 0,
+  });
+  assert.equal(
+    inspectPage(html, listed, { ...d, day: "2027-12-25" }),
+    "closed",
+  );
+});
+
+test("six-person Lagos dinner includes return guarantees and never treats a menu sample as a complete bill", async () => {
+  const destination = {
+    ...d,
+    city: "Lagos",
+    country: "NG",
+    zone: "Africa/Lagos",
+    lat: target.lat,
+    lon: target.lon,
+  };
+  const answers: Input["answers"] = Array.from({ length: 6 }, (_, i) => ({
+    availability: "dinner",
+    trip: {
+      from: 1080,
+      until: 1320,
+      currency: "NGN",
+      interest: "restaurant",
+      budgetMinor: 1000000,
+      travel: {
+        mode: "drive",
+        consent: true,
+        area: "Private",
+        lat: 6.46,
+        lon: 3.4,
+        maxFareMinor: i ? 100000 : 150000,
+      },
+    },
+  }));
+  const properties = {
+    name: target.name,
+    lat: target.lat,
+    lon: target.lon,
+    place_id: "123",
+    country_code: "ng",
+    categories: ["catering.restaurant"],
+    datasource: { raw: { website, osm_type: "n", osm_id: 41 } },
+  };
+  const run = async (text: string) => {
+    const costs: import("../src/server/itineraries.ts").Cost[][] = [];
+    const options = await discover(
+      { answers, destination, revision: "dinner" },
+      {
+        GEOAPIFY_API_KEY: "test",
+        OPENROUTESERVICE_API_KEY: "test",
+        FIRECRAWL_API_KEY: "test",
+      },
+      async () => true,
+      async (url) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("credit-usage")) return credits(10);
+        if (path.endsWith("scrape"))
+          return Response.json({
+            success: true,
+            data: {
+              rawHtml:
+                page({
+                  ...venue,
+                  offers: undefined,
+                  openingHoursSpecification: undefined,
+                  openingHours: "24/7",
+                }) +
+                "<p>" +
+                text +
+                "</p>",
+              metadata: { sourceURL: website, statusCode: 200 },
+            },
+          });
+        if (path.startsWith("/v2/place"))
+          return Response.json({ features: [{ properties }] });
+        if (path.includes("directions"))
+          return Response.json({
+            routes: [{ summary: { duration: 600, distance: 800 } }],
+          });
+        return Response.json({
+          features: [{ properties: { time: 600, distance: 800 } }],
+        });
+      },
+      costs,
+    );
+    return { options, costs };
+  };
+  const meal = (n: string) =>
+    "Set meal per person: ₦" + n + " including all taxes and service charges";
+  const [good, over, sample, extra] = await Promise.all([
+    run(meal("7,000")),
+    run(meal("8,000")),
+    run("Set meal: ₦7,000"),
+    run(meal("7,000") + "</p><p>Booking fee: ₦100"),
+  ]);
+  assert.equal(good.options[0]?.facts?.mealTotal, true);
+  assert.equal(good.costs[0]?.length, 6);
+  assert.deepEqual(good.costs[0]?.[0], {
+    admissionMinor: 700000,
+    travelMinor: 300000,
+    ceiling: true,
+    estimated: false,
+  });
+  assert.equal(good.costs[0]?.[1]?.travelMinor, 200000);
+  assert.doesNotMatch(
+    JSON.stringify(good.options),
+    /maxFare|ceiling|Private|travelMinor/,
+  );
+  for (const rejected of [over, sample, extra])
+    assert.deepEqual(rejected.options, []);
+});
+
+test("dated, conditional and conflicting meals cannot bypass price checks", () => {
+  const food = { ...listed, activity: "restaurant" as const };
+  for (const condition of [
+    "Valid until 2026-12-31",
+    "Dinner only",
+    "Minimum of 4 guests",
+    "Supplementary charge for changes",
+    "Set menu per person: ₦9000 including VAT and service charge",
+  ]) {
+    const result = inspectPage(
+      identity +
+        "<p>Set meal per person: ₦7000 including VAT and service charge</p><p>" +
+        condition +
+        "</p>",
+      food,
+      d,
+    );
+    assert.ok(result && result !== "closed");
+    assert.notEqual(result.mealTotal, true, condition);
+  }
+});

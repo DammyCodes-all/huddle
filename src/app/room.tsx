@@ -404,12 +404,20 @@ function PrivateCost({
         <p>
           Only you can see this.
           <br />
-          Travel including home · {amount(cost.travelMinor)}
+          {cost.ceiling ? "Maximum travel" : "Travel"} including home ·{" "}
+          {amount(cost.travelMinor)}
           <br />
-          Entry and activities · {amount(cost.admissionMinor)}
+          Meals, entry and activities · {amount(cost.admissionMinor)}
           <br />
           {sum !== null && Number.isSafeInteger(sum) ? (
-            <>Total · {amount(sum)}</>
+            <>
+              {cost.ceiling
+                ? "Maximum total"
+                : cost.estimated
+                  ? "Estimated total"
+                  : "Total"}{" "}
+              · {amount(sum)}
+            </>
           ) : (
             "Total unknown"
           )}
@@ -460,9 +468,11 @@ function Room({ me }: { me: Identity }) {
   const [area, setArea] = useState<
     Pick<Location, "lat" | "lon" | "city"> & { region?: string }
   >();
-  const [mode, setMode] = useState<"walk" | "drive">("walk");
+  const [mode, setMode] = useState<"walk" | "drive" | "wheelchair">("walk");
   const [base, setBase] = useState("");
   const [km, setKm] = useState("");
+  const [minute, setMinute] = useState("");
+  const [maximum, setMaximum] = useState("");
   const [fare, setFare] = useState("");
   const [consent, setConsent] = useState(false);
   const [saved, setSaved] = useState(me.answer);
@@ -492,6 +502,15 @@ function Room({ me }: { me: Identity }) {
       setMode(old?.travel?.mode ?? "walk");
       const fixed = old?.travel?.fixedFareMinor;
       const rate = old?.travel?.rate;
+      const max = old?.travel?.maxFareMinor;
+      setMaximum(
+        max === undefined ? "" : (max / 10 ** dest.digits).toFixed(dest.digits),
+      );
+      setMinute(
+        rate?.minuteMinor
+          ? (rate.minuteMinor / 10 ** dest.digits).toFixed(dest.digits)
+          : "",
+      );
       setBase(
         rate ? (rate.baseMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
       );
@@ -647,14 +666,35 @@ function Room({ me }: { me: Identity }) {
             " or leave it blank.",
         );
       let rate;
-      if (consent && area && mode === "drive" && fare === "" && (km || base)) {
-        const kmMinor = minorUnits(km, dest),
+      const maxFareMinor =
+        consent && area && mode === "drive" && !fare && maximum
+          ? minorUnits(maximum, dest)
+          : undefined;
+      if (maxFareMinor === null || maxFareMinor === 0)
+        return setError(
+          "Enter a positive guaranteed maximum per ride or leave it blank.",
+        );
+      if (
+        consent &&
+        area &&
+        mode === "drive" &&
+        !fare &&
+        !maximum &&
+        (km || base || minute)
+      ) {
+        const kmMinor = minorUnits(km || "0", dest),
+          minuteMinor = minorUnits(minute || "0", dest),
           baseMinor = minorUnits(base || "0", dest);
-        if (!kmMinor || baseMinor === null)
+        if (
+          kmMinor === null ||
+          minuteMinor === null ||
+          (!kmMinor && !minuteMinor) ||
+          baseMinor === null
+        )
           return setError(
-            "Enter a positive per-kilometre rate and a valid starting charge.",
+            "Enter a positive distance or time rate and a valid starting charge.",
           );
-        rate = { kmMinor, baseMinor };
+        rate = { kmMinor, baseMinor, ...(minuteMinor ? { minuteMinor } : {}) };
       }
       setTrip({
         from,
@@ -667,6 +707,7 @@ function Room({ me }: { me: Identity }) {
             ? {
                 consent: true,
                 ...(rate ? { rate } : {}),
+                ...(maxFareMinor !== undefined ? { maxFareMinor } : {}),
                 ...(fixedFareMinor !== undefined ? { fixedFareMinor } : {}),
                 mode,
                 lat: area.lat,
@@ -808,16 +849,17 @@ function Room({ me }: { me: Identity }) {
                                   .{" "}
                                 </>
                               )}
-                              {visit.facts?.menuMinor !== undefined && (
-                                <>
-                                  Example menu item · {dest.currency}{" "}
-                                  {(
-                                    visit.facts.menuMinor /
-                                    10 ** dest.digits
-                                  ).toFixed(dest.digits)}
-                                  . Meal total unknown.{" "}
-                                </>
-                              )}
+                              {visit.facts?.menuMinor !== undefined &&
+                                !visit.facts.mealTotal && (
+                                  <>
+                                    Example menu item · {dest.currency}{" "}
+                                    {(
+                                      visit.facts.menuMinor /
+                                      10 ** dest.digits
+                                    ).toFixed(dest.digits)}
+                                    . Meal total unknown.{" "}
+                                  </>
+                                )}
                               {visit.facts?.lastEntry !== undefined && (
                                 <>
                                   Last entry · {clock(visit.facts.lastEntry)}
@@ -826,7 +868,10 @@ function Room({ me }: { me: Identity }) {
                               )}
                               {visit.facts?.setMealMinor !== undefined && (
                                 <>
-                                  Listed set meal · {dest.currency}{" "}
+                                  {visit.facts.mealTotal
+                                    ? "Plan includes all-in set meal"
+                                    : "Listed set meal"}{" "}
+                                  · {dest.currency}{" "}
                                   {(
                                     visit.facts.setMealMinor /
                                     10 ** dest.digits
@@ -1107,6 +1152,8 @@ function Room({ me }: { me: Identity }) {
                     onClick={() => {
                       setArea(undefined);
                       setFare("");
+                      setMaximum("");
+                      setMinute("");
                       setKm("");
                       setBase("");
                       setConsent(false);
@@ -1118,12 +1165,27 @@ function Room({ me }: { me: Identity }) {
                     Travel by
                     <select
                       value={mode}
-                      onChange={(e) => setMode(e.target.value as typeof mode)}
+                      onChange={(e) => {
+                        setMode(e.target.value as typeof mode);
+                        setConsent(false);
+                      }}
                     >
                       <option value="walk">Walking only, no paid legs</option>
+                      <option value="wheelchair">
+                        Wheelchair route, no paid legs
+                      </option>
                       <option value="drive">Driving</option>
                     </select>
                   </label>
+                  {mode === "wheelchair" && (
+                    <p>
+                      Coverage is limited. If route restrictions or a step-free
+                      entrance cannot be checked, Huddle may return no plan.
+                      OpenRouteService checks each direction for wheelchair
+                      routing. Geoapify estimates walking time. Check lifts,
+                      kerbs and temporary obstructions before leaving.
+                    </p>
+                  )}
                   {mode === "drive" && (
                     <label>
                       Confirmed flat fare per ride ({dest.currency}, optional)
@@ -1137,6 +1199,19 @@ function Room({ me }: { me: Identity }) {
                     </label>
                   )}
                   {mode === "drive" && !fare && (
+                    <label>
+                      Guaranteed maximum per ride ({dest.currency}, optional)
+                      <input
+                        inputMode="decimal"
+                        value={maximum}
+                        onChange={(e) => setMaximum(e.target.value)}
+                      />
+                      Only use a provider-guaranteed ceiling covering all
+                      charges on every ride, including the trip home. Leave
+                      blank for estimates.
+                    </label>
+                  )}
+                  {mode === "drive" && !fare && !maximum && (
                     <>
                       <label>
                         Estimated rate per km ({dest.currency}, optional)
@@ -1144,6 +1219,14 @@ function Room({ me }: { me: Identity }) {
                           inputMode="decimal"
                           value={km}
                           onChange={(e) => setKm(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Estimated rate per minute ({dest.currency}, optional)
+                        <input
+                          inputMode="decimal"
+                          value={minute}
+                          onChange={(e) => setMinute(e.target.value)}
                         />
                       </label>
                       <label>
@@ -1155,8 +1238,8 @@ function Room({ me }: { me: Identity }) {
                         />
                       </label>
                       <p>
-                        These rates give you a private estimate. Variable fares
-                        cannot qualify for a firm budget.
+                        These rates give you a private estimate. An estimate
+                        alone cannot qualify for a firm budget.
                       </p>
                     </>
                   )}
@@ -1360,6 +1443,26 @@ function Room({ me }: { me: Identity }) {
                         dest.digits,
                       )}{" "}
                       per km
+                      {trip.travel.rate.minuteMinor
+                        ? " plus " +
+                          dest.currency +
+                          " " +
+                          (
+                            trip.travel.rate.minuteMinor /
+                            10 ** dest.digits
+                          ).toFixed(dest.digits) +
+                          " per minute"
+                        : ""}
+                    </>
+                  )}
+                  {trip.travel?.maxFareMinor !== undefined && (
+                    <>
+                      {" "}
+                      · Guaranteed maximum {dest.currency}{" "}
+                      {(trip.travel.maxFareMinor / 10 ** dest.digits).toFixed(
+                        dest.digits,
+                      )}{" "}
+                      per ride including home
                     </>
                   )}
                   {trip.travel?.fixedFareMinor !== undefined && (

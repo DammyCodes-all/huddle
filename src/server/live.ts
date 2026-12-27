@@ -297,7 +297,7 @@ export async function places(
 export async function journey(
   from: Point,
   to: Point,
-  mode: "walk" | "drive",
+  mode: "walk" | "drive" | "wheelchair",
   key?: string,
   request: typeof fetch = fetch,
   provider: "geoapify" | "ors" = "geoapify",
@@ -306,7 +306,12 @@ export async function journey(
   if (!point.safeParse(from).success || !point.safeParse(to).success)
     return { status: "invalid" };
   if (provider === "ors") {
-    const profile = mode === "walk" ? "foot-walking" : "driving-car";
+    const profile =
+      mode === "wheelchair"
+        ? "wheelchair"
+        : mode === "walk"
+          ? "foot-walking"
+          : "driving-car";
     const url = new URL(
       "https://api.heigit.org/openrouteservice/v2/directions/" + profile,
     );
@@ -317,6 +322,7 @@ export async function journey(
         routes: z
           .array(
             z.object({
+              warnings: z.array(z.unknown()).optional(),
               summary: z.object({
                 duration: route.shape.time,
                 distance: route.shape.distance,
@@ -332,12 +338,30 @@ export async function journey(
             [from.lon, from.lat],
             [to.lon, to.lat],
           ],
+          ...(mode === "wheelchair"
+            ? {
+                radiuses: [25, 25],
+                options: {
+                  avoid_features: ["steps"],
+                  profile_params: {
+                    restrictions: {
+                      maximum_incline: 6,
+                      maximum_sloped_kerb: 0.03,
+                      minimum_width: 1,
+                    },
+                  },
+                },
+              }
+            : {}),
           instructions: false,
           geometry: false,
         }),
       },
     );
     if (res.status !== "ok") return res;
+    // Missing restrictions, skipped segments or other warnings are not an access check.
+    if (mode === "wheelchair" && res.value.routes[0]?.warnings?.length)
+      return { status: "unavailable" };
     const leg = res.value.routes[0]?.summary;
     return leg
       ? {
@@ -350,6 +374,7 @@ export async function journey(
         }
       : { status: "empty" };
   }
+  if (mode === "wheelchair") return { status: "configuration" };
   const url = new URL("https://api.geoapify.com/v1/routing");
   url.search = new URLSearchParams({
     waypoints: from.lat + "," + from.lon + "|" + to.lat + "," + to.lon,

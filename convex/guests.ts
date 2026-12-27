@@ -349,7 +349,8 @@ export const save = mutation({
       )
         deny();
       if (trip.travel) {
-        const { lat, lon, area, fixedFareMinor, mode, rate } = trip.travel;
+        const { lat, lon, area, fixedFareMinor, maxFareMinor, mode, rate } =
+          trip.travel;
         if (
           rate &&
           (mode !== "drive" ||
@@ -357,7 +358,19 @@ export const save = mutation({
             !Number.isSafeInteger(rate.baseMinor) ||
             !Number.isSafeInteger(rate.kmMinor) ||
             rate.baseMinor < 0 ||
-            rate.kmMinor <= 0)
+            rate.kmMinor < 0 ||
+            !Number.isSafeInteger(rate.minuteMinor ?? 0) ||
+            (rate.minuteMinor ?? 0) < 0 ||
+            (!rate.kmMinor && !rate.minuteMinor))
+        )
+          deny();
+        if (
+          maxFareMinor !== undefined &&
+          (rate !== undefined ||
+            mode !== "drive" ||
+            fixedFareMinor !== undefined ||
+            !Number.isSafeInteger(maxFareMinor) ||
+            maxFareMinor <= 0)
         )
           deny();
         if (

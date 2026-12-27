@@ -34,10 +34,19 @@ export const trip = v.object({
       lon: v.number(),
       area: v.string(),
       rate: v.optional(
-        v.object({ baseMinor: v.number(), kmMinor: v.number() }),
+        v.object({
+          baseMinor: v.number(),
+          kmMinor: v.number(),
+          minuteMinor: v.optional(v.number()),
+        }),
       ),
       fixedFareMinor: v.optional(v.number()),
-      mode: v.union(v.literal("walk"), v.literal("drive")),
+      maxFareMinor: v.optional(v.number()),
+      mode: v.union(
+        v.literal("walk"),
+        v.literal("drive"),
+        v.literal("wheelchair"),
+      ),
     }),
   ),
 });
@@ -57,6 +66,7 @@ const stop = {
       siteHours: v.optional(v.boolean()),
       lastEntry: v.optional(v.number()),
       setMealMinor: v.optional(v.number()),
+      mealTotal: v.optional(v.boolean()),
       chargeMinor: v.optional(v.number()),
       extraCharge: v.optional(v.boolean()),
       stepFree: v.optional(v.boolean()),
@@ -77,6 +87,7 @@ export const privateCost = v.object({
   travelMinor: v.union(v.number(), v.null()),
   admissionMinor: v.union(v.number(), v.null()),
   estimated: v.boolean(),
+  ceiling: v.optional(v.boolean()),
 });
 export const reveal = v.object({
   options: v.array(recommendation),

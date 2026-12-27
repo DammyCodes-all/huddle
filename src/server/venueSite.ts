@@ -34,6 +34,7 @@ export type Facts = {
   extraCharge?: boolean;
   chargeMinor?: number;
   setMeal?: number;
+  mealTotal?: boolean;
   priceConflict?: boolean;
 };
 export function siteUrl(value: unknown) {
@@ -340,6 +341,7 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
   }
   if (more.paid) facts.paid = true;
   if (more.extraCharge) facts.extraCharge = true;
+  if (more.mealTotal) facts.mealTotal = true;
   for (const key of ["admission", "chargeMinor", "setMeal"] as const) {
     if (more[key] === undefined) continue;
     if (base[key] !== undefined && base[key] !== more[key])
@@ -358,6 +360,8 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
     delete facts.menu;
     delete facts.chargeMinor;
   }
+  if (facts.priceConflict || facts.extraCharge || facts.paid || !facts.setMeal)
+    delete facts.mealTotal;
   return facts;
 }
 const foodVenue = (target: Target) =>

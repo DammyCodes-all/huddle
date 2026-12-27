@@ -111,7 +111,9 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Compare [live agent and rule-based searches](docs/discovery.md#live-agent-comparison) in five cities and check pagination against wider searches in three.
   - [x] Expand Sol to seven bounded discovery tools with group budget guidance and [repeat the live comparison](docs/discovery.md#expanded-tool-comparison).
   - [x] Read [website text and related HTML pages](docs/discovery.md#website-evidence) for menus, charges, last entry, closures and access. Verify park hours and adult admission in hosted development.
-  - [ ] Before real use, validate live per-outing coverage for meal totals, last admission, special closures, accessible routes and variable fares. Tokyo returned insufficient evidence. Unknown prices and unverified firm needs still block approval.
+  - [x] Check [all-in set meals, return fare ceilings and private time-based estimates](docs/discovery.md#phase-32-verification-on-27-december-2026). Test a six-person Lagos dinner and a hosted two-person London room.
+  - [x] Check real HTML for last entry and dated closures. Add [wheelchair route checks](tests/travel.test.ts) and reject unverified access, including a warning on the return leg.
+  - [ ] Before real use, obtain positive live evidence for a complete per-person meal, an accessible round trip and a binding variable fare maximum. [Development evidence and limitations](docs/discovery.md#phase-32-verification-on-27-december-2026).
   - [x] Connect room location selection, automatic local currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
   - [x] Bind itinerary evidence and consented private journeys to the current room revision before ranking and publication. See [planning tests](tests/planning.test.ts).

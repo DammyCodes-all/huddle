@@ -171,14 +171,32 @@ export function readText(
       (/\d[:.]\d\d/.test(raw) || /closed/i.test(raw))
     )
       continue;
-    const line = raw.replace(/[–—−]/g, "-").replace(/[.]$/, "").trim();
+    // A Friday extension never grants extra time. An earlier cutoff
+    // still restricts the window on that day.
+    const line = raw
+      .replace(
+        /^(Daily: \d{1,2}[.:]\d{2}[-–]|Last entry: )(\d{1,2}[.:]\d{2})\s+\(Fridays: (\d{1,2}[.:]\d{2})\)$/i,
+        (_, prefix: string, normal: string, friday: string) =>
+          prefix +
+          (day.dayOfWeek === 5 && (clock(friday) ?? 0) < (clock(normal) ?? 0)
+            ? friday
+            : normal),
+      )
+      .replace(/^The (?:museum|park|gallery|restaurant) is closed /i, "Closed ")
+      .replace(/[–—−]/g, "-")
+      .replace(/[.]$/, "")
+      .trim();
     if (
       /^(?:our |food |lunch |dinner )?menu$|^(?:main courses|mains|entrees)$/i.test(
         line,
       )
     )
       menu = true;
-    if (/^(?:prices|menu|admission|tickets|rates|offers?)\b/i.test(line)) {
+    if (
+      /^(?:prices|menu|set menu|set meal|prix fixe|admission|tickets|rates|offers?|valid|expires?)\b/i.test(
+        line,
+      )
+    ) {
       const until = /\b(?:until|through|expires?)[: ]+(\d{4}-\d\d-\d\d)/i.exec(
         line,
       );
@@ -278,7 +296,10 @@ export function readText(
     if (/^no accessible (?:toilets?|restrooms?)$/i.test(line))
       facts.accessibleToilet = false;
     if (
-      /\b(?:service charge|booking fee|mandatory fee|cover charge|minimum spend|compulsory charge|plus tax|excluding (?:tax|vat))\b/i.test(
+      /\b(?:service charge|booking fee|mandatory fee|cover charge|minimum spend|compulsory charge|supplementary charge|surcharge|plus tax|excluding (?:tax|vat))\b/i.test(
+        line,
+      ) &&
+      !/^(.+?) including (?:all )?(?:taxes|tax|vat) and (?:all )?service charges?$/i.test(
         line,
       ) &&
       !/^no (service charge|booking fee|cover charge)$/i.test(line)
@@ -306,7 +327,12 @@ export function readText(
       /^(?:(?:adult |standard )?(?:general admission|admission|entry fee)|adults?)[: ]+(.+)$/i.exec(
         line,
       );
-    if (!food && admission && !/^free$/i.test(admission[1]!)) {
+    if (
+      !food &&
+      admission &&
+      /[0-9₦£€$¥₵]|charge|ticket|paid/i.test(admission[1]!) &&
+      !/^free$/i.test(admission[1]!)
+    ) {
       const amount = money(
         admission[1]!.split(
           /\s+·\s+(?=(?:[A-Z]{3}|[₦£€$¥₵])\s*[\d,.]+ children\b)/,
@@ -318,6 +344,25 @@ export function readText(
       if (amount !== 0) facts.paid = true;
     }
     if (!food) continue;
+    if (
+      /\b(?:weekdays? only|weekends? only|lunch only|dinner only|subject to availability|minimum (?:of )?\d+ (?:people|guests|persons)|per table|plus (?:service|fees))\b/i.test(
+        line,
+      )
+    )
+      invalidPrice = true;
+    // A single explicit unconditional package, including mandatory charges.
+    const inclusive =
+      /^(?:set meal|set menu|prix fixe) per person: (.+?)[, ]+including (?:all )?(?:taxes|tax|vat) and (?:all )?(?:service charges?|fees)$/i.exec(
+        line,
+      );
+    if (inclusive) {
+      const value = money(inclusive[1]!, d);
+      if (value) {
+        meals.add(value);
+        facts.mealTotal = true;
+      } else invalidPrice = true;
+      continue;
+    }
     const item =
       /^([\p{L}][\p{L}\p{M} '&()-]{1,65}?)(?:\s*[:.-]\s*|\s+)((?:[A-Z]{3}|[₦£€$¥₵])\s*[\d,.]+)$/u.exec(
         line,
@@ -354,5 +399,7 @@ export function readText(
     if (admissions.size === 1) facts.admission = [...admissions][0]!;
     if (meals.size === 1) facts.setMeal = [...meals][0]!;
   }
+  if (facts.priceConflict || facts.extraCharge || !facts.setMeal)
+    delete facts.mealTotal;
   return facts;
 }
