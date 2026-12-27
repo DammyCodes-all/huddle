@@ -140,7 +140,8 @@ The current room screens are temporary. Design mobile first and review desktop a
   - [x] Approve the [host room preview](docs/design.md#host-room-preview) on phone and desktop.
   - [x] Connect the [approved preview](src/app/room-preview.tsx) and edit action to both room creation paths (D04, D12).
   - [x] Require a destination-local date on both welcome paths and the guest API. Collect availability privately for that day (D04).
-  - [ ] Support WhatsApp links, live or later entry, avatars, recovery, entry controls and optional deadlines.
+  - [x] Show the [invitation postcard](docs/design.md#invitation-and-sharing) with a WhatsApp link, copy fallback and one-time room celebration (D01, D15).
+  - [ ] Complete live or later entry, avatars, recovery, entry controls and optional deadlines.
 - [ ] **4.3 · Waiting room**
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.
 - [ ] **4.4 · Private conversation**

@@ -1,4 +1,5 @@
 "use client";
+import { SolPose } from "./sol-pose";
 import {
   useEffect,
   useRef,
@@ -18,6 +19,7 @@ import {
   type Category,
 } from "../details";
 import { Destination, localDay } from "./destination";
+import { Invitation, whatsapp } from "./invitation";
 import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
@@ -216,6 +218,10 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setPending(false);
     }
   }
+  // Only this tab's successful creation has a preview. Restored sessions and
+  // guests bypass the celebration, even if the invitation is still open.
+  if (me && preview && me.role === "host" && me.invite)
+    return <CreatedRoom me={me} enter={() => setPreview(false)} />;
   if (!me && !loading && preview && city)
     return (
       <RoomPreview
@@ -392,6 +398,39 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         </button>
       </dialog>
     </main>
+  );
+}
+
+function CreatedRoom({ me, enter }: { me: Identity; enter: () => void }) {
+  const data = useQuery(api.guests.watch, {
+    roomId: me.roomId,
+    viewer: me.viewer,
+  });
+  const { isWebSocketConnected } = useConvexConnectionState();
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, me.expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [me.expiresAt]);
+  const notice =
+    expired || data === null
+      ? "Session ended."
+      : !isWebSocketConnected || !data
+        ? "Connecting to Huddle…"
+        : !data.entryOpen || data.phase !== "collecting"
+          ? "Entry is closed."
+          : data.names.length >= 12
+            ? "The room is full."
+            : "";
+  return (
+    <Invitation
+      link={notice ? undefined : invitation(me)}
+      notice={notice}
+      enter={enter}
+    />
   );
 }
 
@@ -840,7 +879,7 @@ function Room({ me }: { me: Identity }) {
             ))}
           </div>
           <div className={s.progress}>
-            <img width="82" src="/brand/sol-waiting.svg" alt="" />
+            <SolPose pose="waiting" width="82" />
             <div aria-live="polite">
               <strong>
                 {count} of {data.names.length} ready
@@ -1023,10 +1062,7 @@ function Room({ me }: { me: Identity }) {
                   Copy invite
                 </button>
                 <a
-                  href={
-                    "https://wa.me/?text=" +
-                    encodeURIComponent("Join my Huddle! " + invitation(me))
-                  }
+                  href={whatsapp(invitation(me))}
                   target="_blank"
                   rel="noreferrer"
                 >

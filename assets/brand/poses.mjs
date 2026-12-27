@@ -149,6 +149,22 @@ const palm =
     4.5,
   );
 
+// Keep transforms on an outer joint so each original drawing retains its
+// local coordinates. The unanimated drawing is always the settled pose.
+function gesture(name, pivot, duration, frames, art) {
+  return `<style>@media(prefers-reduced-motion:no-preference){.${name}{transform-origin:${pivot};animation:${name} ${duration}ms ease-in-out}@keyframes ${name}{${frames}}}</style><g class="${name}">${art}</g>`;
+}
+function accent(art) {
+  return gesture(
+    "accent",
+    "0 0",
+    930,
+    "0%,50%{opacity:0}65%{opacity:1}79%{opacity:.35}",
+    art,
+  );
+}
+const ideaFrames =
+  "0%,34%{transform:scale(.1);opacity:0}55%{transform:scale(1.06);opacity:1}70%{transform:scale(.93)}";
 const welcome =
   tube("M158 216Q210 258 148 300M155 218Q207 233 250 306") +
   at(138, 330, shoe, 24, 0.63, 1) +
@@ -157,20 +173,42 @@ const welcome =
   rays +
   at(161, 88, face("blink")) +
   tube("M101 146Q47 162 52 207") +
-  at(33, 289, basket, 10, 0.92) +
-  at(51, 199, handleGrip, 8, 0.84) +
-  at(285, 95, peace) +
-  marks("M235 12L243 -13M261 15L285 -2", sun);
+  gesture(
+    "swing",
+    "51px 199px",
+    950,
+    "0%{transform:rotate(-12deg)}44%{transform:rotate(7deg)}72%{transform:rotate(-4deg)}",
+    at(33, 289, basket, 10, 0.92) + at(51, 199, handleGrip, 8, 0.84),
+  ) +
+  gesture(
+    "wave",
+    "283px 116px",
+    1050,
+    "0%{transform:rotate(-42deg)}32%,66%{transform:rotate(10deg)}49%,82%{transform:rotate(-15deg)}",
+    at(285, 95, peace),
+  ) +
+  accent(marks("M235 12L243 -13M261 15L285 -2", sun));
 const listening =
   tube("M89 207L50 316M148 211Q195 243 163 309M219 153Q270 231 292 145") +
   at(57, 350, shoe, 1, 0.86, 1) +
   at(177, 343, shoe) +
-  rays +
-  at(174, 102, face()) +
+  gesture(
+    "lean",
+    "140px 196px",
+    940,
+    "0%{transform:rotate(-14deg)}56%{transform:rotate(4deg)}",
+    rays + at(174, 102, face()),
+  ) +
   tube("M100 165Q54 188 59 238") +
   at(67, 263, relaxed, -16, 0.94) +
-  at(297, 118, palm, 3) +
-  marks("M317 36Q357 43 349 84M335 13Q380 25 374 83", blue);
+  gesture(
+    "cup",
+    "292px 145px",
+    800,
+    "0%{transform:rotate(51deg)}58%{transform:rotate(-6deg)}",
+    at(297, 118, palm, 3),
+  ) +
+  accent(marks("M317 36Q357 43 349 84M335 13Q380 25 374 83", blue));
 const book =
   p(
     "M70 201Q111 191 151 225Q185 194 231 201L241 228L153 256L60 216Z",
@@ -199,13 +237,23 @@ const waiting =
     22,
   ) +
   front +
-  at(159, 107, face("down", 0)) +
-  book +
-  at(77, 254, grip) +
-  at(224, 254, grip, 0, -1, 1) +
+  gesture(
+    "nod",
+    "160px 160px",
+    1000,
+    "0%,22%{transform:translateY(-12px) rotate(-8deg)}60%{transform:translateY(8px)}",
+    at(159, 107, face("down", 0)),
+  ) +
+  gesture(
+    "read",
+    "150px 265px",
+    900,
+    "0%{transform:translateY(33px) rotate(-10deg)}54%{transform:translateY(-6px) rotate(3deg)}",
+    book + at(77, 254, grip) + at(224, 254, grip, 0, -1, 1),
+  ) +
   at(109, 332, slipper, -14) +
   at(192, 332, slipper, 12, -1, 1) +
-  marks("M241 18L251 -9M260 27L278 6M275 44L300 40", sun);
+  accent(marks("M241 18L251 -9M260 27L278 6M275 44L300 40", sun));
 function lens(x) {
   return at(
     x,
@@ -228,18 +276,22 @@ const focusGrip =
   ) +
   p("M-3 -45Q-14 -33 -13 -19M18 -46Q5 -34 4 -20", "none", 4.5);
 const exploring =
-  tube(
-    "M139 214C124 270 105 298 62 287M170 216Q187 265 151 315M211 155Q271 221 279 127",
-  ) +
+  tube("M139 214C124 270 105 298 62 287M170 216Q187 265 151 315") +
   at(28, 281, shoe, 112, 0.81, 1) +
   at(163, 349, shoe, 3, 0.92, 1) +
   rays +
   at(167, 88, face("side", 0), 0, 0.94) +
-  tube("M121 183Q181 224 204 137") +
-  at(275, 123, cradle, -8, 0.84) +
-  at(0, 101, lens(302) + lens(249), -2) +
-  at(207, 114, focusGrip, 6, 0.86) +
-  marks("M-26 271Q-25 251 -10 240M-45 264Q-42 244 -32 236", blue);
+  gesture(
+    "scan",
+    "144px 175px",
+    1250,
+    "0%{transform:rotate(37deg)}48%{transform:rotate(-10deg)}78%{transform:rotate(4deg)}",
+    tube("M211 155Q271 221 279 127M121 183Q181 224 204 137") +
+      at(275, 123, cradle, -8, 0.84) +
+      at(0, 101, lens(302) + lens(249), -2) +
+      at(207, 114, focusGrip, 6, 0.86),
+  ) +
+  accent(marks("M-26 271Q-25 251 -10 240M-45 264Q-42 244 -32 236", blue));
 const bulb =
   ellipse(0, 0, 28, 27, sun, 0) +
   p(
@@ -276,21 +328,57 @@ const thinking =
   at(162, 101, face("side", -16)) +
   tube("M101 158Q10 186 69 217") +
   at(87, 220, relaxed, -65, 0.85) +
-  at(291, 110, point, 4, 0.87) +
-  at(297, -4, bulb, 0);
+  gesture(
+    "point",
+    "293px 115px",
+    730,
+    "0%{transform:rotate(65deg)}58%{transform:rotate(-6deg)}",
+    at(291, 110, point, 4, 0.87),
+  ) +
+  gesture("idea", "297px 36px", 950, ideaFrames, at(297, -4, bulb, 0));
 const celebrating =
-  tube("M100 183Q64 210 40 254M162 175Q185 192 221 244") +
-  at(14, 265, sole, 50) +
-  at(245, 267, sole, -45) +
-  at(0, 0, front, 0, 0.85, 0.95) +
-  at(125, 92, face("closed", 0)) +
-  tube("M51 131Q8 96 -2 62M229 108L263 58") +
-  at(-9, 44, fist, -31) +
-  at(275, 43, fist, 32, -1, 1) +
-  marks("M123 302V359M90 317L100 357M155 317L147 357", blue) +
-  p("M-50 129L-28 145", "none", 18, blue) +
-  p("M-79 208Q-65 203 -57 191M292 124L310 104", "none", 18, red) +
-  p("M320 161L339 179", "none", 18, sun);
+  gesture(
+    "spring",
+    "125px 305px",
+    1350,
+    "0%{transform:translateY(42px)}12%{transform:translateY(54px) scale(1.03,.87);animation-timing-function:ease-out}36%{transform:translateY(-32px);animation-timing-function:ease-in}56%{transform:translateY(46px) scale(1.04,.89);animation-timing-function:ease-out}77%{transform:translateY(-19px)}",
+    gesture(
+      "kickLeft",
+      "100px 183px",
+      1040,
+      "0%,16%,72%{transform:rotate(-24deg)}45%{transform:rotate(8deg)}",
+      tube("M100 183Q64 210 40 254") + at(14, 265, sole, 50),
+    ) +
+      gesture(
+        "kickRight",
+        "162px 175px",
+        1040,
+        "0%,16%,72%{transform:rotate(24deg)}45%{transform:rotate(-8deg)}",
+        tube("M162 175Q185 192 221 244") + at(245, 267, sole, -45),
+      ) +
+      gesture(
+        "cheerLeft",
+        "51px 131px",
+        1100,
+        "0%,12%{transform:rotate(-111deg)}42%{transform:rotate(9deg)}70%{transform:rotate(-30deg)}",
+        tube("M51 131Q8 96 -2 62") + at(-9, 44, fist, -31),
+      ) +
+      gesture(
+        "cheerRight",
+        "229px 108px",
+        1100,
+        "0%,12%{transform:rotate(114deg)}42%{transform:rotate(-8deg)}70%{transform:rotate(30deg)}",
+        tube("M229 108L263 58") + at(275, 43, fist, 32, -1, 1),
+      ) +
+      at(0, 0, front, 0, 0.85, 0.95) +
+      at(125, 92, face("closed", 0)),
+  ) +
+  accent(
+    marks("M123 302V359M90 317L100 357M155 317L147 357", blue) +
+      p("M-50 129L-28 145", "none", 18, blue) +
+      p("M-79 208Q-65 203 -57 191M292 124L310 104", "none", 18, red) +
+      p("M320 161L339 179", "none", 18, sun),
+  );
 const poses = {
   welcome: at(70, 30, welcome),
   listening: at(31, 30, listening),
@@ -301,7 +389,18 @@ const poses = {
 };
 export async function generatePoses(exportMark) {
   for (const [name, pose] of Object.entries(poses)) {
-    const art = `<g transform="scale(.76190476)" stroke-linejoin="round" stroke-linecap="round"><g opacity=".17">${ellipse(210, 393, 142, 10, "#ab5719")}</g>${pose}</g>`;
+    const base = `<g opacity=".17">${ellipse(210, 393, 142, 10, "#ab5719")}</g>`;
+    const shadow =
+      name === "celebrating"
+        ? gesture(
+            "shadow",
+            "210px 393px",
+            1350,
+            "0%,12%,56%{transform:scaleX(1.13)}36%,77%{transform:scaleX(.62);opacity:.58}",
+            base,
+          )
+        : base;
+    const art = `<g transform="scale(.76190476)" stroke-linejoin="round" stroke-linecap="round">${shadow}${pose}</g>`;
     await exportMark("sol-" + name, 320, 320, art, "Sol · " + name);
   }
 }

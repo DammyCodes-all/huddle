@@ -1,3 +1,4 @@
+import { SolPose } from "./sol-pose";
 import { useEffect, useRef, type FormEvent } from "react";
 import { countryName } from "../countries";
 import type { Location } from "../server/location";
@@ -90,7 +91,12 @@ export function RoomPreview({
         </header>
         <div className={w.setup + " " + w.preview}>
           <div className={w.intro}>
-            <img src={art.welcome} width="240" height="240" alt="" />
+            <SolPose
+              pose="welcome"
+              src={art.welcome}
+              width="240"
+              height="240"
+            />
             <h1 ref={heading} tabIndex={-1}>
               Ready to{" "}
               <em>

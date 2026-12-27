@@ -1,4 +1,5 @@
 "use client";
+import { SolPose } from "./sol-pose";
 import { useRef, useEffect, type ReactNode } from "react";
 import { SolGaze } from "./sol-gaze";
 import { WelcomeIcon } from "./welcome-icon";
@@ -88,7 +89,7 @@ export function Welcome({
             <>
               <div className={w.art} aria-hidden="true">
                 <img className={w.games} src={art.games} alt="" />
-                <img className={w.sol} src={art.welcome} alt="" />
+                <SolPose pose="welcome" className={w.sol} src={art.welcome} />
                 <img className={w.dinner} src={art.dinner} alt="" />
               </div>
               <div className={w.copy}>
@@ -170,10 +171,9 @@ export function Welcome({
               ].map(([pose, title, body], i) => (
                 <li key={pose}>
                   <div className={w.picture}>
-                    <img
+                    <SolPose
                       loading="lazy"
-                      src={"/brand/sol-" + pose + ".svg"}
-                      alt=""
+                      pose={pose!}
                       width="154"
                       height="154"
                     />

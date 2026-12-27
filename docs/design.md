@@ -43,6 +43,20 @@ After setup, show “Ready to invite your friends?” and “Here’s what every
 
 Approval covers the host preview. The Host and Guest switch and sample data are review aids. The other screens in the reference remain drafts.
 
+## Invitation and sharing
+
+**Approved for Phase 4.2** · [Phone](../prototypes/invitation/phone.png) · [Desktop](../prototypes/invitation/desktop.png) · [Implementation](../src/app/invitation.tsx)
+
+Show the confirmation and postcard after the host creates a room. Keep the WhatsApp message generic. Display the host portion of the link on the postcard and use the full admission link for WhatsApp and copying. Offer manual selection if copying fails. Let the host go straight to the room without sharing. Reopening the room skips this screen.
+
+### Sol’s entrances
+
+Animate each full-body pose into its resting illustration. Welcome waves and swings the basket. Listening leans in and cups a hand. Waiting lifts the book. Exploring raises the binoculars. Thinking points as the bulb appears. Celebrating jumps twice, kicking out both trainers and raising both hands.
+
+Only the newly created room gets the screen-wide confetti. The bursts follow the jump and leave the controls usable. Keep the experience silent. Use static PNGs and skip the confetti for reduced motion. The original pose illustrations and their motion live in [the brand generator](../assets/brand/poses.mjs).
+
+Run `CHROMIUM=/usr/bin/chromium python3 scripts/check-invitation.py` against a production build on port 3101 connected to a local Convex development deployment. This creates two synthetic rooms and checks the handoff URL without sending a message.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, forwarding disabled and live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-27T06:08:18Z
+- **Last updated:** 2026-12-27T06:34:54Z
 
 ## Partner evidence
 
@@ -101,3 +101,5 @@ Verified a shared idea with separate synthetic host and guest cookies against lo
 Connected proposal titles to the search revision and limited suggestions to matching activities or venue names (`convex/planning.ts`, `src/server/proposal.ts`, `src/server/itineraries.ts`). Chromium verified the two creation paths with simulated guest responses. Planner tests used simulated listings and routes to check exact names, meal times and private limits (`scripts/check-welcome.py`, `tests/planning.test.ts`). Live venue coverage for proposals remains unverified.
 
 Added an editable host preview before room creation on both paths (`src/app/room-preview.tsx`, `src/app/room.tsx`). Chromium checked long titles, date display, keyboard and touch interactions and failed requests (`scripts/check-welcome.py`). A separate local Convex run with simulated city lookup created one synthetic room per path after confirmation. Physical devices and hosted room creation remain untested for this screen.
+
+Added the invitation postcard, six animated Sol entrances and a reduced-motion fallback (`src/app/invitation.tsx`, `assets/brand/poses.mjs`, `src/app/sol-pose.tsx`). Chromium checked both creation paths with local Convex, simulated city and clipboard responses, and a return to the room without replaying the celebration (`scripts/check-invitation.py`). The test inspected the WhatsApp URL without sending a message.

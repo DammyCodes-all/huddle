@@ -36,3 +36,24 @@ test("brand exports include transparent PNGs at both SVG scales", () => {
     }
   }
 });
+
+test("each Sol entrance animates its own joints only when motion is allowed", () => {
+  for (const [pose, joint] of Object.entries({
+    welcome: "wave",
+    listening: "cup",
+    waiting: "read",
+    thinking: "idea",
+    exploring: "scan",
+    celebrating: "spring",
+  })) {
+    const source = readFileSync("public/brand/sol-" + pose + ".svg", "utf8");
+    assert.ok(
+      source.includes(
+        "@media(prefers-reduced-motion:no-preference){." + joint + "{",
+      ),
+      pose,
+    );
+    assert.ok(source.includes('class="' + joint + '"'), pose);
+    assert.ok(source.includes("@keyframes " + joint + "{"), pose);
+  }
+});
