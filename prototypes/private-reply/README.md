@@ -2,7 +2,7 @@
 
 [Budget on phone](Budget-390.png) · [Desktop](Budget-1280.png) · [Review on phone](Review-390.png) · [Desktop](Review-1280.png)
 
-Open the preview with `?review` to jump to a sample recap. Select any answer inside Sol’s message to change it, or add a skipped detail.
+Open the preview with `?review` to jump to a sample recap. Sol introduces the recap in a separate message. Select an answer to change it, or tap **+ Add a need** and reply by text or dictation. The scripted preview keeps your wording in the updated recap. **Never mind** returns to the previous card.
 
 Choose **5–9 pm**, tap the microphone, say “ten thousand naira” and tap the send arrow. Correct the text if needed, then send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
 

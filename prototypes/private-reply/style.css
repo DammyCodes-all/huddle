@@ -171,6 +171,10 @@ button:active {
     width: 28px;
   }
 }
+.summary[inert] .answer.add,
+.summary[inert] .answer::after {
+  display: none;
+}
 .chat:has(.summary) .note {
   min-height: 0;
 }

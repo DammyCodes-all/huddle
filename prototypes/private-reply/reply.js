@@ -95,12 +95,36 @@ function ask(key, prompt = questions[key][1]) {
   for (const label of options) button(label, () => answer(label));
   form.hidden = false;
   input.placeholder = hint;
-  if (editing) button("Cancel edit", review);
+  if (editing)
+    button("Cancel edit", () => {
+      editing = false;
+      renderCard(false);
+    });
+}
+function askForNeed(list) {
+  reset();
+  current = "needs";
+  editing = true;
+  list.inert = true;
+  message("Sure, what else would you like me to keep in mind?");
+  const prompt = thread.lastElementChild;
+  form.hidden = false;
+  input.placeholder = "Tell Sol…";
+  note.textContent =
+    "Type or use the mic. You can check your reply before sending.";
+  button("Never mind", () => {
+    prompt.remove();
+    list.inert = false;
+    editing = false;
+    showReviewActions(list);
+    list.querySelector(".add:last-child").focus();
+  });
+  thread.focus({ preventScroll: true });
 }
 function save(value) {
   draft[current] = value;
   const next = Object.keys(questions).find((key) => !(key in draft));
-  if (editing || !next) review();
+  if (editing || !next) review({ updated: editing });
   else ask(next);
 }
 function answer(value) {
@@ -166,13 +190,31 @@ function answer(value) {
     button("Change amount", () => ask("budget"));
   });
 }
-function review({ initial = false } = {}) {
+function review({ initial = false, updated = false } = {}) {
   reset();
   editing = false;
+  const previous = thread.querySelector(".summary");
+  previous?.remove();
+  message(
+    updated
+      ? current === "needs" && draft.needs !== "No preference added"
+        ? "Got it. I’ve added that to your summary."
+        : "Got it. Here’s your updated summary."
+      : "Okay, I think we’ve got everything. Take a look before you confirm.",
+  );
+  note.textContent = "";
+  const showCard = () => {
+    signal.dataset.state = "reply";
+    renderCard(initial);
+  };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) showCard();
+  else setTimeout(showCard, 850);
+}
+function renderCard(initial) {
   const list = document.createElement("section");
   list.className = "summary";
   const title = document.createElement("h1");
-  title.textContent = "Here’s what I’ve got";
+  title.textContent = "Your Saturday";
   list.append(title);
   for (const [key, [label]] of Object.entries(questions)) {
     const row = document.createElement("button");
@@ -204,6 +246,7 @@ function review({ initial = false } = {}) {
       row.append(get("#" + key + "-icon").content.cloneNode(true), copy);
     }
     row.onclick = () => {
+      if (key === "needs" && skipped) return askForNeed(list);
       editing = true;
       list.remove();
       ask(key);
@@ -217,21 +260,23 @@ function review({ initial = false } = {}) {
     list.append(row);
   }
   thread.append(list);
+  showReviewActions(list, initial);
+}
+function showReviewActions(list, initial = false) {
+  reset();
   note.textContent = "Tap an answer to change it before you confirm.";
   button(
     "Confirm private reply",
     () => {
       reset();
       signal.dataset.state = "confirmed";
-      const historyNodes = Array.from(thread.children).filter(
-        (node) => node !== list,
-      );
+      const historyNodes = Array.from(thread.children);
       thread.replaceChildren();
       message("That’s the end of the preview. Nothing was saved to a room.");
       button("Review again", () => {
         thread.replaceChildren(...historyNodes);
         signal.dataset.state = "reply";
-        review();
+        showReviewActions(list);
       });
       button("Start over", () => {
         if (location.search) history.replaceState(null, "", location.pathname);
