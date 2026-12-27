@@ -149,6 +149,8 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
   - [x] Share the same [message and room link](src/app/share-actions.tsx) via WhatsApp or Copy invite. Move sharing beside the avatars when a friend joins.
   - [x] Show batched progress and server-confirmed search activity without per-person response indicators. [Planning tests](tests/planning.test.ts) cover release and cancellation.
 - [ ] **4.4 · Private conversation**
+  - [x] Prototype [private replies on phone and desktop](prototypes/private-reply/) with a sample transcript. Check interest edits preserve a firm budget in the prototype (D04, D05, D06, D15).
+  - [ ] Review the paired conversation layouts with the owner.
   - [ ] Connect voice, typing, adaptive controls and review. Verify edits preserve unrelated firm limits.
 - [ ] **4.5 · Venue discovery**
   - [ ] Connect private saves, anonymous suggestions, source checks and coverage gaps.
