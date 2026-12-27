@@ -69,3 +69,53 @@ test("metered estimates round up per leg including the return, rejecting unsafe 
     null,
   );
 });
+
+test("metered fares include time in both directions and reject incomplete estimates", () => {
+  const rate = { baseMinor: 200, kmMinor: 50, minuteMinor: 25 };
+  assert.equal(
+    meteredEstimate(
+      [
+        { meters: 1500, minutes: 8 },
+        { meters: 2000, minutes: 12 },
+      ],
+      rate,
+    ),
+    1075,
+  );
+  assert.equal(meteredEstimate([{ meters: 1500 }], rate), null);
+});
+
+test("wheelchair routing rejects a warning on the way home and never substitutes walking", async () => {
+  const { routing } = await import("../src/server/travel.ts");
+  const paths: string[] = [];
+  let checked = 0;
+  const services = routing(
+    { GEOAPIFY_API_KEY: "test", OPENROUTESERVICE_API_KEY: "test" },
+    async (url, init) => {
+      const u = new URL(String(url));
+      paths.push(u.pathname);
+      if (u.pathname.startsWith("/v1/"))
+        return Response.json({
+          features: [{ properties: { time: 200, distance: 250 } }],
+        });
+      const data = JSON.parse(String(init?.body));
+      if (
+        data.options.avoid_features.includes("steps") &&
+        data.radiuses[0] === 25
+      )
+        checked++;
+      return Response.json({
+        routes: [
+          {
+            summary: { duration: 300, distance: 300 },
+            warnings: checked === 2 ? [{ code: 4 }] : [],
+          },
+        ],
+      });
+    },
+  );
+  const result = await roundTrip(p(1), [p(2)], "wheelchair", services);
+  assert.equal(result.status, "unavailable");
+  assert.equal(checked, 2);
+  assert.equal(paths.filter((x) => x.endsWith("/wheelchair")).length, 2);
+});

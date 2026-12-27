@@ -22,6 +22,7 @@ export type Cost = {
   travelMinor: number | null;
   admissionMinor: number | null;
   estimated: boolean;
+  ceiling?: boolean;
 };
 type Answer = Doc<"privateReplies">["answer"];
 export type Input = {
@@ -34,6 +35,13 @@ type PublicFacts = {
   menuMinor?: number;
   wheelchair?: boolean;
   siteHours?: boolean;
+  lastEntry?: number;
+  setMealMinor?: number;
+  mealTotal?: boolean;
+  chargeMinor?: number;
+  extraCharge?: boolean;
+  stepFree?: boolean;
+  accessibleToilet?: boolean;
 };
 type Visit = {
   facts?: PublicFacts;
@@ -63,6 +71,8 @@ const details = z.object({
           name: z.string(),
           country_code: z.string(),
           city: z.string().optional(),
+          street: z.string().optional(),
+          housenumber: z.string().optional(),
           opening_hours: z.string().optional(),
           place_id: z.string(),
           website: z.unknown().optional(),
@@ -149,9 +159,10 @@ export async function inspectListing(
       lon: hit.lon,
       activity,
       // Only public listing fields enter a search, never a room-supplied city.
-      ...(!mapped || activity === "restaurant" || activity === "cafe"
-        ? { locality: props.city, country: props.country_code }
-        : {}),
+      locality: props.city,
+      country: props.country_code,
+      street: props.street,
+      house: props.housenumber,
     },
     destination,
   );
@@ -164,6 +175,18 @@ export async function inspectListing(
     if (hours[1] <= hours[0]) return null;
   }
   const facts: PublicFacts = {};
+  if (site?.lastEntry !== undefined) {
+    facts.lastEntry = site.lastEntry;
+    // All current stops last 60 minutes. Enforce last entry after routing too.
+    hours[1] = Math.min(hours[1], site.lastEntry + 60);
+    if (hours[1] - hours[0] < 60) return null;
+  }
+  if (site?.setMeal !== undefined) facts.setMealMinor = site.setMeal;
+  if (site?.extraCharge) facts.extraCharge = true;
+  if (site?.chargeMinor !== undefined) facts.chargeMinor = site.chargeMinor;
+  if (site?.stepFree !== undefined) facts.stepFree = site.stepFree;
+  if (site?.accessibleToilet !== undefined)
+    facts.accessibleToilet = site.accessibleToilet;
   if (site?.hours) facts.siteHours = true;
   if (site?.menu !== undefined) facts.menuMinor = site.menu;
   if (site?.accessible === true && raw.wheelchair === "yes")
@@ -171,13 +194,15 @@ export async function inspectListing(
   if (site?.accessible === false || raw.wheelchair === "no")
     facts.wheelchair = false;
   const unconditional =
+    !site?.extraCharge &&
+    !site?.priceConflict &&
     raw["fee:conditional"] === undefined &&
     raw["charge:conditional"] === undefined;
   const charge =
     typeof raw.charge === "string"
       ? /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(raw.charge)
       : null;
-  const paidMinor =
+  const admission =
     unconditional &&
     raw.fee === "yes" &&
     charge &&
@@ -186,7 +211,18 @@ export async function inspectListing(
     minorUnits(charge[1]!, destination) === site.admission
       ? site.admission
       : undefined;
-  if (paidMinor !== undefined) facts.admissionMinor = paidMinor;
+  if (admission !== undefined) facts.admissionMinor = admission;
+  const meal =
+    unconditional &&
+    (activity === "restaurant" || activity === "cafe") &&
+    raw.charge === undefined &&
+    (raw.fee === undefined || raw.fee === "no") &&
+    site?.mealTotal &&
+    !site.paid
+      ? site.setMeal
+      : undefined;
+  if (meal !== undefined) facts.mealTotal = true;
+  const paidMinor = meal ?? admission;
   return {
     ...(Object.keys(facts).length ? { facts } : {}),
     ...(paidMinor !== undefined ? { paidMinor } : {}),
@@ -198,15 +234,26 @@ export async function inspectListing(
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
     free:
+      unconditional &&
       !site?.paid &&
       raw.fee === "no" &&
       raw.charge === undefined &&
-      raw["charge:conditional"] === undefined &&
-      raw["fee:conditional"] === undefined &&
       ["park", "museum"].includes(activity),
   };
 }
-// A lower bound for a proposed set, never a substitute for route validation.
+function fareBound(travel: NonNullable<Answer["trip"]>["travel"]) {
+  if (!travel) return;
+  return travel.mode === "drive"
+    ? (travel.fixedFareMinor ?? travel.maxFareMinor)
+    : 0;
+}
+function supportsAccess(input: Input, item: Listing) {
+  return (
+    !input.answers.some((a) => a.trip?.travel?.mode === "wheelchair") ||
+    (item.facts?.wheelchair === true && item.facts.stepFree === true)
+  );
+}
+// Screen against guaranteed amounts before expensive route validation.
 export function costFit(
   input: Input,
   items: Pick<Listing, "free" | "paidMinor">[],
@@ -220,7 +267,7 @@ export function costFit(
   for (const { trip } of input.answers) {
     if (!trip || trip.budgetMinor === "flexible") continue;
     constrained = true;
-    const fare = trip.travel?.mode === "walk" ? 0 : trip.travel?.fixedFareMinor;
+    const fare = fareBound(trip.travel);
     const total = admission + (fare ?? 0) * (items.length + 1);
     if (!Number.isSafeInteger(total) || total > trip.budgetMinor)
       return "overBudget";
@@ -233,6 +280,7 @@ export function costFit(
   return missing ? "unverified" : constrained ? "fits" : "flexible";
 }
 function canSchedule(input: Input, items: Listing[]) {
+  if (!items.every((x) => supportsAccess(input, x))) return false;
   const fit = costFit(input, items);
   if (fit === "overBudget" || fit === "unverified") return false;
   let t = Math.max(...input.answers.map((a) => a.trip!.from));
@@ -437,7 +485,13 @@ export async function discover(
         costFit: costFit(input, [item]),
         priceKnown: item.free || item.paidMinor !== undefined,
         accessKnown: item.facts?.wheelchair !== undefined,
-        menuKnown: item.facts?.menuMinor !== undefined,
+        menuKnown:
+          item.facts?.menuMinor !== undefined ||
+          item.facts?.setMealMinor !== undefined,
+        lastEntry: item.facts?.lastEntry,
+        extraCharge: !!item.facts?.extraCharge,
+        stepFree: item.facts?.stepFree,
+        accessibleToilet: item.facts?.accessibleToilet,
       })),
       comparison: comparison && {
         maxStops: comparison.best.length,
@@ -607,7 +661,12 @@ export async function evaluateListings(
     bounded(providers[1]),
   ];
   const pool = listings
-    .filter((item) => item.checked <= now && now - item.checked <= 15 * 60000)
+    .filter(
+      (item) =>
+        supportsAccess(input, item) &&
+        item.checked <= now &&
+        now - item.checked <= 15 * 60000,
+    )
     .slice(0, 3);
   const requested = place.stops ?? 1;
   // Prefer the requested length. Fall back to shorter itineraries only
@@ -629,8 +688,8 @@ export async function evaluateListings(
       const arrivals = items.map((item) => item.hours[0]);
       for (const [i, answer] of answers.entries()) {
         const { travel, from, interest, budgetMinor } = answer.trip!;
-        const { mode, lat, lon, fixedFareMinor } = travel!;
-        const fare = mode === "walk" ? 0 : fixedFareMinor;
+        const { mode, lat, lon } = travel!;
+        const fare = fareBound(travel);
         if (
           budgetMinor !== "flexible" &&
           (fare === undefined ||
@@ -659,7 +718,8 @@ export async function evaluateListings(
         privateCosts.push({
           travelMinor: Number.isSafeInteger(total) ? total : null,
           admissionMinor: Number.isSafeInteger(admissions) ? admissions : null,
-          estimated: !!travel?.rate,
+          estimated: fare === undefined && !!travel?.rate,
+          ...(travel?.maxFareMinor !== undefined ? { ceiling: true } : {}),
         });
         const legs = route.legs.map(({ minutes }) => ({
           minutes,

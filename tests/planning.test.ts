@@ -430,3 +430,64 @@ test("a metered rate cannot clear a firm cap, even for a free park", async () =>
     [],
   );
 });
+
+test("wheelchair mode requires both entrance evidence and a complete trip", async () => {
+  const wheelchair = {
+    ...answer,
+    trip: { ...trip, travel: { ...trip.travel, mode: "wheelchair" as const } },
+  };
+  const input: Input = {
+    destination,
+    answers: [answer, wheelchair],
+    revision: "test",
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    checked: now,
+    facts: { wheelchair: true, stepFree: false },
+  };
+  let calls = 0;
+  const route = async () => {
+    calls++;
+    return {
+      status: "ok" as const,
+      value: { minutes: 10, meters: 100, fare: null },
+    };
+  };
+  const run = () =>
+    evaluateListings(input, [listing], async () => true, [route, route], now);
+  assert.deepEqual(await run(), []);
+  assert.equal(calls, 0);
+  listing.facts.stepFree = true;
+  assert.equal((await run()).length, 1);
+  assert.equal(calls, 8);
+});
+
+test("only valid, mutually exclusive fare guarantees and rates can be confirmed", async () => {
+  const { t, guest } = await ready();
+  const drive = { ...trip.travel, mode: "drive" as const };
+  const save = (
+    travel: NonNullable<Input["answers"][number]["trip"]>["travel"],
+  ) =>
+    t.mutation(api.guests.save, {
+      ...guest,
+      answer: { ...answer, trip: { ...trip, travel } },
+    });
+  for (const travel of [
+    { ...drive, maxFareMinor: 0 },
+    { ...drive, maxFareMinor: 30.1 },
+    { ...drive, maxFareMinor: 50, fixedFareMinor: 45 },
+    { ...drive, maxFareMinor: 45, rate: { baseMinor: 0, kmMinor: 3 } },
+    { ...drive, rate: { baseMinor: 0, kmMinor: 2, minuteMinor: -1 } },
+    { ...trip.travel, maxFareMinor: 20 },
+  ]) {
+    await assert.rejects(save(travel));
+  }
+  await save({ ...drive, maxFareMinor: 500 });
+  await save({ ...drive, rate: { baseMinor: 0, kmMinor: 0, minuteMinor: 30 } });
+});
