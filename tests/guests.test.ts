@@ -183,6 +183,7 @@ test("a fixed window combines replies without identifying responders", async () 
     round: 1,
     progress: null,
     title: "Our day out",
+    avatars: [0, 0],
     names: ["Sam", "Sam"],
   });
   for (const session of [viewer, invite])
@@ -398,6 +399,7 @@ test("shared ideas show the same title and sorted names without identifying the 
     entryOpen: true,
     progress: null,
     title,
+    avatars: [0, 0],
     names: ["Ada", "Tola"],
   };
   for (const key of [session, other.session]) {
@@ -409,4 +411,21 @@ test("shared ideas show the same title and sorted names without identifying the 
   }
   const { viewer } = await t.mutation(guest.connect, outsider);
   assert.equal(await t.query(guest.watch, { roomId, viewer }), null);
+});
+
+test("profile edits preserve membership and only publish the paired name and avatar", async () => {
+  const { t, host, member, invite } = await setup();
+  const profile = { ...member, round: 1, name: " Ada ", avatar: 11 };
+  for (const avatar of [-1, 12, 1.5])
+    await assert.rejects(t.mutation(guest.profile, { ...profile, avatar }));
+  await assert.rejects(t.mutation(guest.profile, { ...profile, round: 2 }));
+  await assert.rejects(
+    t.mutation(guest.profile, { ...profile, session: invite }),
+  );
+  await t.mutation(guest.profile, profile);
+  const { viewer } = await t.mutation(guest.connect, host);
+  const data = await t.query(guest.watch, { roomId: host.roomId, viewer });
+  assert.deepEqual(data?.names, ["Ada", "Sam"]);
+  assert.deepEqual(data?.avatars, [11, 0]);
+  assert.equal((await t.query(guest.resume, member)).role, "guest");
 });

@@ -1,3 +1,4 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { bestCity } from "../../../server/live";
 import { location, outingDay } from "../../../server/location";
 import { ConvexHttpClient } from "convex/browser";
@@ -125,7 +126,12 @@ export async function POST(request: NextRequest) {
         return fail(400);
 
       return setSession(
-        await db.mutation(guests.join, { roomId, name, invite }),
+        await db.mutation(guests.join, {
+          roomId,
+          name,
+          invite,
+          avatar: data.avatar,
+        }),
       );
     }
     if (!session) return fail(403);
@@ -207,6 +213,55 @@ export async function POST(request: NextRequest) {
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(api.planning.request, { ...auth, round });
         break;
+      case "profile":
+        if (
+          !Number.isSafeInteger(round) ||
+          typeof name !== "string" ||
+          !Number.isInteger(data.avatar)
+        )
+          return fail(400);
+        await db.mutation(guests.profile, {
+          ...auth,
+          round,
+          name,
+          avatar: data.avatar,
+        });
+        break;
+      case "deadline": {
+        if (!Number.isSafeInteger(round)) return fail(400);
+        let deadline = null;
+        if (data.time !== null) {
+          const { destination } = await db.query(guests.resume, auth);
+          if (
+            !destination ||
+            typeof data.time !== "string" ||
+            !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(data.time) ||
+            data.time.slice(0, 10) >= destination.day
+          )
+            return fail(400);
+          try {
+            deadline = Temporal.PlainDateTime.from(data.time).toZonedDateTime(
+              destination.zone,
+              { disambiguation: "reject" },
+            ).epochMilliseconds;
+            if (deadline <= Date.now()) return fail(400);
+          } catch {
+            return fail(400);
+          }
+        }
+        await db.mutation(guests.deadline, { ...auth, round, deadline });
+        break;
+      }
+      case "freeze":
+        if (![round, data.count, data.deadline].every(Number.isSafeInteger))
+          return fail(400);
+        await db.mutation(guests.freeze, {
+          ...auth,
+          round,
+          count: data.count,
+          deadline: data.deadline,
+        });
+        break;
       case "closeEntry":
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(guests.closeEntry, { ...auth, round });
@@ -238,6 +293,10 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true }, { headers });
   } catch (error) {
+    if (error instanceof ConvexError && error.data === "Entry closed")
+      return fail(410);
+    if (error instanceof ConvexError && error.data === "Room full")
+      return fail(422);
     if (error instanceof ConvexError && error.data === "Search limit")
       return fail(429);
     // Convex validation errors may contain input. Keep them out of responses and logs.

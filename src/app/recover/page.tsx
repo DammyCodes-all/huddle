@@ -1,4 +1,5 @@
 "use client";
+import { Frame } from "../check-in";
 import { useEffect, useState } from "react";
 
 export default function Recover() {
@@ -58,35 +59,21 @@ export default function Recover() {
     }
   }
   return (
-    <main
-      style={{
-        maxWidth: 420,
-        margin: "12vh auto",
-        padding: 24,
-        font: "1.1rem/1.5 var(--body)",
-        color: "var(--ink)",
-      }}
-    >
-      <h1 style={{ fontFamily: "var(--display)" }}>Resume your Huddle</h1>
+    <Frame page={link ? "transfer" : "expired"}>
+      <h2>{link ? "Move to this device?" : "Resume your Huddle"}</h2>
       <p role="status">{status}</p>
       {link && (
-        <button
-          disabled={pending}
-          onClick={move}
-          style={{
-            minHeight: 52,
-            padding: "10px 20px",
-            borderRadius: 20,
-            border: "var(--edge)",
-            background: "var(--sun)",
-            color: "inherit",
-            font: "inherit",
-            fontWeight: 700,
-          }}
-        >
-          {pending ? "Moving…" : "Move my session here"}
+        <button className="primary" disabled={pending} onClick={move}>
+          {pending ? "Moving…" : "Move my place here"}
         </button>
       )}
-    </main>
+      <button
+        className="text"
+        disabled={pending}
+        onClick={() => location.replace("/")}
+      >
+        {link ? "Cancel" : "Back home"}
+      </button>
+    </Frame>
   );
 }

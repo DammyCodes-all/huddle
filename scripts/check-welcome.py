@@ -230,7 +230,7 @@ with sync_playwright() as playwright:
 
     button("Join a room").click()
     page.get_by_label("Invite link").wait_for()
-    assert page.locator("main p").count() == 1
+    page.get_by_text("Friends see your name and avatar. Your answers stay private.").wait_for()
     page.goto(url + "#room=" + "a"*24 + "." + "b"*64)
     page.get_by_label("Your name").wait_for()
     page.wait_for_function("!document.querySelector('[name=link]')")

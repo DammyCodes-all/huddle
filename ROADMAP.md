@@ -126,7 +126,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
 ## Phase 4
 
 **Product experience · D01–D16**
-The current room screens are temporary. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
+Creation and check-in are integrated. The waiting room and later steps still use temporary screens. Design mobile first and review desktop alongside it for every flow. Review [paired design directions and responsive checks](docs/design.md#responsive-design) with the project owner before implementation. Reuse the verified room behaviour and revisit the visual layout, navigation and interactions before building the full experience.
 
 - [ ] **4.0.1 · Journey and navigation review**
   - [x] Agree on [date selection, late replies and plan link visibility](docs/phase-4-journeys.md#agreed-first-release-decisions).
@@ -136,12 +136,13 @@ The current room screens are temporary. Design mobile first and review desktop a
   - [x] [Introduce Sol and explain privacy](src/app/welcome.tsx). Offer open discovery or an idea using the shared room title without an author label. [Browser checks](scripts/check-welcome.py) used simulated room responses.
   - [x] Verify the shared idea across [live local guest sessions](scripts/check-shared-idea.mjs) without author labels or join order (D12).
   - [x] Match [supported activities and exact venue names](docs/discovery.md#specific-proposals--d12) against private limits. [Planner tests](tests/planning.test.ts) use simulated provider responses (D12).
-- [ ] **4.2 · Create and join**
+- [x] **4.2 · Create and join**
   - [x] Approve the [host room preview](docs/design.md#host-room-preview) on phone and desktop.
   - [x] Connect the [approved preview](src/app/room-preview.tsx) and edit action to both room creation paths (D04, D12).
   - [x] Require a destination-local date on both welcome paths and the guest API. Collect availability privately for that day (D04).
   - [x] Show the [invitation postcard](docs/design.md#invitation-and-sharing) with a WhatsApp link, copy fallback and one-time room celebration (D01, D15).
-  - [ ] Complete live or later entry, avatars, recovery, entry controls and optional deadlines.
+  - [x] Verify [check-in, avatar editing, return visits, device transfer and host controls](scripts/check-entry.py) in separate Chromium sessions against local Convex (D01, D07, D09).
+  - [x] Set and remove an optional deadline. Verify [explicit continuation with confirmed replies](tests/planning.test.ts), locked replies and private costs (D07, D09).
 - [ ] **4.3 · Waiting room**
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.
 - [ ] **4.4 · Private conversation**

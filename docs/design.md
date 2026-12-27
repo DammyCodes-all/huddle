@@ -57,6 +57,14 @@ Only the newly created room gets the screen-wide confetti. The bursts follow the
 
 Run `CHROMIUM=/usr/bin/chromium python3 scripts/check-invitation.py` against a production build on port 3101 connected to a local Convex development deployment. This creates two synthetic rooms and checks the handoff URL without sending a message.
 
+## Guest check-in and room controls
+
+[Approved reference](../prototypes/check-in/) · [Implementation](../src/app/check-in.tsx)
+
+Keep the name visible while choosing a face. **See all** opens the twelve custom avatars. Confirm the choice before applying it. Friends see names and avatars in the room. Show only faces in host controls with the actual joined count and a separate batched ready count. Never put readiness on an avatar or use room capacity as the expected turnout.
+
+Show deadlines in the outing city’s time zone. Ask before closing entry or locking replies. Explain that the private transfer link signs out the previous device. Keep this link separate from the group’s invitation.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

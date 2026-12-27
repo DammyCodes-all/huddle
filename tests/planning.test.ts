@@ -45,7 +45,7 @@ const option = {
   costIncomplete: false,
 };
 afterEach(() => mock.timers.reset());
-async function ready(isIdea = false) {
+async function ready(isIdea = false, partial = false) {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now });
   const t = convexTest(schema, {
     "./_generated/api.js": () => import("../convex/_generated/api.js"),
@@ -67,12 +67,65 @@ async function ready(isIdea = false) {
   });
   const host = { roomId, session, round: 1 },
     guest = { roomId, session: other.session, round: 1 };
-  for (const auth of [host, guest])
+  const last = partial
+    ? await t.mutation(api.guests.join, {
+        roomId,
+        invite,
+        name: "Last",
+        avatar: 10,
+      })
+    : null;
+  const third = { ...host, session: last?.session ?? session };
+  const deadline = now + 10000;
+  if (partial) {
+    await assert.rejects(
+      t.mutation(api.guests.deadline, { ...guest, deadline }),
+    );
+    await assert.rejects(
+      t.mutation(api.guests.deadline, { ...host, deadline: now }),
+    );
+    await t.mutation(api.guests.deadline, { ...host, deadline });
+    await assert.rejects(
+      t.mutation(api.guests.freeze, { ...host, count: 2, deadline }),
+    );
+  }
+  for (const auth of [partial ? third : host, guest])
     await t.mutation(api.guests.save, { ...auth, answer });
   mock.timers.tick(15000);
   await t.finishInProgressScheduledFunctions();
   await assert.rejects(t.mutation(api.planning.request, host));
-  await t.mutation(api.guests.closeEntry, host);
+  if (partial) {
+    const freeze = { ...host, deadline, count: 2 };
+    await assert.rejects(
+      t.mutation(api.guests.freeze, { ...freeze, ...guest }),
+    );
+    await assert.rejects(
+      t.mutation(api.guests.freeze, { ...freeze, count: 1 }),
+    );
+    await assert.rejects(
+      t.mutation(api.guests.freeze, { ...freeze, count: 3 }),
+    );
+    await assert.rejects(
+      t.mutation(api.guests.freeze, { ...freeze, deadline: now }),
+    );
+    await t.mutation(api.guests.freeze, freeze);
+    await assert.rejects(t.mutation(api.guests.save, { ...host, answer }));
+    await assert.rejects(t.mutation(api.guests.save, { ...guest, answer }));
+    await assert.rejects(
+      t.mutation(api.guests.deadline, { ...host, deadline: null }),
+    );
+    await assert.rejects(
+      t.mutation(api.guests.join, { roomId, invite, name: "Late" }),
+    );
+    const { viewer } = await t.mutation(api.guests.connect, {
+      roomId,
+      session,
+    });
+    const shared = await t.query(api.guests.watch, { roomId, viewer });
+    assert.equal(shared?.frozenCount, 2);
+    assert.equal(shared?.entryOpen, false);
+    assert.ok(shared && !("respondents" in shared));
+  } else await t.mutation(api.guests.closeEntry, host);
   await assert.rejects(t.mutation(api.planning.request, guest));
   await t.mutation(api.planning.request, host);
   const run = await t.run((ctx) => ctx.db.query("searches").unique());
@@ -84,6 +137,7 @@ async function ready(isIdea = false) {
     t,
     args,
     release,
+    third,
     host,
     guest,
     read: () => t.query(api.guests.shared, { roomId, session }),
@@ -602,4 +656,30 @@ test("only valid, mutually exclusive fare guarantees and rates can be confirmed"
   }
   await save({ ...drive, maxFareMinor: 500 });
   await save({ ...drive, rate: { baseMinor: 0, kmMinor: 0, minuteMinor: 30 } });
+});
+
+test("after the deadline a nonresponding host can plan without seeing anyone’s costs", async () => {
+  const { t, host, guest, third, args, read } = await ready(false, true);
+  const first = { travelMinor: 123, estimated: true, admissionMinor: null };
+  const second = { ...first, travelMinor: 789 };
+  assert.equal(
+    (await t.query(internal.planning.load, args))?.answers.length,
+    2,
+  );
+  assert.equal(
+    await t.mutation(internal.planning.release, {
+      ...args,
+      options: [option],
+      costs: [[first, second]],
+    }),
+    true,
+  );
+  const expires = (await read()).reveal!.expires;
+  assert.equal(await t.query(api.planning.mine, { ...host, expires }), null);
+  assert.deepEqual(await t.query(api.planning.mine, { ...guest, expires }), [
+    first,
+  ]);
+  assert.deepEqual(await t.query(api.planning.mine, { ...third, expires }), [
+    second,
+  ]);
 });

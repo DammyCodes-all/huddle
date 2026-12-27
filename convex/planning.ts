@@ -26,7 +26,9 @@ async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
       .query("members")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(13)
-  ).filter((m) => m.active);
+  ).filter(
+    (m) => m.active && (!room.respondents || room.respondents.includes(m._id)),
+  );
   if (members.length < 2 || members.length > 12) return null;
   const revisions = [],
     answers = [];
@@ -76,7 +78,10 @@ export const request = mutation({
         q.eq("roomId", roomId).eq("round", round),
       )
       .unique();
-    if (!snapshot || snapshot.ready !== snapshot.total)
+    if (
+      !snapshot ||
+      snapshot.ready !== (room.respondents?.length ?? snapshot.total)
+    )
       throw new ConvexError("Wait for group progress");
     const input = await participants(ctx, roomId, round);
     if (!input) throw new ConvexError("Close entry and collect replies first");
@@ -233,7 +238,7 @@ export const mine = query({
   },
   returns: v.union(v.null(), v.array(privateCost)),
   handler: async (ctx, args) => {
-    const { member } = await verify(ctx, args);
+    const { member, room } = await verify(ctx, args);
     const run = await ctx.db
       .query("searches")
       .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
@@ -253,7 +258,10 @@ export const mine = query({
         .query("members")
         .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
         .take(13)
-    ).filter((m) => m.active);
+    ).filter(
+      (m) =>
+        m.active && (!room.respondents || room.respondents.includes(m._id)),
+    );
     const index = members.findIndex((m) => m._id === member._id);
     if (index < 0) return null;
     return run.costs.map((option) => option[index]!);

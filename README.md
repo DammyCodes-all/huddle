@@ -2,13 +2,11 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 3.2 in progress.** Choose **Plan for a specific city** to try [live discovery](docs/discovery.md#dated-rooms) in development. Dated rooms use the selected city’s time zone and confirmed currency. The original form still uses Lagos time and naira.
-
-Phase 3.1 is verified in development. In the original form, choose Reply privately to try [Sol’s draft](docs/ai-runtime.md#private-replies) or use the form without AI. Use synthetic data only.
+**Build Break Week 3 · Phase 4.2 integrated in development.** Start with an idea or open discovery, choose a city and local date, then preview and share the room. [Live discovery](docs/discovery.md#dated-rooms) uses the outing city’s time zone and currency. [Voice verification](docs/voice.md) and provider coverage checks are still in progress.
 
 The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local and development Convex. See the [three-model benchmark setup](docs/ai-runtime.md#set-up-the-three-model-benchmark).
 
-Create a room at `/`, copy an invitation and open it in a second browser. Each friend can confirm and edit a [private typed reply](docs/guest-sessions.md). The room shows names and publishes group counts in 15-second windows. Use synthetic data during development.
+Create a room at `/`, copy an invitation and open it in a second browser. Each friend can confirm and edit a [private typed reply](docs/guest-sessions.md). The room shows names and avatars and publishes group counts in 15-second windows. Use synthetic data during development.
 
 ## Local setup
 

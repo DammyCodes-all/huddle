@@ -287,21 +287,12 @@
   font-size: 14px;
   max-width: 100%;
 }
-.members b {
-  background: #ffc1a8;
-  min-width: 35px;
-  height: 35px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  border: var(--edge);
+.members svg {
+  width: 36px;
+  flex: none;
 }
-.members span:nth-child(3n + 2) b {
-  background: #b2ecda;
-}
-.members span:nth-child(3n) b {
-  background: #cfbeff;
+.members bdi {
+  overflow-wrap: anywhere;
 }
 .progress {
   background: white;

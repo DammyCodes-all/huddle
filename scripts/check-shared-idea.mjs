@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "../convex/_generated/api.js";
 
-const origin = "http://127.0.0.1:3000";
+const origin = "http://127.0.0.1:3101";
 const db = new ConvexHttpClient("http://127.0.0.1:3210", { logger: false });
 
 function client() {
@@ -72,6 +72,7 @@ for (const member of [host, guest]) {
   const { viewer } = await member("connect", { roomId });
   assert.deepEqual(await watch(viewer), {
     title,
+    avatars: [0, 0],
     names: ["Ada", "Tola"],
     phase: "collecting",
     round: 1,

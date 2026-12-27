@@ -11,6 +11,10 @@ Phases 2.2 and 2.3 cover D01, D06, D07 and D09. A guest has a separate session f
 - The [Next.js route](../src/app/api/guest/route.ts) accepts same-origin JSON POSTs and returns private, non-cacheable responses. It uses an HTTP-only SameSite Strict cookie per room with Secure and the __Host- prefix in production. The browser cannot choose a member ID or role. Use HTTPS outside loopback.
 - Working defaults are seven days per session and fifteen minutes per recovery link, capped at the session expiry. Issuing another link invalidates the previous one. A successful transfer atomically replaces the old credential. Sign-out revokes both the session and any outstanding link. Expiry blocks access but does not delete replies. Decide retention and add abuse controls before public rollout.
 
+## Deadline continuation
+
+The deadline alone changes nothing. Before the host confirms, joined members may still reply. The [freeze mutation](../convex/guests.ts) checks the current deadline, published count and actual replies together, closes entry and locks at least two respondents. Only the count is shared. [Planning](../convex/planning.ts) filters both inputs and individual estimates to that same membership. Everyone else keeps room access. Reopening, voting and RSVP are future work.
+
 ## Browser contract
 
 Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cookies are handled automatically. No request should contain a raw session.
@@ -18,12 +22,15 @@ Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cooki
 | Operation | Additional fields | Result |
 | --- | --- | --- |
 | create | name, destination with local day, currency and digits, optional `isIdea` boolean and title (required for ideas) | Room ID and invitation secret |
-| join | name, invite | New membership and cookie |
+| join | name, invite, optional avatar index (0–11) | New membership and cookie |
 | connect | — | Read-only room viewer key and expiry |
-| resume | — | Own name, role, phase, round and private answer |
+| resume | — | Own name, optional avatar, role, phase, round and private answer |
 | suggest | round, message, consent set to true | Private draft or null to use the form. Nothing is confirmed. |
 | save | round, answer | Own availability, budget in whole naira or “flexible” and optional details |
 | shared | — | Phase, round, entry status and the last published progress, initially null |
+| profile | round, name, avatar | Change the caller’s display identity |
+| deadline | round, time | Host sets an unambiguous local minute before the outing day or clears it with null |
+| freeze | round, deadline, count | Host confirms a published reply count after the deadline |
 | closeEntry | round | Host closes entry |
 | issueRecovery | — | Expiring private link |
 | recover | token | New cookie and revocation of the old one |
