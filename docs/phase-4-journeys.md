@@ -28,7 +28,7 @@ Use six fictional friends for design review. Walk the same story on a phone and 
 
 Tola chooses **Plan something for us**. She chooses Lagos, sees the local currency and picks Saturday. For both open discovery and an anonymous proposal, the host selects one day during creation. Leave the activity open. Explain that the group can change the date if nothing fits. The host can create the room alone, then needs at least one other participant to match.
 
-For **I have something in mind**, collect the proposed activity privately. Preview exactly what everyone will see before sharing. Strip author details from shared data and previews. Explain that friends may still infer who suggested it, especially in a small room. Apply the same private checks and decision rules to a proposal.
+For **I have something in mind**, collect the proposed activity privately. Preview exactly what everyone will see before sharing. Strip author details from shared data and previews. Friends may still infer who suggested it in a small room. Keep the [approved host preview](design.md#host-room-preview) free of authorship disclaimers. Apply the same private checks and decision rules to a proposal.
 
 Tola shares the admission link through WhatsApp or copies it. Cancelling the share sheet returns to the same room. Tola also answers privately. Hosting gives control over entry and timing, never access to anyone else’s answers or the power to pick the winner.
 
@@ -103,7 +103,7 @@ Use the [responsive checks](design.md#responsive-design) across widths. Inspect 
 
 | Existing foundation | Work to plan before promising the flow |
 | --- | --- |
-| [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Avatar customisation, anonymous proposals, deadlines, roster changes and late admission after confirmation |
+| [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Avatar customisation, deadlines, roster changes and late admission after confirmation |
 | [Room UI](../src/app/room.tsx) and [voice](voice.md) | Bring Sol’s original draft flow and dated trip fields together without assuming Lagos time or naira. Live voice checks remain deferred |
 | [Planning request](../convex/planning.ts) | Currently requires a dated destination, closed entry and trip replies from every active member. Add explicit respondent eligibility before enabling deadline continuation |
 | [Discovery](discovery.md) | Separate personal saves from published suggestions, verify provider coverage and keep map and list equivalent |

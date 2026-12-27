@@ -30,6 +30,19 @@ Welcome subtitle · “Bring your favourite people together and let Sol find som
 
 Keep availability, budget and follow-ups in one private thread. Give Sol a fixed space above scrolling messages without a navbar or Peekaboo logo. Keep Sol visible as a character throughout. Animate the eyes, gaze, smile and posture for listening, considering a reply and acknowledging confirmation. Keep idle motion gentle. While thinking, Sol glances up toward three small dots above the head. Clear them and nod as the reply appears. Skip the motion when reduced motion is enabled. Keep the larger full-body poses for welcome and reveal. Respect reduced motion. Avoid reactions that judge an amount or a refusal. Keep “Only you” visible. Ask about the ride home in the budget prompt and clarify firm versus approximate in context. Offer quick replies alongside typed and optional voice input. Let people edit before confirming without sending them to a separate budget page.
 
+## Host room preview
+
+**Approved for Phase 4.2** · [Phone](../prototypes/room-preview/Host-390.png) · [Desktop](../prototypes/room-preview/Host-1280.png) · [Interactive reference](../prototypes/room-preview/index.html)
+
+After setup, show “Ready to invite your friends?” and “Here’s what everyone will see in the room.” Place Sol and the heading above the card on phones and to its left on desktop.
+
+- Put **Edit** beside **Room preview**. Show the full title on the pale blue ticket, then the local date and city below the dashed line. Keep **Create room** as the single yellow primary action.
+- Use the custom tilted calendar sticker for every outing. Keep the navy outline and shadow, red binding, yellow page and folded corner. The number follows the selected local day of the month. The date below provides the accessible text.
+- Wrap titles up to 48 characters, including unbroken words. Grow the card vertically. Keep the sticker visible and show the character count while editing.
+- Omit author labels and the authorship disclaimer from this card. Keep the guest message “Friends see your name and avatar. Your answers stay private.”
+
+Approval covers the host preview. The Host and Guest switch and sample data are review aids. The other screens in the reference remain drafts.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

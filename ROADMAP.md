@@ -132,11 +132,14 @@ The current room screens are temporary. Design mobile first and review desktop a
   - [x] Agree on [date selection, late replies and plan link visibility](docs/phase-4-journeys.md#agreed-first-release-decisions).
   - [ ] Review the [six-friend walkthrough](docs/phase-4-journeys.md) before comparing design directions.
 - [x] **4.0.2 · Art direction** — [B · Hello, Sol](docs/design.md#art-direction--hello-sol) selected for mobile and desktop. Use Hugeicons. Map work stays in 4.7.
-- [ ] **4.1 · Landing and onboarding**
+- [x] **4.1 · Landing and onboarding**
   - [x] [Introduce Sol and explain privacy](src/app/welcome.tsx). Offer open discovery or an idea using the shared room title without an author label. [Browser checks](scripts/check-welcome.py) used simulated room responses.
-  - [ ] Verify the shared idea across live guest sessions. Matching a specific proposal still needs planner support.
+  - [x] Verify the shared idea across [live local guest sessions](scripts/check-shared-idea.mjs) without author labels or join order (D12).
+  - [x] Match [supported activities and exact venue names](docs/discovery.md#specific-proposals--d12) against private limits. [Planner tests](tests/planning.test.ts) use simulated provider responses (D12).
 - [ ] **4.2 · Create and join**
-  - [ ] Require the host to choose one local date for either creation path. Ask friends privately for availability on that day (D04).
+  - [x] Approve the [host room preview](docs/design.md#host-room-preview) on phone and desktop.
+  - [x] Connect the [approved preview](src/app/room-preview.tsx) and edit action to both room creation paths (D04, D12).
+  - [x] Require a destination-local date on both welcome paths and the guest API. Collect availability privately for that day (D04).
   - [ ] Support WhatsApp links, live or later entry, avatars, recovery, entry controls and optional deadlines.
 - [ ] **4.3 · Waiting room**
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.

@@ -633,3 +633,94 @@
     }
   }
 }
+
+.counter {
+  display: block;
+  text-align: right;
+  margin-top: 4px;
+  font: 400 14px var(--body);
+  color: #424567;
+}
+.preview {
+  text-align: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 48px;
+}
+.intro img {
+  width: 126px;
+  height: 126px;
+  object-fit: contain;
+}
+.intro p {
+  margin: 10px 0 0;
+  font-size: 16px;
+}
+.preview .card {
+  background: #fffdf7;
+  box-shadow: 4px 5px var(--ink);
+  padding: clamp(16px, 5vw, 32px);
+}
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.previewHeader h2 {
+  font: 700 clamp(23px, 6vw, 32px)/1 var(--display);
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.preview .previewHeader button[type="button"] {
+  text-decoration: none;
+  padding: 0 4px;
+  font-size: 15px;
+  gap: 6px;
+}
+.ticket {
+  border: var(--edge);
+  border-radius: 20px;
+  background: white;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 14px 0 24px;
+  padding-bottom: 16px;
+  font-size: 16px;
+}
+.ticket div,
+.ticket time,
+.ticket span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ticket div {
+  background: #e8efff;
+  padding: clamp(12px, 3vw, 18px);
+  border-bottom: 2px dashed;
+  font: 700 clamp(20px, 5.6vw, 26px)/1.12 var(--display);
+  text-wrap: pretty;
+}
+.ticket svg {
+  flex: none;
+}
+.ticket .sticker {
+  width: clamp(45px, 13vw, 66px);
+  transform: rotate(-7deg);
+}
+.ticket time,
+.ticket span {
+  margin: 12px 14px 0;
+}
+@media (min-width: 880px) {
+  .preview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 1090px;
+  }
+  .intro img {
+    width: 240px;
+    height: 240px;
+  }
+  .intro p {
+    font-size: 18px;
+  }
+}

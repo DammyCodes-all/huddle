@@ -169,7 +169,7 @@ with sync_playwright() as playwright:
         change.wait_for()
         page.get_by_text("Everyone’s budget is in NGN.").wait_for()
         assert not page.get_by_role("checkbox").count()
-        assert button("Create room").is_disabled()
+        assert button("Preview room").is_disabled()
         trigger = page.get_by_role("button", name="Outing date")
         page.route("**/*.js", lambda route: route.abort())
         trigger.tap()
@@ -188,7 +188,7 @@ with sync_playwright() as playwright:
         chosen = day.get_attribute("data-day")
         day.locator("button").press("Enter")
         assert not page.locator("input[name=stops]").count()
-        assert button("Create room").is_enabled()
+        assert button("Preview room").is_enabled()
         fits()
         if os.getenv("SCREENSHOTS"):
             page.screenshot(path=f"/tmp/selected-{width}.png", full_page=True)
@@ -196,10 +196,33 @@ with sync_playwright() as playwright:
             page.get_by_role("grid").wait_for()
             page.screenshot(path=f"/tmp/calendar-{width}.png")
             page.keyboard.press("Escape")
+        before = len(sent)
+        button("Preview room").press("Enter")
+        page.get_by_role("heading", name="Room preview").wait_for()
+        assert page.locator("time").get_attribute("datetime") == chosen
+        assert page.locator("form svg text").text_content() == str(int(chosen[-2:]))
+        assert page.locator("bdi").inner_text() == "Picnic"
+        assert "Tobi" not in page.locator("main").inner_text()
+        button("Edit").tap()
+        assert page.get_by_label("Your name").input_value() == "Tobi"
+        title = "W"*48 if width == 360 else "Saturday with the whole crew in Lagos"
+        page.locator('[name=title]').fill(title)
+        assert page.locator("#title-count").inner_text() == f"{len(title)} / 48 characters"
+        button("Preview room").tap()
+        assert page.locator("bdi").inner_text() == title
+        assert page.locator("time").get_attribute("datetime") == chosen
+        for size in [320,390,768,1024,1440,width]:
+            page.set_viewport_size({"width":size,"height":844})
+            fits()
+            assert page.locator("bdi").evaluate("el => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1")
+        if os.getenv("SCREENSHOTS"):
+            page.screenshot(path=f"/tmp/preview-{width}.png", full_page=True)
+        assert len(sent) == before
         button("Create room").click()
         page.locator("form [role=alert]").wait_for()
-        assert sent[-1] == dict(op="create", title="Picnic", name="Tobi", isIdea=label.startswith("I"),
+        assert sent[-1] == dict(op="create", title=title, name="Tobi", isIdea=label.startswith("I"),
                                 destination=dict(city, day=chosen, stops=1))
+        button("Edit").click()
         change.click()
         page.get_by_label("Country").wait_for()
         assert not trigger.count()

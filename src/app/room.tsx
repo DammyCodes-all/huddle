@@ -18,6 +18,7 @@ import {
   type Category,
 } from "../details";
 import { Destination, localDay } from "./destination";
+import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
@@ -123,6 +124,10 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   const [step, setStep] = useState<Entry>("welcome");
   const [day, setDay] = useState("");
   const [city, setCity] = useState<Location & { region?: string }>();
+  const [preview, setPreview] = useState(false);
+  const [hostName, setHostName] = useState("");
+  const [outingTitle, setOutingTitle] = useState("");
+  const titleInput = useRef<HTMLInputElement>(null);
   const join = step === "join";
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
@@ -159,10 +164,21 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
     e.preventDefault();
     setError("");
     const form = new FormData(e.currentTarget);
-    const name = String(form.get("name")).trim();
-    const title = String(form.get("title") ?? "").trim();
+    if (pending) return;
+    const name = preview ? hostName : String(form.get("name") ?? "").trim();
+    const title = outingTitle.trim();
     if (!name || (!join && !title))
       return setError("Please fill in each field.");
+    if (!join) {
+      if (!city) return setError("Choose an outing city.");
+      if (!day || day < localDay(city.zone))
+        return setError("Pick today or a later date.");
+      if (!preview) {
+        setHostName(name);
+        setPreview(true);
+        return;
+      }
+    }
     setPending(true);
     try {
       let link = invite;
@@ -182,10 +198,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         } catch (e) {
           if (!(e instanceof RequestError && e.status === 409)) throw e;
         }
-      } else {
-        if (!city) return setError("Choose an outing city.");
-        if (!day || day < localDay(city.zone))
-          return setError("Pick today or a later date.");
+      } else if (city) {
         const { region: _region, ...place } = city;
         link = await send<Invite>("create", {
           name,
@@ -194,6 +207,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
           destination: { ...place, day, stops: 1 },
         });
       }
+      if (!link) return;
       history.replaceState(null, "", invitation(link));
       setMe(await resume(link));
     } catch (e) {
@@ -202,6 +216,23 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setPending(false);
     }
   }
+  if (!me && !loading && preview && city)
+    return (
+      <RoomPreview
+        art={art}
+        city={city}
+        title={outingTitle.trim()}
+        day={day}
+        pending={pending}
+        error={error}
+        create={enter}
+        edit={() => {
+          setError("");
+          setPreview(false);
+          requestAnimationFrame(() => titleInput.current?.focus());
+        }}
+      />
+    );
   if (!me && !loading)
     return (
       <Welcome
@@ -210,6 +241,8 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         pending={pending}
         choose={(next) => {
           setStep(next);
+          setHostName("");
+          setOutingTitle("");
           setDay("");
           setError("");
           setCity(undefined);
@@ -226,6 +259,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                   <Icon name="person" />
                   <input
                     name="name"
+                    defaultValue={join ? "" : hostName}
                     required
                     maxLength={40}
                     placeholder="e.g. Tobi"
@@ -256,6 +290,10 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                     <input
                       required
                       name="title"
+                      ref={titleInput}
+                      value={outingTitle}
+                      onChange={(e) => setOutingTitle(e.target.value)}
+                      aria-describedby="title-count"
                       placeholder={
                         step === "idea"
                           ? "e.g. Picnic or Dinner at Terra Kulture"
@@ -264,6 +302,13 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                       maxLength={48}
                     />
                   </div>
+                  <span
+                    id="title-count"
+                    aria-hidden="true"
+                    className={w.counter}
+                  >
+                    {outingTitle.length} / 48 characters
+                  </span>
                 </label>
               )}
 
@@ -292,7 +337,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
             {error && <p role="alert">{error}</p>}
             {(join || city) && (
               <button type="submit" disabled={pending || (!join && !day)}>
-                {pending ? "One moment…" : join ? "Join room" : "Create room"}
+                {pending ? "One moment…" : join ? "Join room" : "Preview room"}
               </button>
             )}
           </form>

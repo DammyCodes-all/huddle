@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, forwarding disabled and live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-27T05:52:33Z
+- **Last updated:** 2026-12-27T06:08:18Z
 
 ## Partner evidence
 
@@ -99,3 +99,5 @@ Merged venue text checks for meal packages and last entry, plus private fare cei
 Verified a shared idea with separate synthetic host and guest cookies against local Convex. The room sorts names to avoid revealing join order. The guest API checks the outing date in the destination time zone. The guest’s availability and budget stayed private and a signed-out request was denied (`convex/guests.ts`, `src/app/api/guest/route.ts`, `scripts/check-shared-idea.mjs`). Local checks and the production build passed.
 
 Connected proposal titles to the search revision and limited suggestions to matching activities or venue names (`convex/planning.ts`, `src/server/proposal.ts`, `src/server/itineraries.ts`). Chromium verified the two creation paths with simulated guest responses. Planner tests used simulated listings and routes to check exact names, meal times and private limits (`scripts/check-welcome.py`, `tests/planning.test.ts`). Live venue coverage for proposals remains unverified.
+
+Added an editable host preview before room creation on both paths (`src/app/room-preview.tsx`, `src/app/room.tsx`). Chromium checked long titles, date display, keyboard and touch interactions and failed requests (`scripts/check-welcome.py`). A separate local Convex run with simulated city lookup created one synthetic room per path after confirmation. Physical devices and hosted room creation remain untested for this screen.
