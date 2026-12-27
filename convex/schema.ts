@@ -162,6 +162,7 @@ export default defineSchema({
   }).index("by_room_round", ["roomId", "round"]),
   // Only the internal publisher writes here. Never derive progress on read.
   snapshots: defineTable({
+    searching: v.optional(v.boolean()),
     roomId: v.id("rooms"),
     round: v.number(),
     reveal: v.optional(reveal),

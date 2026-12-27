@@ -1,14 +1,9 @@
 import { SolPose } from "./sol-pose";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { celebrate } from "./confetti";
 import s from "./invitation.module.css";
 
-const message =
-  "Let’s plan a day out! Join my Huddle and tell Sol what works for you.";
-export function whatsapp(link: string) {
-  return "https://wa.me/?text=" + encodeURIComponent(message + "\n\n" + link);
-}
-
+import { message, ShareActions } from "./share-actions";
 export function Invitation({
   link,
   notice,
@@ -21,9 +16,6 @@ export function Invitation({
   const heading = useRef<HTMLHeadingElement>(null);
   const sol = useRef<HTMLImageElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
-  const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
   useEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
@@ -40,26 +32,6 @@ export function Invitation({
       cleanup?.();
     };
   }, []);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2500);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  useEffect(() => {
-    if (manual) field.current?.focus();
-  }, [manual]);
-  async function copy() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setManual(false);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-      setManual(true);
-      field.current?.select();
-    }
-  }
   return (
     <div className={s.screen}>
       <div aria-hidden="true" className={s.confetti} ref={layer} />
@@ -82,7 +54,7 @@ export function Invitation({
           </h1>
           <p>Friends can join now and reply later.</p>
         </div>
-        <section aria-labelledby="invite-title">
+        <section data-arrive="" aria-labelledby="invite-title">
           <h2 id="invite-title">Invite your friends</h2>
           {link ? (
             <>
@@ -140,42 +112,11 @@ export function Invitation({
                   <span dir="ltr">{new URL(link).host}/…</span>
                 </div>
               </div>
-              <a
-                className={s.primary}
-                href={whatsapp(link)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M3.8 17A10 10 0 1 1 7 20.7L2 22Z" />
-                  <path
-                    fill="currentColor"
-                    stroke="none"
-                    d="M7.1 7.1Q8 5.9 9.1 6.4l1.4 3.2-1.2 1.5q1.1 2.6 4 3.7l1.3-1.6 3.2 1.5Q18 18 14.8 17.8 8.7 16.4 6.6 10q-.6-1.5.5-2.9Z"
-                  />
-                </svg>
-                Share on WhatsApp
-              </a>
-              <button onClick={copy}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="8" y="8" width="13" height="13" rx="4" />
-                  <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
-                </svg>
-                <span aria-live="polite">
-                  {copied ? "Link copied" : "Copy link"}
-                </span>
-              </button>
-              {manual && (
-                <label className={s.manual}>
-                  Copy this link manually
-                  <input
-                    ref={field}
-                    value={link}
-                    readOnly
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                </label>
-              )}
+              <ShareActions
+                link={link}
+                primary={s.primary}
+                fallback={s.manual}
+              />
             </>
           ) : (
             <p role="status">{notice}</p>

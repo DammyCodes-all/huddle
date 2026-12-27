@@ -1,0 +1,92 @@
+/* One-shot entrances. Keep the final frame free of transforms so it doesn't
+   change stacking, scrolling or the position of any nested overlays. */
+@keyframes huddleBubble {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.88);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.022);
+  }
+  78% {
+    transform: translateY(1px) scale(0.993);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes huddleSettle {
+  from {
+    opacity: 0;
+    transform: translateY(9px) scale(0.987);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes huddlePop {
+  from {
+    opacity: 0;
+    scale: 0.78;
+  }
+  60% {
+    opacity: 1;
+    scale: 1.055;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes huddleDim {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]::backdrop {
+    animation: huddleDim 180ms ease-out;
+  }
+  dialog[open],
+  [data-arrive="picker"] {
+    animation: huddleBubble 360ms ease-out;
+  }
+  [role="listbox"] {
+    transform-origin: top center;
+    animation: huddleSettle 240ms cubic-bezier(0.2, 1.45, 0.42, 1);
+  }
+  [data-arrive=""] {
+    animation: huddleSettle 260ms ease-out;
+  }
+  .checkin .grid .choice,
+  .waiting dialog[open] .roster > div {
+    animation: huddlePop 260ms 55ms ease-out backwards;
+  }
+  .checkin .grid .choice:nth-child(n + 5),
+  .waiting dialog[open] .roster > div:nth-child(n + 4) {
+    animation-delay: 95ms;
+  }
+  .checkin .grid .choice:nth-child(n + 9),
+  .waiting dialog[open] .roster > div:nth-child(n + 7) {
+    animation-delay: 135ms;
+  }
+  .waiting .receipt,
+  .waiting .summary strong,
+  .waiting dialog [role="status"],
+  [data-copied="true"] {
+    animation: huddleSettle 270ms cubic-bezier(0.2, 1.5, 0.42, 1);
+  }
+  .waiting .faces > .avatar {
+    animation: huddlePop 300ms ease-out;
+  }
+  .waiting progress::-webkit-progress-value {
+    transition: width 340ms ease-out;
+  }
+  .waiting progress::-moz-progress-bar {
+    transition: transform 340ms ease-out;
+  }
+}
