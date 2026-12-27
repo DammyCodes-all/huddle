@@ -158,7 +158,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] {
-    animation: rise 0.22s ease-out;
+    animation: rise 0.32s cubic-bezier(0.2, 1.36, 0.4, 1);
   }
   .details .row,
   .sheet button {

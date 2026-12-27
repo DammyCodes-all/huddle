@@ -82,7 +82,7 @@ export function Invitation({
           </h1>
           <p>Friends can join now and reply later.</p>
         </div>
-        <section aria-labelledby="invite-title">
+        <section data-arrive="" aria-labelledby="invite-title">
           <h2 id="invite-title">Invite your friends</h2>
           {link ? (
             <>
@@ -161,7 +161,7 @@ export function Invitation({
                   <rect x="8" y="8" width="13" height="13" rx="4" />
                   <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
                 </svg>
-                <span aria-live="polite">
+                <span aria-live="polite" data-copied={copied}>
                   {copied ? "Link copied" : "Copy link"}
                 </span>
               </button>

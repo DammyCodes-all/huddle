@@ -71,6 +71,12 @@ Show deadlines in the outing city’s time zone. Ask before closing entry or loc
 
 The approved gathering card shows the ready count and progress bar alone. Omit timing and privacy subtitles beneath the bar. Keep the personal save receipt separate from group progress. The roster shows names and avatars without marks for individual replies. Use the thinking pose when the server reports a search.
 
+Place the share icon beside the title with a 44px tap target and an “Invite friends” accessible label. Hide it when the room is full, entry is closed or no invitation is available. Keep the main action focused on replying or planning.
+
+## Pop-ups and feedback
+
+Use [short, one-time entrances](../src/app/motion.css) for dialogs and the avatar gallery. Stagger the faces by row and keep the existing selection bounce. Use a smaller movement for form steps, confirmations and group count changes. Preserve button presses and Sol’s entrances. Respect reduced motion throughout.
+
 ## Landing motion
 
 Give Sol one short entrance, a wave and a blink. Stagger the activity illustrations and keep the actions interactive throughout. Pair keyboard focus and hover feedback with a quick press response. Skip decorative motion under reduced motion. Test the built app with Python Playwright and Chromium via `HUDDLE_TEST_URL=http://127.0.0.1:3000/ python3 scripts/check-welcome.py`. Guest API responses are simulated.

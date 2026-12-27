@@ -122,29 +122,21 @@ export function WaitingRoom({
   const [, pose, lead, end, description] = states[stage];
   const canInvite = !closed && total < 12 && onInvite;
   const canPlan = stage === 3 && host && onPlan;
-  const firstInvite = stage === 0 && canInvite;
+
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, []);
-  const action = firstInvite
-    ? "Invite friends"
-    : canPlan
-      ? closed
-        ? "Find a plan"
-        : "Close entry"
-      : saved
-        ? "Edit my reply"
-        : "Reply privately";
-  const primary = firstInvite
-    ? onInvite
-    : canPlan
-      ? closed
-        ? onPlan
-        : onClose
-      : onReply;
+  const action = canPlan
+    ? closed
+      ? "Find a plan"
+      : "Close entry"
+    : saved
+      ? "Edit my reply"
+      : "Reply privately";
+  const primary = canPlan ? (closed ? onPlan : onClose) : onReply;
   return (
     <>
       <header>
@@ -181,7 +173,7 @@ export function WaitingRoom({
                     : description}
           </p>
         </aside>
-        <section>
+        <section data-arrive="">
           <div className="line">
             <span className="tag">
               {!connected
@@ -200,7 +192,35 @@ export function WaitingRoom({
               </button>
             )}
           </div>
-          <h2>{title}</h2>
+          <div className="line">
+            <h2>{title}</h2>
+            {canInvite && (
+              <button
+                className="share"
+                aria-label="Invite friends"
+                title="Invite friends"
+                aria-haspopup="dialog"
+                onClick={onInvite}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  width="22"
+                  height="22"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M8.2 10.5 15.8 6M8.2 13.5l7.6 4.5" />
+                  <circle cx="5.5" cy="12" r="3.1" />
+                  <circle cx="18.5" cy="4.7" r="3.1" />
+                  <circle cx="18.5" cy="19.3" r="3.1" />
+                </svg>
+              </button>
+            )}
+          </div>
           {date && (
             <p className="date">
               <Icon name="calendar" />
@@ -212,9 +232,18 @@ export function WaitingRoom({
           )}
           <div className="crew">
             <div className="faces" aria-hidden="true">
-              {roster.slice(0, 6).map(([, id], i) => (
-                <Avatar key={i} id={id} />
-              ))}
+              {roster.slice(0, 6).map(([person, id], i) => {
+                // Keep existing faces still when the alphabetized roster grows.
+                const duplicate = roster
+                  .slice(0, i)
+                  .filter(([n, face]) => n === person && face === id).length;
+                return (
+                  <Avatar
+                    key={JSON.stringify([person, id, duplicate])}
+                    id={id}
+                  />
+                );
+              })}
               {total > 6 && <span>+{total - 6}</span>}
             </div>
             {total > 1 ? (
@@ -230,7 +259,7 @@ export function WaitingRoom({
           </div>
           <div className="summary" aria-live="polite">
             <div className="line">
-              <strong>
+              <strong key={searching ? "searching" : ready + "-" + total}>
                 {searching
                   ? "Looking for options"
                   : stage === 0
@@ -270,7 +299,7 @@ export function WaitingRoom({
               Your private reply is saved.
             </p>
           )}
-          {!searching && (editable || canPlan || firstInvite) && (
+          {!searching && (editable || canPlan) && (
             <button
               className="primary"
               disabled={busy || !connected}
@@ -279,28 +308,14 @@ export function WaitingRoom({
               {action === "Reply privately" ? (
                 <Lock />
               ) : (
-                <Icon
-                  name={
-                    stage === 0
-                      ? "join"
-                      : action === "Edit my reply"
-                        ? "edit"
-                        : "plan"
-                  }
-                />
+                <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
               )}
               {action}
             </button>
           )}
-          {!searching && editable && (firstInvite || canPlan) && (
+          {!searching && editable && canPlan && (
             <button className="secondary" onClick={onReply}>
               {saved ? "Edit my reply" : "Reply privately"}
-            </button>
-          )}
-          {stage !== 0 && canInvite && (
-            <button className="secondary" onClick={onInvite}>
-              <Icon name="join" />
-              Invite friends
             </button>
           )}
           {children}

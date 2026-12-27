@@ -78,6 +78,15 @@
     outline: var(--focus);
     outline-offset: 3px;
   }
+  .share {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: var(--brand);
+    background: #e9efff;
+    border-radius: 50%;
+  }
   .account {
     padding: 3px 14px 3px 5px;
   }

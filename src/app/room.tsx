@@ -962,7 +962,7 @@ function Room({
         >
           {error && <p role="alert">{error}</p>}
           {dest && data.reveal && (
-            <div className="results" aria-live="polite">
+            <div data-arrive="" className="results" aria-live="polite">
               {data.reveal.options.length ? (
                 <>
                   <h3>Best Match</h3>
@@ -1168,7 +1168,7 @@ function Room({
   }
   return (
     <PrivateLayout>
-      <form onSubmit={next} key={step} autoComplete="off">
+      <form data-arrive="" onSubmit={next} key={step} autoComplete="off">
         <div className={s.banner}>
           <span className={s.badge}>
             <Icon name="lock" />

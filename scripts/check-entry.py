@@ -30,6 +30,10 @@ with sync_playwright() as pw:
     assert result.ok
     link = base+"#room={roomId}.{invite}".format(**result.json())
     host.goto(link)
+    press(host, "Invite friends")
+    host.get_by_role("button", name="Copy invite").wait_for()
+    assert "wa.me/" in host.get_by_role("link", name="WhatsApp").get_attribute("href")
+    host.keyboard.press("Escape")
     press(host, "Room controls")
     host.get_by_text("1 person joined").wait_for()
     guest.add_init_script('Object.defineProperty(navigator,"clipboard",{value:null})')
@@ -40,9 +44,12 @@ with sync_playwright() as pw:
     guest.set_default_timeout(20000)
     guest.goto(link)
     guest.get_by_label("Your name").fill("Ada")
+    guest.emulate_media(reduced_motion="no-preference")
     press(guest, "See all")
+    assert guest.locator(".checkin section").evaluate("el=>getComputedStyle(el).animationName")=="huddleBubble"
     choices = guest.locator(".grid button")
     assert choices.count() == 12
+    assert choices.last.evaluate("el=>getComputedStyle(el).animationName")=="huddlePop"
     choices.last.press("Enter")
     assert guest.evaluate("document.documentElement.scrollWidth<=innerWidth")
     press(guest, "Use this avatar")

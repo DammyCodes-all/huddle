@@ -184,7 +184,9 @@ export function Frame({ page, children }: { page: Page; children: ReactNode }) {
           </h1>
           <p>{copy}</p>
         </aside>
-        <section key={page}>{children}</section>
+        <section key={page} data-arrive={page === "avatars" ? "picker" : ""}>
+          {children}
+        </section>
       </main>
     </div>
   );
