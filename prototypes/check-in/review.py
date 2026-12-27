@@ -21,8 +21,18 @@ with sync_playwright() as playwright:
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), label
             assert not errors, errors
 
+        def check_host(total):
+            choose("Host")
+            assert page.locator(".row strong").inner_text() == f"{total} people joined"
+            assert page.locator(".row span").inner_text() == "4 ready"
+            assert page.locator(".crew svg").count() == total
+            assert not page.locator(".crew").inner_text().strip()
+            assert page.locator(".row").evaluate("el => el.scrollWidth <= el.clientWidth")
+
+        check_host(5)
+        choose("Guest")
         page.locator("#name").fill("Ada")
-        choose("See all 12")
+        choose("See all")
         choose("Toast")
         choose("Use this avatar")
         assert page.locator("#name").input_value() == "Ada"
@@ -35,8 +45,9 @@ with sync_playwright() as playwright:
         ]:
             choose(step)
         assert page.locator("bdi").inner_text() == "Ada"
+        check_host(6)
         for step in [
-            "Host", "Close entry", "Cancel", "Set time", "Save deadline",
+            "Close entry", "Cancel", "Set time", "Save deadline",
             "Preview deadline passing", "Continue with 4 replies",
             "Plan with 4 replies", "Preview new guest entry",
         ]:

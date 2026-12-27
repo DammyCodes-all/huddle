@@ -288,7 +288,7 @@ function App() {
       <div className="line">
         <strong>Pick your avatar</strong>
         <Action kind="text" onClick={gallery}>
-          See all 12 <Icon name="next" />
+          See all <Icon name="next" />
         </Action>
       </div>
       <Choices pick={pick} selected={avatar} />
@@ -501,7 +501,7 @@ function App() {
           <h2>Room controls</h2>
           <div className="info">
             <div className="row">
-              <strong>{count} of 12 joined</strong>
+              <strong>{roster.length} people joined</strong>
               <span>{frozen ? "Planning" : "4 ready"}</span>
             </div>
             <div className="crew">
