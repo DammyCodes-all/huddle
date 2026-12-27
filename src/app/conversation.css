@@ -1,0 +1,937 @@
+.sol-reply {
+  .chat {
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    max-width: 760px;
+    margin: auto;
+    color: #101344;
+  }
+  .thread,
+  .controls {
+    padding-inline: clamp(14px, 4vw, 28px);
+  }
+  .stage {
+    flex: none;
+    height: clamp(88px, 20dvh, 186px);
+    display: grid;
+    place-items: center;
+  }
+
+  .signal {
+    width: clamp(76px, 14dvh, 128px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+
+  .signal {
+    position: relative;
+  }
+  .sun {
+    width: 100%;
+    position: relative;
+    animation: sol-drift 5.6s ease-in-out infinite;
+  }
+  .sun svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+    transform-origin: 50% 76%;
+    transition: transform 0.52s cubic-bezier(0.19, 1.32, 0.34, 1);
+  }
+  .signal #face,
+  .signal #rays,
+  .signal #pupils,
+  .signal #smile {
+    transition: transform 0.38s cubic-bezier(0.2, 1.18, 0.42, 1);
+  }
+  .signal #rays,
+  .signal #face {
+    transform-origin: 100px 100px;
+  }
+  .signal #face {
+    transform: rotate(-12deg);
+  }
+  .signal #eyes {
+    transform-origin: 100px 91px;
+    animation: sol-blink 5.8s infinite;
+  }
+  .signal #smile {
+    transform-origin: 100px 115px;
+    transform: scale(0.94, 0.8);
+  }
+  .signal #pupils {
+    transform: translateX(-6px);
+    transition-duration: 0.14s;
+  }
+  .signal[data-state="typing"] svg {
+    transform: translateY(4%) rotate(9deg) scale(1.045);
+  }
+  .signal[data-state="typing"] #face {
+    transform: translateY(10px) rotate(-4deg);
+  }
+  .signal[data-state="typing"] #pupils {
+    transform: translate(var(--gaze, -7px), 4px);
+  }
+  .signal[data-state="typing"] #smile {
+    transform: scale(0.85, 0.49);
+  }
+  .signal[data-state="thinking"] svg {
+    transform: rotate(-9deg) translateY(3%);
+    animation: sol-ponder 1.12s both;
+  }
+  .signal[data-state="thinking"] #face {
+    transform: translate(7px, -8px) rotate(3deg);
+    transition-delay: 0.07s;
+  }
+  .signal[data-state="thinking"] #eyes {
+    animation: sol-look-up 1.12s both;
+  }
+  .signal[data-state="thinking"] #pupils {
+    transform: translate(0, -6px);
+  }
+  .signal[data-state="thinking"] #smile {
+    transform: translate(4px, 1px) rotate(-8deg) scale(0.48, 0.32);
+  }
+  .signal[data-state="thinking"] #rays {
+    transform: rotate(13deg);
+    transition-duration: 0.68s;
+  }
+  .thought {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .thought i {
+    position: absolute;
+    width: 8%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #101344;
+    left: 90%;
+    top: 12%;
+    opacity: 0;
+    transform: scale(0.1);
+    transition:
+      opacity 0.14s,
+      transform 0.2s;
+  }
+  .thought i:nth-child(2) {
+    width: 10%;
+    left: 102%;
+    top: 1%;
+    --delay: 0.33s;
+  }
+  .thought i:nth-child(3) {
+    width: 12%;
+    left: 118%;
+    top: -5%;
+    --delay: 0.49s;
+  }
+  .signal[data-state="thinking"] i {
+    animation: sol-bloom 0.56s var(--delay, 0.17s) both;
+  }
+  .signal[data-state="reply"] #face {
+    transform: rotate(-5deg);
+    animation: sol-dip 0.8s ease-in-out;
+  }
+  .signal[data-state="reply"] #smile {
+    animation: sol-chat 1.25s ease-in-out;
+  }
+  .signal[data-state="reply"] svg,
+  .signal[data-state="confirmed"] svg {
+    animation: sol-nod 0.82s both;
+  }
+  .signal[data-state="confirmed"] #eyes {
+    animation: sol-squint 0.85s both;
+  }
+  .signal[data-state="confirmed"] #smile {
+    transform: scale(1.08);
+  }
+  .signal[data-state="confirmed"] #face {
+    animation: sol-dip 0.74s ease-in-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .thread p:last-child {
+      animation: sol-arrive 0.28s ease-out;
+    }
+  }
+  .thread {
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+    padding-block: 18px;
+    overscroll-behavior: contain;
+  }
+  .thread p {
+    width: fit-content;
+    max-width: 86%;
+    border-radius: 20px 20px 20px 5px;
+    background: white;
+    border: 1px solid #10134424;
+    margin: 0 0 12px;
+    padding: 12px 16px;
+    overflow-wrap: anywhere;
+  }
+  .thread .mine {
+    margin-left: auto;
+    background: #092bd5;
+    color: white;
+    border-radius: 20px 20px 5px 20px;
+  }
+  .controls {
+    padding-bottom: 18px;
+    padding-top: 8px;
+  }
+  .chat button {
+    min-height: 48px;
+    padding: 8px 14px;
+    border-radius: 24px;
+    border: 1.5px solid #101344;
+    background: white;
+    font-size: 15px;
+  }
+  .choices {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .chat button:hover {
+    background: #ffe987;
+  }
+  .chat .cta,
+  .chat .send {
+    background: #ffd514;
+    border: 2px solid #101344;
+    box-shadow: 0 2px #101344;
+  }
+  .chat input {
+    min-width: 0;
+    flex: 1;
+    border: none;
+    padding: 9px;
+    background: none;
+  }
+  .chat .send {
+    padding: 10px;
+    width: 48px;
+    display: grid;
+    place-items: center;
+    box-shadow: none;
+  }
+  .chat .thread {
+    padding-top: 4px;
+  }
+  .chat .controls {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .chat .choices {
+    justify-content: center;
+  }
+  @media (max-height: 540px) {
+    .stage {
+      height: 66px;
+    }
+    .signal {
+      width: 48px;
+    }
+    .chat .controls {
+      padding-block: 4px;
+    }
+    .chat .composer {
+      margin-top: 5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .signal * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  & {
+    margin: -8px;
+    min-height: 100dvh;
+    background: var(--cream);
+    font:
+      17px/1.45 Naira,
+      var(--body);
+  }
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:active {
+    transform: translateY(2px);
+  }
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+  .chat {
+    max-height: 960px;
+  }
+  .context {
+    display: flex;
+    justify-content: flex-end;
+    padding: 16px 5% 0;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .context span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #e2eaff;
+    border-radius: 20px;
+    padding: 6px 12px;
+  }
+  .context svg {
+    width: 17px;
+  }
+  .stage {
+    height: clamp(96px, 24dvh, 210px);
+  }
+  .signal {
+    width: clamp(80px, 17dvh, 148px);
+  }
+  .thread {
+    scrollbar-width: thin;
+    flex: 0 1 auto;
+    min-height: 76px;
+    overflow-wrap: anywhere;
+    padding-bottom: 4px;
+  }
+  .chat .thread p {
+    background: white;
+    border: var(--edge);
+    border-radius: var(--radius) var(--radius) var(--radius) 6px;
+    box-shadow: 0 2px var(--ink);
+    margin-bottom: 16px;
+  }
+  .thread p:first-child,
+  .thread h1 {
+    font: 700 clamp(22px, 4vw, 28px)/1.16 var(--display);
+    letter-spacing: -0.02em;
+  }
+  .thread h1 {
+    margin: 0 0 12px;
+  }
+  .thread p.mine {
+    background: var(--brand);
+    border-radius: var(--radius) var(--radius) 6px var(--radius);
+    font-weight: 700;
+  }
+  .send svg {
+    width: 23px;
+  }
+  .note {
+    font-size: 13px;
+    color: #56546a;
+    text-align: center;
+    margin: 12px 0 0;
+  }
+  .chat [hidden] {
+    display: none;
+  }
+  .summary {
+    width: min(100%, 420px);
+    margin: 6px 0 10px;
+    border: var(--edge);
+    background: white;
+    box-shadow: 0 2px var(--ink);
+    border-radius: var(--radius) var(--radius) var(--radius) 6px;
+    padding: 16px 8px 6px;
+    transform-origin: bottom left;
+  }
+  .summary h1 {
+    margin: 0 10px 6px;
+    font-size: clamp(22px, 5vw, 26px);
+  }
+  .chat .answer {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    text-align: left;
+    padding: 8px 10px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+  .answer span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .answer small {
+    display: block;
+    font-size: 13px;
+    font-weight: 400;
+    color: #505373;
+    margin-bottom: 2px;
+  }
+  .answer svg {
+    flex: none;
+    width: 34px;
+    fill: var(--ink);
+    stroke: var(--ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    transform: rotate(-7deg);
+  }
+  .answer:nth-child(3) svg {
+    transform: rotate(6deg);
+  }
+  .answer:not(.add)::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 0 auto;
+    border-top: 2px solid;
+    border-right: 2px solid;
+    transform: rotate(45deg);
+  }
+  .chat .answer.add {
+    justify-content: center;
+    font-size: 15px;
+    color: var(--brand);
+    background: #eff3ff;
+    margin-top: 4px;
+  }
+  .chat .answer:hover {
+    background: #fff2b6;
+  }
+  @media (max-width: 359px) {
+    .chat .answer {
+      gap: 8px;
+      padding-inline: 6px;
+      font-size: 15px;
+    }
+    .answer svg {
+      width: 28px;
+    }
+  }
+  .summary[inert] .answer.add,
+  .summary[inert] .answer::after {
+    display: none;
+  }
+  .chat:has(.summary) .note {
+    min-height: 0;
+  }
+  .chat .cta {
+    width: 100%;
+    font-size: 17px;
+    min-height: 54px;
+  }
+  .controls {
+    overflow: auto;
+    flex-shrink: 0;
+    max-height: 48dvh;
+  }
+  @media (max-width: 600px) {
+    .stage {
+      height: clamp(86px, 14dvh, 116px);
+    }
+    .signal {
+      width: clamp(64px, 10dvh, 84px);
+    }
+  }
+  @media (max-height: 550px) {
+    .context {
+      padding-top: 3px;
+    }
+    .stage {
+      height: 56px;
+    }
+    .signal {
+      width: 46px;
+    }
+    .thread p:first-child {
+      font: inherit;
+    }
+    .thread p {
+      padding: 7px 12px;
+      margin-bottom: 8px;
+    }
+    .chat .choices {
+      flex-wrap: nowrap;
+      overflow: auto;
+      justify-content: start;
+      padding: 5px;
+    }
+    .choices button {
+      flex-shrink: 0;
+    }
+    .note {
+      margin: 2px;
+    }
+  }
+  @media (max-height: 340px) {
+    .chat {
+      overflow: auto;
+    }
+    .thread,
+    .controls {
+      flex-shrink: 0;
+      max-height: none;
+    }
+  }
+
+  .chat .thread {
+    flex: 1 1 auto;
+    overflow-anchor: none;
+  }
+  .thread p:first-child {
+    margin: 6px auto 16px;
+    text-align: center;
+    text-wrap: balance;
+    background: none;
+    box-shadow: none;
+    border: none;
+    font-size: clamp(22px, 4vw, 30px);
+  }
+  .chat .controls {
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+  .chat .composer,
+  .recording {
+    background: white;
+    border: 2px solid var(--ink);
+    border-radius: 32px;
+    box-shadow: 0 4px var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px;
+    margin-top: 12px;
+  }
+  .chat textarea {
+    font: inherit;
+    color: inherit;
+    resize: none;
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    padding: 8px 10px;
+    max-height: 14dvh;
+    border-radius: 16px;
+  }
+  .chat .composer:focus-within {
+    border-color: var(--brand);
+    box-shadow: 0 4px var(--brand);
+  }
+  .chat textarea:focus {
+    outline: none;
+  }
+  .chat .voice,
+  .chat .cancel {
+    border: 0;
+    background: transparent;
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--ink);
+    font-size: 26px;
+  }
+  .voice svg {
+    width: 23px;
+  }
+  .chat .finish:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .recording time {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .meter {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .meter i {
+    background: var(--brand);
+    height: 32px;
+    width: 4px;
+    min-width: 1px;
+    border-radius: 3px;
+    transform: scaleY(0.15);
+  }
+  .note {
+    min-height: 38px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Keep older messages still when a new turn is appended. */
+    .summary,
+    .chat .thread p:not(:first-child) {
+      transform-origin: bottom left;
+      animation: sol-bubble-pop 480ms ease-in-out;
+    }
+    .chat .thread p.mine {
+      transform-origin: bottom right;
+      animation-duration: 420ms;
+    }
+    .chat button {
+      transition:
+        transform 0.16s ease,
+        background 0.2s ease;
+    }
+    .chat button:active {
+      transform: scale(0.96);
+    }
+    .chat .choices button,
+    .recording,
+    .chat .composer {
+      animation: sol-enter 0.28s ease-out backwards;
+    }
+    .choices button:nth-child(2) {
+      animation-delay: 40ms;
+    }
+    .choices button:nth-child(3) {
+      animation-delay: 80ms;
+    }
+    .meter i {
+      transition: transform 0.09s linear;
+    }
+  }
+  @media (max-height: 550px) {
+    .chat .controls {
+      padding-bottom: 4px;
+    }
+    .note {
+      min-height: 0;
+    }
+    .chat .thread p:first-child {
+      font-size: 20px;
+      margin: auto;
+    }
+  }
+}
+@keyframes sol-look-up {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: scaleY(0.13);
+  }
+  29% {
+    transform: scaleY(1.28);
+  }
+  50%,
+  88% {
+    transform: scaleY(1.17);
+  }
+}
+@keyframes sol-bloom {
+  0% {
+    opacity: 0;
+    transform: translate(-40%, 70%) scale(0.2);
+  }
+  48% {
+    opacity: 1;
+    transform: translateY(-20%) scale(1.18);
+  }
+  74% {
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes sol-ponder {
+  0% {
+    transform: rotate(4deg);
+  }
+  17% {
+    transform: translateY(5%) scale(1.03, 0.96);
+  }
+  54% {
+    transform: rotate(-11deg) translateY(-2%) scale(0.99, 1.02);
+  }
+  78%,
+  100% {
+    transform: rotate(-7deg) translateY(1%);
+  }
+}
+@keyframes sol-dip {
+  0% {
+    transform: translate(6px, -6px) rotate(3deg);
+  }
+  38% {
+    transform: translateY(11px) rotate(-3deg);
+  }
+  70% {
+    transform: translateY(-3px) rotate(-7deg);
+  }
+  100% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes sol-nod {
+  0% {
+    transform: rotate(-7deg) translateY(1%);
+  }
+  15% {
+    transform: translateY(-4%) rotate(-4deg);
+  }
+  40% {
+    transform: translateY(7%) scale(1.045, 0.92) rotate(4deg);
+  }
+  68% {
+    transform: translateY(-3%) scale(0.98, 1.03) rotate(-2deg);
+  }
+  86% {
+    transform: translateY(1%);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sol-chat {
+  0%,
+  46% {
+    transform: scale(0.55, 0.34);
+  }
+  58% {
+    transform: scale(1, 1.04);
+  }
+  70% {
+    transform: scale(0.72, 0.4);
+  }
+  83% {
+    transform: scale(0.88, 0.92);
+  }
+  100% {
+    transform: scale(0.94, 0.8);
+  }
+}
+@keyframes sol-squint {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  34%,
+  52% {
+    transform: scaleY(0.15);
+  }
+}
+@keyframes sol-drift {
+  0%,
+  100% {
+    transform: none;
+  }
+  42% {
+    transform: translateY(-3%) rotate(3deg);
+  }
+  77% {
+    transform: translateY(1%) rotate(-1deg);
+  }
+}
+@keyframes sol-blink {
+  0%,
+  25%,
+  29%,
+  81%,
+  85%,
+  100% {
+    transform: none;
+  }
+  27%,
+  83% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes sol-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@keyframes sol-bubble-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.78, 0.62);
+    animation-timing-function: cubic-bezier(0.18, 0.74, 0.32, 1);
+  }
+  38% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.025, 1.085);
+  }
+  63% {
+    transform: translateY(1px) scale(0.995, 0.965);
+  }
+  83% {
+    transform: scale(1.002, 1.012);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sol-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.sol-reply {
+  .context {
+    justify-content: space-between;
+    padding: 4px clamp(14px, 4vw, 28px) 0;
+  }
+  .chat .back {
+    background: none;
+    border: 0;
+    color: var(--brand);
+    padding-inline: 4px;
+  }
+  .chat .controls {
+    flex: none;
+    max-height: 50dvh;
+  }
+  .chat button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .chat summary,
+  .firm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    min-height: 48px;
+    padding: 6px 10px;
+    color: var(--brand);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .chat details[open] {
+    width: 100%;
+  }
+  .chat .firm input,
+  .travel-settings input[type="checkbox"] {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--brand);
+  }
+  .times {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    justify-content: center;
+  }
+  .times label {
+    font-size: 14px;
+  }
+  .times input,
+  .travel-settings input:not([type="checkbox"]),
+  .travel-settings select {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    border: var(--edge);
+    background: white;
+    border-radius: 14px;
+    padding: 8px;
+    font: inherit;
+    font-size: 16px;
+  }
+  .travel-settings {
+    padding: 8px 20px 28px;
+    overflow: auto;
+    display: grid;
+    gap: 14px;
+  }
+  .travel-settings p,
+  .travel-settings h3 {
+    margin: 0;
+  }
+  .travel-settings label {
+    font-size: 16px;
+  }
+  .voice-error {
+    width: 100%;
+    font-size: 14px;
+    text-align: center;
+  }
+  .chat .composer:has(.voice-error) {
+    flex-wrap: wrap;
+  }
+  .chat .thread {
+    min-height: 48px;
+  }
+  .chat .thread:focus {
+    outline: none;
+  }
+  .chat .thread:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+  .chat .controls [role="alert"] {
+    font-weight: 700;
+    color: #912500;
+  }
+  @media (max-height: 550px) {
+    .chat .choices {
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .chat .controls {
+      max-height: 45dvh;
+    }
+  }
+}
+.sol-reply {
+  .draft-consent {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    margin: 8px 0;
+  }
+  .draft-consent button {
+    flex: none;
+  }
+  .context span {
+    align-self: center;
+  }
+  @media (max-height: 650px) {
+    .chat:has(.summary) .signal {
+      width: 48px;
+    }
+    .chat:has(.summary) .stage {
+      height: 60px;
+    }
+    .chat .answer {
+      padding-block: 5px;
+    }
+    .chat .controls {
+      padding-bottom: 8px;
+    }
+    .note {
+      margin-top: 6px;
+    }
+  }
+}

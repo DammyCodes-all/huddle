@@ -27,9 +27,9 @@ import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
-import { FindArea, clock, toMinutes } from "./outing";
+import { FindArea, clock } from "./outing";
 import type { Location } from "../server/location";
-import { minorUnits } from "../money";
+import { Conversation } from "./conversation";
 import s from "./room.module.css";
 
 const icons = {
@@ -597,18 +597,6 @@ function Room({
     setStep("detail");
   }
   const dest = me.destination;
-  type Trip = NonNullable<NonNullable<Private["answer"]>["trip"]>;
-  const [trip, setTrip] = useState<Trip>();
-  const [area, setArea] = useState<
-    Pick<Location, "lat" | "lon" | "city"> & { region?: string }
-  >();
-  const [mode, setMode] = useState<"walk" | "drive" | "wheelchair">("walk");
-  const [base, setBase] = useState("");
-  const [km, setKm] = useState("");
-  const [minute, setMinute] = useState("");
-  const [maximum, setMaximum] = useState("");
-  const [fare, setFare] = useState("");
-  const [consent, setConsent] = useState(false);
   const saved = me.answer;
   const [voiceActive, setVoiceActive] = useState(false);
   const [note, setNote] = useState("");
@@ -629,51 +617,7 @@ function Room({
     setFlexible(saved?.budgetNaira === "flexible");
     setCompleteBudget(!!saved);
     setEditing(false);
-    if (dest) {
-      const old = saved?.trip;
-      setTrip(old);
-      setConsent(!!old?.travel);
-      setMode(old?.travel?.mode ?? "walk");
-      const fixed = old?.travel?.fixedFareMinor;
-      const rate = old?.travel?.rate;
-      const max = old?.travel?.maxFareMinor;
-      setMaximum(
-        max === undefined ? "" : (max / 10 ** dest.digits).toFixed(dest.digits),
-      );
-      setMinute(
-        rate?.minuteMinor
-          ? (rate.minuteMinor / 10 ** dest.digits).toFixed(dest.digits)
-          : "",
-      );
-      setBase(
-        rate ? (rate.baseMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
-      );
-      setKm(
-        rate ? (rate.kmMinor / 10 ** dest.digits).toFixed(dest.digits) : "",
-      );
-      setFare(
-        fixed === undefined
-          ? ""
-          : (fixed / 10 ** dest.digits).toFixed(dest.digits),
-      );
-      setArea(
-        old?.travel
-          ? {
-              ...dest,
-              city: old.travel.area,
-              lat: old.travel.lat,
-              lon: old.travel.lon,
-            }
-          : undefined,
-      );
-      setFlexible(old?.budgetMinor === "flexible");
-      setAmount(
-        typeof old?.budgetMinor === "number"
-          ? (old.budgetMinor / 10 ** dest.digits).toFixed(dest.digits)
-          : "",
-      );
-      setStep("trip");
-    } else setStep(saved ? "review" : "sol");
+    setStep(dest ? "trip" : saved ? "review" : "sol");
   }
   function transcribe(audio: string) {
     return send<string | null>("voice", {
@@ -782,87 +726,7 @@ function Room({
     if (voiceActive || pending || !editable) return;
     setError("");
     setMessage("");
-    if (step === "trip" && dest) {
-      const form = new FormData(e.currentTarget);
-      const from = toMinutes(String(form.get("from"))),
-        until = toMinutes(String(form.get("until")));
-      if (!(until > from))
-        return setError("Choose a later return time on the same day.");
-      const budgetMinor = flexible ? "flexible" : minorUnits(amount, dest);
-      if (budgetMinor === null)
-        return setError(
-          "Enter a valid " +
-            dest.currency +
-            " amount with up to " +
-            dest.digits +
-            " decimal places.",
-        );
-      const fixedFareMinor =
-        consent && area && mode === "drive" && fare !== ""
-          ? minorUnits(fare, dest)
-          : undefined;
-      if (fixedFareMinor === null)
-        return setError(
-          "Enter the confirmed fare in " +
-            dest.currency +
-            " or leave it blank.",
-        );
-      let rate;
-      const maxFareMinor =
-        consent && area && mode === "drive" && !fare && maximum
-          ? minorUnits(maximum, dest)
-          : undefined;
-      if (maxFareMinor === null || maxFareMinor === 0)
-        return setError(
-          "Enter a positive guaranteed maximum per ride or leave it blank.",
-        );
-      if (
-        consent &&
-        area &&
-        mode === "drive" &&
-        !fare &&
-        !maximum &&
-        (km || base || minute)
-      ) {
-        const kmMinor = minorUnits(km || "0", dest),
-          minuteMinor = minorUnits(minute || "0", dest),
-          baseMinor = minorUnits(base || "0", dest);
-        if (
-          kmMinor === null ||
-          minuteMinor === null ||
-          (!kmMinor && !minuteMinor) ||
-          baseMinor === null
-        )
-          return setError(
-            "Enter a positive distance or time rate and a valid starting charge.",
-          );
-        rate = { kmMinor, baseMinor, ...(minuteMinor ? { minuteMinor } : {}) };
-      }
-      setTrip({
-        from,
-        until,
-        budgetMinor,
-        currency: dest.currency,
-        interest: form.get("interest") as Trip["interest"],
-        travel:
-          area && consent
-            ? {
-                consent: true,
-                ...(rate ? { rate } : {}),
-                ...(maxFareMinor !== undefined ? { maxFareMinor } : {}),
-                ...(fixedFareMinor !== undefined ? { fixedFareMinor } : {}),
-                mode,
-                lat: area.lat,
-                lon: area.lon,
-                area: area.city,
-              }
-            : null,
-      });
-      setTime(
-        dest.day + " · " + clock(from) + "–" + clock(until) + " " + dest.zone,
-      );
-      setStep("review");
-    } else if (step === "sol") {
+    if (step === "sol") {
       if (!note.trim()) return setError("Write a message or use the form.");
       void perform(askSol);
     } else if (step === "time") {
@@ -885,7 +749,7 @@ function Room({
       void perform(async () => {
         const answer = {
           availability: availability.trim(),
-          ...(dest ? { trip } : { budgetNaira: budget as number | "flexible" }),
+          budgetNaira: budget as number | "flexible",
           details,
         };
         await send("save", {
@@ -1145,6 +1009,33 @@ function Room({
       </div>
     );
   }
+  if (dest && step === "trip") {
+    return (
+      <Conversation
+        dest={dest}
+        saved={saved}
+        pending={pending}
+        editable={editable}
+        error={error}
+        suggest={(message) =>
+          send("suggest", { roomId, round, message, consent: true })
+        }
+        transcribe={transcribe}
+        onBack={() => {
+          setError("");
+          setStep("room");
+        }}
+        onSave={(answer) => {
+          if (pending || !editable) return;
+          void perform(async () => {
+            await send("save", { roomId, round, answer });
+            setSaved(answer);
+            setStep("room");
+          });
+        }}
+      />
+    );
+  }
   return (
     <PrivateLayout>
       <form data-arrive="" onSubmit={next} key={step} autoComplete="off">
@@ -1155,198 +1046,7 @@ function Room({
           </span>
           <span>Sol</span>
         </div>
-        {step === "trip" && dest ? (
-          <>
-            <h2>What works for you?</h2>
-            <p>
-              {dest.city} · {dest.day} · {dest.zone}
-              {dest.stops && dest.stops > 1
-                ? " · Up to " + dest.stops + " places"
-                : ""}
-            </p>
-            <label>
-              Free from
-              <input
-                required
-                name="from"
-                type="time"
-                defaultValue={trip ? clock(trip.from) : ""}
-              />
-            </label>
-            <label>
-              Back by
-              <input
-                required
-                name="until"
-                type="time"
-                defaultValue={trip ? clock(trip.until) : ""}
-              />
-            </label>
-            <label>
-              Maximum including travel ({dest.currency})
-              <input
-                inputMode="decimal"
-                required
-                disabled={flexible}
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
-            <label className={s.check}>
-              <input
-                type="checkbox"
-                checked={flexible}
-                onChange={(e) => setFlexible(e.target.checked)}
-              />
-              I’m flexible
-            </label>
-            <label>
-              Preferred activity
-              <select
-                name="interest"
-                defaultValue={trip?.interest ?? ""}
-                required
-              >
-                <option value="">Choose one</option>
-                {["park", "museum", "cafe", "restaurant", "cinema"].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
-            <h3>Travel estimates (optional)</h3>
-            {area ? (
-              <>
-                <p>
-                  {area.city}
-                  {area.region && ", " + area.region} · {area.lat.toFixed(3)},{" "}
-                  {area.lon.toFixed(3)}
-                </p>
-                <button
-                  type="button"
-                  className={s.text}
-                  onClick={() => {
-                    setArea(undefined);
-                    setFare("");
-                    setMaximum("");
-                    setMinute("");
-                    setKm("");
-                    setBase("");
-                    setConsent(false);
-                  }}
-                >
-                  Remove starting area
-                </button>
-                <label>
-                  Travel by
-                  <select
-                    value={mode}
-                    onChange={(e) => {
-                      setMode(e.target.value as typeof mode);
-                      setConsent(false);
-                    }}
-                  >
-                    <option value="walk">Walking only, no paid legs</option>
-                    <option value="wheelchair">
-                      Wheelchair route, no paid legs
-                    </option>
-                    <option value="drive">Driving</option>
-                  </select>
-                </label>
-                {mode === "wheelchair" && (
-                  <p>
-                    Coverage is limited. If route restrictions or a step-free
-                    entrance cannot be checked, Huddle may return no plan.
-                    OpenRouteService checks each direction for wheelchair
-                    routing. Geoapify estimates walking time. Check lifts, kerbs
-                    and temporary obstructions before leaving.
-                  </p>
-                )}
-                {mode === "drive" && (
-                  <label>
-                    Confirmed flat fare per ride ({dest.currency}, optional)
-                    <input
-                      value={fare}
-                      inputMode="decimal"
-                      onChange={(e) => setFare(e.target.value)}
-                    />
-                    Only enter a guaranteed all-inclusive rate that applies to
-                    every leg, including home. Leave blank for variable fares.
-                  </label>
-                )}
-                {mode === "drive" && !fare && (
-                  <label>
-                    Guaranteed maximum per ride ({dest.currency}, optional)
-                    <input
-                      inputMode="decimal"
-                      value={maximum}
-                      onChange={(e) => setMaximum(e.target.value)}
-                    />
-                    Only use a provider-guaranteed ceiling covering all charges
-                    on every ride, including the trip home. Leave blank for
-                    estimates.
-                  </label>
-                )}
-                {mode === "drive" && !fare && !maximum && (
-                  <>
-                    <label>
-                      Estimated rate per km ({dest.currency}, optional)
-                      <input
-                        inputMode="decimal"
-                        value={km}
-                        onChange={(e) => setKm(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Estimated rate per minute ({dest.currency}, optional)
-                      <input
-                        inputMode="decimal"
-                        value={minute}
-                        onChange={(e) => setMinute(e.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Starting charge per ride ({dest.currency}, optional)
-                      <input
-                        inputMode="decimal"
-                        value={base}
-                        onChange={(e) => setBase(e.target.value)}
-                      />
-                    </label>
-                    <p>
-                      These rates give you a private estimate. An estimate alone
-                      cannot qualify for a firm budget.
-                    </p>
-                  </>
-                )}
-                <label className={s.check}>
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                  />
-                  Allow Huddle to send this area’s coordinates and travel mode
-                  to Geoapify and OpenRouteService for this outing.
-                </label>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className={s.text}
-                  onClick={() => setArea(dest)}
-                >
-                  Start at {dest.city} centre
-                </button>
-                <FindArea country={dest.country} onPick={setArea} />
-              </>
-            )}
-            <p>
-              You can reply without permission. A group plan needs a route for
-              everyone. Withdraw permission for future checks by editing and
-              confirming again.
-            </p>
-          </>
-        ) : step === "detail" ? (
+        {step === "detail" ? (
           <>
             <h2>{questions[category][0]}</h2>
             <label>
@@ -1465,7 +1165,7 @@ function Room({
                   disabled={pending}
                   onClick={() => {
                     setEditing(true);
-                    setStep(dest ? "trip" : "time");
+                    setStep("time");
                   }}
                 >
                   Edit availability
@@ -1475,9 +1175,7 @@ function Room({
               <dd>
                 {flexible
                   ? "Flexible"
-                  : dest
-                    ? dest.currency + " " + amount
-                    : "₦" + Number(amount).toLocaleString("en-NG")}
+                  : "₦" + Number(amount).toLocaleString("en-NG")}
               </dd>
               <dd>
                 <button
@@ -1486,94 +1184,35 @@ function Room({
                   disabled={pending}
                   onClick={() => {
                     setEditing(true);
-                    setStep(dest ? "trip" : "budget");
+                    setStep("budget");
                   }}
                 >
                   Edit budget
                 </button>
               </dd>
             </dl>
-            {dest && trip && (
-              <p>
-                Activity · {trip.interest}
-                <br />
-                Travel ·{" "}
-                {trip.travel
-                  ? trip.travel.mode +
-                    " from " +
-                    trip.travel.area +
-                    " (sharing enabled)"
-                  : "No route sharing"}
-                {trip.travel?.rate && (
-                  <>
-                    {" "}
-                    · Estimate at {dest.currency}{" "}
-                    {(trip.travel.rate.baseMinor / 10 ** dest.digits).toFixed(
-                      dest.digits,
-                    )}{" "}
-                    per ride plus{" "}
-                    {(trip.travel.rate.kmMinor / 10 ** dest.digits).toFixed(
-                      dest.digits,
-                    )}{" "}
-                    per km
-                    {trip.travel.rate.minuteMinor
-                      ? " plus " +
-                        dest.currency +
-                        " " +
-                        (
-                          trip.travel.rate.minuteMinor /
-                          10 ** dest.digits
-                        ).toFixed(dest.digits) +
-                        " per minute"
-                      : ""}
-                  </>
-                )}
-                {trip.travel?.maxFareMinor !== undefined && (
-                  <>
-                    {" "}
-                    · Guaranteed maximum {dest.currency}{" "}
-                    {(trip.travel.maxFareMinor / 10 ** dest.digits).toFixed(
-                      dest.digits,
-                    )}{" "}
-                    per ride including home
-                  </>
-                )}
-                {trip.travel?.fixedFareMinor !== undefined && (
-                  <>
-                    {" "}
-                    · {dest.currency}{" "}
-                    {(trip.travel.fixedFareMinor / 10 ** dest.digits).toFixed(
-                      dest.digits,
-                    )}{" "}
-                    per ride, including the return
-                  </>
-                )}
-              </p>
-            )}
             <h3>Anything else? (optional)</h3>
             <p>Tap a detail to add or change it.</p>
-            {categories
-              .filter((key) => !dest || !["origin", "transport"].includes(key))
-              .map((key) => (
-                <button
-                  className={s.detail}
-                  type="button"
-                  key={key}
-                  disabled={pending}
-                  onClick={() => editDetail(key)}
-                >
-                  <span>
-                    {questions[key][0]}
-                    {details[key] && (
-                      <small>
-                        {details[key].text} ·{" "}
-                        {details[key].firm ? "Firm" : "Flexible"}
-                      </small>
-                    )}
-                  </span>
-                  <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
-                </button>
-              ))}
+            {categories.map((key) => (
+              <button
+                className={s.detail}
+                type="button"
+                key={key}
+                disabled={pending}
+                onClick={() => editDetail(key)}
+              >
+                <span>
+                  {questions[key][0]}
+                  {details[key] && (
+                    <small>
+                      {details[key].text} ·{" "}
+                      {details[key].firm ? "Firm" : "Flexible"}
+                    </small>
+                  )}
+                </span>
+                <span aria-hidden>{details[key] ? "Edit" : "+"}</span>
+              </button>
+            ))}
           </>
         )}
         {!voiceActive && (
@@ -1581,7 +1220,7 @@ function Room({
             {step === "sol"
               ? "Send to Sol"
               : step === "review"
-                ? "Confirm private reply"
+                ? "Confirm reply"
                 : "Continue"}
           </Action>
         )}

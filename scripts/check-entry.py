@@ -24,7 +24,6 @@ with sync_playwright() as pw:
 
     host, guest, moved, outsider = [device(w) for w in (1280, 320, 390, 390)]
     host.add_init_script('Object.defineProperty(navigator,"clipboard",{value:null})')
-    host.goto(base)
     result = host.request.post(base+"api/guest", headers={"origin": base[:-1]},
                                data=dict(op="create", name="Tola", title="Movie",
                                          destination=city))
@@ -101,7 +100,63 @@ with sync_playwright() as pw:
     assert moved.locator(".roster .avatar").count() == 2
     moved.keyboard.press("Escape")
     press(moved, "Reply privately")
-    moved.get_by_text("What works for you?").wait_for()
+    moved.get_by_text("When are you free on",exact=False).wait_for()
+    press(moved, "5–9 pm")
+    field=moved.get_by_role("textbox")
+    field.fill("10k")
+    field.press("Enter")
+    press(moved, "Firm maximum")
+    press(moved, "Park")
+    press(moved, "Skip")
+    press(moved, "+ Add a need")
+    field.fill("Somewhere quiet")
+    press(moved, "Send reply")
+    moved.locator(".summary").get_by_text("Somewhere quiet",exact=False).wait_for()
+    moved.get_by_role("button",name="Change Interests",exact=False).tap()
+    press(moved, "Cinema")
+    summary=moved.locator(".summary")
+    summary.get_by_text("Cinema",exact=True).wait_for()
+    assert "₦10,000 · Firm maximum" in summary.inner_text()
+    assert "Somewhere quiet" in summary.inner_text()
+    assert moved.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    press(moved, "+ Add travel estimates")
+    press(moved, "Start at Lagos centre")
+    moved.get_by_role("checkbox").check()
+    press(moved, "Use travel settings")
+    summary.get_by_text("Sharing enabled",exact=False).wait_for()
+    def reject_save(route):
+        if route.request.post_data_json["op"] == "save":
+            route.fulfill(status=503,body="{}")
+        else:
+            route.continue_()
+    moved.route("**/api/guest", reject_save)
+    press(moved, "Confirm reply")
+    moved.locator('main [role="alert"]').wait_for()
+    assert "Somewhere quiet" in summary.inner_text()
+    moved.unroute("**/api/guest", reject_save)
+    press(moved, "Confirm reply")
+    moved.get_by_role("button",name="Edit my reply",exact=True).wait_for()
+    moved.reload()
+    press(moved, "Go to room")
+    press(moved, "Edit my reply")
+    summary.get_by_text("Cinema",exact=True).wait_for()
+    assert "₦10,000 · Firm maximum" in summary.inner_text()
+    assert "Somewhere quiet" in summary.inner_text()
+    assert "Sharing enabled" in summary.inner_text()
+    for op in ["shared","resume"]:
+        result=host.evaluate("""async body=>{
+            const res=await fetch("/api/guest", {method:"POST",
+              headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+            return {status:res.status, body:await res.text()};
+        }""", dict(op=op,roomId=link.split("=")[1].split(".")[0]))
+        assert result["status"]==200, (op, result["status"])
+        assert "Somewhere quiet" not in result["body"] and "budgetMinor" not in result["body"]
+    moved.get_by_role("button",name="Change Travel estimates",exact=False).tap()
+    press(moved, "Remove starting area")
+    press(moved, "Continue without sharing")
+    press(moved, "Confirm reply")
+    press(moved, "Edit my reply")
+    moved.get_by_role("button",name="+ Add travel estimates").wait_for()
     guest.get_by_text("Session ended.", exact=False).wait_for()
     outsider.goto(transfer)
     press(outsider, "Move my place here")

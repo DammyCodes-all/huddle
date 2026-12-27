@@ -49,6 +49,7 @@ const group = z.strictObject({
     z.strictObject({
       from: minute,
       until: minute,
+      targetMinor: z.int().nonnegative().optional(),
       budgetMinor: z.union([z.int().nonnegative(), z.literal("flexible")]),
     }),
   ),
@@ -96,6 +97,7 @@ function evaluate(
     longest = 0,
     travel = 0,
     pressure = 0,
+    missedTargets = 0,
     worstFit = 100,
     fit = 0;
   for (const [key, person] of people) {
@@ -128,6 +130,12 @@ function evaluate(
       if (unknown || !Number.isSafeInteger(cap) || cost > cap) return;
       pressure = Math.max(pressure, cap === 0 ? 0 : cost / cap);
     }
+    // A rough target can break an otherwise equal tie, never rule out a plan.
+    if (
+      person.targetMinor !== undefined &&
+      (unknown || cost > person.targetMinor)
+    )
+      missedTargets++;
     if (unknown) missing = true;
     longest = Math.max(longest, minutes);
     travel += minutes;
@@ -139,6 +147,7 @@ function evaluate(
     missing,
     longest,
     pressure,
+    missedTargets,
     worstFit,
     travel,
     fit,
@@ -190,6 +199,7 @@ export function shortlist(
         b.worstFit - a.worstFit ||
         a.travel - b.travel ||
         b.fit - a.fit ||
+        a.missedTargets - b.missedTargets ||
         a.id.localeCompare(b.id),
     )
     .slice(0, 3)

@@ -5,6 +5,7 @@ export const categories = [
   "dietary",
   "accessibility",
   "dealBreakers",
+  "needs",
 ] as const;
 export type Category = (typeof categories)[number];
 export type Details = Partial<
@@ -24,6 +25,7 @@ export const questions: Record<Category, [string, string]> = {
     "What would make the outing accessible for you?",
   ],
   dealBreakers: ["Deal-breakers", "What should we rule out?"],
+  needs: ["Other needs", "What else would you like me to keep in mind?"],
 };
 export function defaultFirm(key: Category) {
   return key !== "interests" && key !== "transport";

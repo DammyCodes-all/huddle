@@ -1,5 +1,11 @@
 import { setTimeout as pause } from "node:timers/promises";
 
+// Configuring the server key enables dictation. Explicit opt-outs and invalid
+// values stay off. The action separately requires consent and a verified turn.
+export function voiceEnabled(flag: string | undefined) {
+  return flag === undefined || flag === "true";
+}
+
 export function validClip(audio: ArrayBuffer) {
   const bytes = Buffer.from(audio);
   return (

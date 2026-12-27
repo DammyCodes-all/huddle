@@ -112,3 +112,7 @@ Give Sol one short entrance, a wave and a blink. Stagger the activity illustrati
 [First identity proof and waterfront artwork](../assets/brand/README.md). Use the illustrated lagoon to welcome the group. Transition to real venue coordinates for planning. Keep the list available before loading any tiles.
 
 Proposed for a free prototype — [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) with [OpenFreeMap Liberty](https://openfreemap.org/quick_start/). Keep visible provider and OpenStreetMap attribution. Use numbered Sol pins, synchronized photo cards and directions links. Avoid requests centred on private origins. Tile servers receive network and viewport information. Test Lagos coverage, device performance and service failure before adoption. Verify prices, routes and return fares separately.
+
+## Phase 4.4 private replies
+
+The owner approved the [phone and desktop prototype](../prototypes/private-reply/). The [dated room conversation](../src/app/conversation.tsx) uses a compact Sol, spring motion on the messages themselves and a reduced-motion alternative. Dictation returns text to the composer for editing. Sol introduces the summary in a separate message. Add a need asks a follow-up in the thread. Confirm reply saves the reviewed answers and returns to the waiting room.
