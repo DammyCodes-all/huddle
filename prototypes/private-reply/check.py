@@ -40,19 +40,14 @@ with sync_playwright() as playwright:
             messages.every(el => ['::before', '::after'].every(part =>
                 getComputedStyle(el, part).content === 'none'))""")
         capture("Budget")
-        assert page.locator(".thread .tail").count() == 2
-        assert page.locator(".thread .tail").evaluate_all("""tails =>
-            tails.every(t => {
-                const box = t.getBoundingClientRect();
-                const bubble = t.parentElement.getBoundingClientRect();
-                return box.left >= 0 && box.right <= innerWidth &&
-                    (t.parentElement.matches('.mine') ? box.right > bubble.right : box.left < bubble.left);
-            })""")
+        assert page.locator(".thread .tail").count() == 0
         assert page.locator(".context").inner_text().strip() == "Only you"
         assert page.locator(".thread p:not(:first-child)").evaluate_all("""bubbles =>
             bubbles.length === 2 && bubbles.every(el => {
                 const style = getComputedStyle(el);
-                return style.borderRadius === style.getPropertyValue('--radius').trim();
+                const left = parseFloat(style.borderBottomLeftRadius);
+                const right = parseFloat(style.borderBottomRightRadius);
+                return el.matches('.mine') ? right < left : left < right;
             })""")
 
         assert page.locator(".thread").evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop < 2")

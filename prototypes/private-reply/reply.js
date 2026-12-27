@@ -50,8 +50,6 @@ function message(value, mine = false) {
   const p = document.createElement("p");
   p.textContent = value;
   if (mine) p.className = "mine";
-  if (thread.childElementCount)
-    p.append(get("#bubble-tail").content.cloneNode(true));
   thread.append(p);
   // Measure after the quick replies and composer have taken their space.
   queueMicrotask(() =>
@@ -190,17 +188,21 @@ function review({ initial = false } = {}) {
       "aria-label",
       skipped ? detail.textContent : "Change " + label + ", " + draft[key],
     );
-    if (!skipped) {
-      const heading = document.createElement("span");
+    if (skipped) {
+      row.classList.add("add");
+      row.append(detail);
+    } else {
+      const copy = document.createElement("span");
+      const heading = document.createElement("small");
       heading.textContent = {
         availability: "Saturday · Lagos time",
         budget: "Budget including your ride home",
         interest: "Interests",
         needs: "Other needs",
       }[key];
-      row.append(heading);
+      copy.append(heading, detail);
+      row.append(get("#" + key + "-icon").content.cloneNode(true), copy);
     }
-    row.append(detail);
     row.onclick = () => {
       editing = true;
       list.remove();
@@ -214,7 +216,6 @@ function review({ initial = false } = {}) {
     };
     list.append(row);
   }
-  list.append(get("#bubble-tail").content.cloneNode(true));
   thread.append(list);
   note.textContent = "Tap an answer to change it before you confirm.";
   button(
