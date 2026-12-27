@@ -38,7 +38,7 @@ Ada opens the link from WhatsApp that evening. Skip the create flow. Explain tha
 
 Sol shows the date and asks when Ada is free that Saturday in Lagos time, then how much she wants to spend including the ride home. Show the destination’s time zone and currency. Let her choose flexible or distinguish a target from a firm maximum. Ask separately before using a starting neighbourhood for travel estimates. Keep optional interests, transport, dietary needs, accessibility and deal-breakers skippable.
 
-Ada sets a firm ₦10,000 maximum. A transcript, if used, is editable before application. The summary lets her change interests without changing her cap. Only **Confirm private reply** marks a reply ready. Show a personal receipt immediately after the server confirms. Shared progress changes in batches.
+Ada sets a firm ₦10,000 maximum. A transcript, if used, is editable before application. The summary lets her change interests without changing her cap. Only **Confirm reply** marks a reply ready. Show a personal receipt immediately after the server confirms. Shared progress changes in batches.
 
 ### 3. Ada returns on a laptop · 4.2–4.5 · D01, D06, D07
 

@@ -266,7 +266,7 @@ function showReviewActions(list, initial = false) {
   reset();
   note.textContent = "Tap an answer to change it before you confirm.";
   button(
-    "Confirm private reply",
+    "Confirm reply",
     () => {
       reset();
       signal.dataset.state = "confirmed";

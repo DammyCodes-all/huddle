@@ -1581,7 +1581,7 @@ function Room({
             {step === "sol"
               ? "Send to Sol"
               : step === "review"
-                ? "Confirm private reply"
+                ? "Confirm reply"
                 : "Continue"}
           </Action>
         )}

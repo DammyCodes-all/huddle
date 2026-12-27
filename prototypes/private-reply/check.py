@@ -92,7 +92,7 @@ with sync_playwright() as playwright:
         page.locator(".answer").filter(has_text="Food").wait_for()
         assert "₦10,000 · Firm maximum" in page.locator(".summary").inner_text()
         assert need in page.locator(".summary").inner_text()
-        tap("Confirm private reply")
+        tap("Confirm reply")
         page.get_by_text("Nothing was saved", exact=False).wait_for()
         tap("Review again")
         assert page.locator(".summary").count() == 1
