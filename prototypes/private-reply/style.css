@@ -131,6 +131,14 @@ button:active {
   flex-shrink: 0;
   max-height: 48dvh;
 }
+@media (max-width: 600px) {
+  .stage {
+    height: clamp(86px, 14dvh, 116px);
+  }
+  .signal {
+    width: clamp(64px, 10dvh, 84px);
+  }
+}
 @media (max-height: 550px) {
   .context {
     padding-top: 3px;

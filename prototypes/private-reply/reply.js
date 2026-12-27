@@ -87,11 +87,11 @@ function respond(value, next) {
     matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900,
   );
 }
-function ask(key, showPrompt = true) {
+function ask(key, prompt = questions[key][1]) {
   reset();
   current = key;
-  const [, prompt, options, hint] = questions[key];
-  if (showPrompt) message(prompt);
+  const [, , options, hint] = questions[key];
+  message(prompt);
   for (const label of options) button(label, () => answer(label));
   form.hidden = false;
   input.placeholder = hint;
@@ -105,6 +105,11 @@ function save(value) {
 }
 function answer(value) {
   if (!value || busy) return;
+  if (
+    current === "budget" &&
+    /^(?:i(?:['’]m| am) )?flexible[.!]?$/i.test(value)
+  )
+    value = "I’m flexible";
   if (current !== "budget" || value === "I’m flexible") {
     respond(value, () =>
       save(value === "Skip" ? "No preference added" : value),
@@ -112,10 +117,24 @@ function answer(value) {
     return;
   }
   // Accept common dictated currency formats, while keeping ambiguous limits editable.
+  const spoken = value;
   value = value
-    .replace(/^(?:my budget is |i(?:’|')m thinking |about )/i, "")
+    .replace(
+      /^(?:my budget is |i(?:’|')m thinking |i (?:can|could|want to) spend |i have )/i,
+      "",
+    )
+    .replace(/^(?:about|around)\s+/i, "")
     .replace(/[.!?]$/, "")
+    .replace(/,? including (?:my |the )?ride home$/i, "")
     .replace(/\s*naira$/i, "")
+    .replace(/^([a-z]+) thousand$/i, (phrase, word) => {
+      const units =
+        "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
+          " ",
+        );
+      const n = units.indexOf(word.toLowerCase()) + 1;
+      return n ? n + "k" : phrase;
+    })
     .replace(/\s+thousand$/i, "k")
     .replace(/^₦\s*/, "₦");
   const match = /^₦?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(k)?$/i.exec(value);
@@ -126,13 +145,21 @@ function answer(value) {
         (match[3] ? 100000 : 100),
     );
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    note.textContent =
-      "Enter one amount like 10k or ₦10,000, or choose flexible.";
-    input.focus();
+    respond(spoken, () => {
+      ask(
+        "budget",
+        "What single amount should I use, including your ride home? You can say 10k or choose flexible.",
+      );
+      button("Edit last reply", () => {
+        input.value = spoken;
+        input.oninput();
+        input.focus();
+      });
+    });
     return;
   }
   const money = "₦" + (amount / 100).toLocaleString("en-NG");
-  respond(money, () => {
+  respond(spoken, () => {
     message("Is " + money + " a firm maximum or a rough target?");
     for (const label of ["Firm maximum", "Rough target"])
       button(label, () => respond(label, () => save(money + " · " + label)));

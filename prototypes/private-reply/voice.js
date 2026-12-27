@@ -20,7 +20,10 @@ function endVoice(s, message) {
   choices.hidden = false;
   note.textContent = message;
   input.oninput();
-  input.focus();
+  // Leave the mobile keyboard closed until the speaker taps the transcript.
+  (input.value ? form.querySelector(".send") : mic).focus({
+    preventScroll: true,
+  });
 }
 async function transcribe(s) {
   if (session !== s) return;

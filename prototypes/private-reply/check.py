@@ -23,13 +23,22 @@ with sync_playwright() as playwright:
             if width in (390, 1280):
                 page.screenshot(path=str(out.parent / f"{state}-{width}.png"))
 
+        if width <= 390:
+            assert page.locator(".signal").bounding_box()["width"] <= 84
         tap("5–9 pm")
         page.get_by_text("₦10,000", exact=True).wait_for()
         page.wait_for_timeout(350)
         capture("Budget")
         assert page.locator(".thread").evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop < 2")
         field = page.get_by_role("textbox")
-        field.fill("10,000 Naira.")
+        if width == 320:
+            field.fill("Maybe 10k or 12k.")
+            tap("Send reply")
+            page.get_by_role("button", name="Edit last reply").wait_for()
+            assert not field.evaluate("el => el === document.activeElement")
+            tap("Edit last reply")
+            assert field.input_value() == "Maybe 10k or 12k."
+        field.fill("I can spend ten thousand naira." if width == 390 else "10,000 Naira.")
         field.press("Enter")
         tap("Firm maximum")
         tap("Live music")
