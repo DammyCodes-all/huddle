@@ -63,7 +63,7 @@ finish.onclick = () => {
   release(s);
   signal.dataset.state = "thinking";
   note.textContent = "Transcribing on your preview server…";
-  finish.textContent = "Working…";
+  finish.setAttribute("aria-busy", "true");
   transcribeAfterStop(s);
 };
 async function transcribeAfterStop(s) {
@@ -97,10 +97,10 @@ mic.onclick = async () => {
   choices.hidden = form.hidden = true;
   panel.hidden = false;
   finish.disabled = true;
-  finish.textContent = "Transcribe";
+  finish.removeAttribute("aria-busy");
   get("time").textContent = "0:00";
   note.textContent =
-    "Allow microphone access to dictate. Only Transcribe sends audio to this preview server.";
+    "Allow microphone access to dictate. Tap send to share audio with this preview server.";
   get(".cancel").focus();
   try {
     s.audio = new AudioContext();
@@ -121,7 +121,7 @@ mic.onclick = async () => {
     s.recorder.start();
     signal.dataset.state = "typing";
     note.textContent =
-      "Listening · Transcribe sends up to 20s of audio to this preview server.";
+      "Listening · Tap send to turn your audio into text on this preview server.";
     const start = performance.now();
     const bars = panel.querySelectorAll("i"),
       data = new Uint8Array(analyser.frequencyBinCount);
@@ -147,7 +147,7 @@ mic.onclick = async () => {
         s.recorder.stop();
         release(s);
         note.textContent =
-          "Recording stopped. Transcribe sends audio to this preview server.";
+          "Recording stopped. Tap send to turn your audio into text on this preview server.";
       }
     }, 300);
   } catch {

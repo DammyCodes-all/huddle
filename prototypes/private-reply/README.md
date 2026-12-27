@@ -2,9 +2,9 @@
 
 [Budget on phone](Budget-390.png) · [Desktop](Budget-1280.png) · [Review on phone](Review-390.png) · [Desktop](Review-1280.png)
 
-Choose **5–9 pm**, tap the microphone, say “ten thousand naira” and choose **Transcribe**. Correct the text if needed, then send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
+Choose **5–9 pm**, tap the microphone, say “ten thousand naira” and tap the send arrow. Correct the text if needed, then send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
 
-The microphone records for up to 20 seconds. Only **Transcribe** sends the clip to the personal preview server. Cancel or leave the tab to discard a recording. Cancel after upload ignores the result. Whisper runs on the preview server and processes audio in memory. The server writes no audio or transcript files. Use synthetic examples. Reload to reset.
+The microphone records for up to 20 seconds. Only tapping the send arrow while the recording controls are visible sends the clip to the personal preview server. Cancel or leave the tab to discard a recording. Cancel after upload ignores the result. Whisper runs on the preview server and processes audio in memory. The server writes no audio or transcript files. Use synthetic examples. Reload to reset.
 
 This design study uses scripted prompts, the Hello, Sol artwork and motion, and Hugeicons. It has no live room, planning model or persistent save. Whisper is only for this review. AssemblyAI remains the planned room integration and its forwarding flag is unchanged.
 

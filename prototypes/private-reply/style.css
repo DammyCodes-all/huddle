@@ -233,9 +233,9 @@ button:active {
 .voice svg {
   width: 23px;
 }
-.chat .finish {
-  background: var(--sun);
-  padding: 6px 10px;
+.chat .finish:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .recording time {
   font-size: 14px;

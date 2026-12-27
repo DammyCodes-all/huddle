@@ -37,7 +37,7 @@ Path(sys.argv[1]).write_text(f"""<!doctype html>
 <div class="recording" hidden>
 <button class="cancel" aria-label="Cancel dictation">×</button>
 <div class="meter" aria-hidden="true">{'<i></i>'*24}</div>
-<time></time><button class="finish">Transcribe</button>
+<time></time><button class="finish send" type="button" aria-label="Send audio for transcription">{icon('send')}</button>
 </div>
 <div class="note" role="status">Preview · Tap the mic to dictate. Review before sending.</div>
 </div>
