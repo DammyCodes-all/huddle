@@ -29,13 +29,20 @@ Path(sys.argv[1]).write_text(f"""<!doctype html>
 <div class="controls">
 <div class="choices"></div>
 <form>
-<button class="voice" type="button">Voice</button>
-<input aria-label="Reply to Sol" autocomplete="off" maxlength="100" required>
+
+<textarea aria-label="Reply to Sol" rows="1" autocomplete="off" maxlength="1000" required></textarea>
+<button class="voice" type="button" aria-label="Dictate reply" title="Dictate reply"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
 <button class="send" aria-label="Send reply">{icon('send')}</button>
 </form>
-<div class="note" role="status">Design preview · Nothing is sent or saved</div>
+<div class="recording" hidden>
+<button class="cancel" aria-label="Cancel dictation">×</button>
+<div class="meter" aria-hidden="true">{'<i></i>'*24}</div>
+<time></time><button class="finish">Transcribe</button>
+</div>
+<div class="note" role="status">Preview · Tap the mic to dictate. Review before sending.</div>
 </div>
 </main>
-<script>{(here / "reply.js").read_text()}</script>
+<script>{(here / "reply.js").read_text()}
+{(here / "voice.js").read_text()}</script>
 <!-- {licenses} -->
 </html>""")

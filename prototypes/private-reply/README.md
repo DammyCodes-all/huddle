@@ -2,15 +2,25 @@
 
 [Budget on phone](Budget-390.png) · [Desktop](Budget-1280.png) · [Review on phone](Review-390.png) · [Desktop](Review-1280.png)
 
-Run from this directory with Python 3. Open the generated HTML in a browser. The optional second command uses Python Playwright and Chromium to check the flow offline and write screenshots beside the HTML.
+Choose **5–9 pm**, tap the microphone, say “ten thousand naira” and choose **Transcribe**. Correct the text if needed, then send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
+
+The microphone records for up to 20 seconds. Only **Transcribe** sends the clip to the personal preview server. Cancel or leave the tab to discard a recording. Cancel after upload ignores the result. Whisper runs on the preview server and processes audio in memory. The server writes no audio or transcript files. Use synthetic examples. Reload to reset.
+
+This design study uses scripted prompts, the Hello, Sol artwork and motion, and Hugeicons. It has no live room, planning model or persistent save. Whisper is only for this review. AssemblyAI remains the planned room integration and its forwarding flag is unchanged.
+
+## Run locally
+
+Use Python 3, [whisper.cpp v1.8.2](https://github.com/ggml-org/whisper.cpp/tree/v1.8.2) built with whisper-cli and its ggml-base.en.bin model. Keep binaries and generated files outside Git. Run from this directory, replacing paths with your own. The server listens on all interfaces and relies on an owner-only environment for access. Use localhost or an authenticated HTTPS preview.
 
 ```sh
-python3 build.py ../../private-reply.html
-python3 check.py ../../private-reply.html
+python3 build.py /path/to/review.html
+python3 serve.py /path/to/review.html /path/to/whisper-cli /path/to/ggml-base.en.bin
 ```
 
-Try **5–9 pm**, **Voice**, then **Try sample transcript**. Change the amount to 10k and send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
+Rebuild after edits and refresh. With Python Playwright and Chromium, run the responsive checks and a synthetic microphone test. The latter expects the server on port 3000 and a short synthetic speech clip. The first check writes screenshots beside the HTML.
 
-This study reuses the Hello, Sol artwork, motion and Hugeicons. Only synthetic examples belong here. The script keeps the draft in memory and uses fixed prompts. Reload to reset. There is no microphone, transcription, model, route lookup, room access or persistent save. The travel consent flow, individual optional constraints and live integration remain open.
-
-Review the question and composer placement on both layouts, the budget clarification and the edit controls before connecting the room.
+```sh
+python3 check.py /path/to/review.html
+ffmpeg -f lavfi -i "flite=text='Ten thousand naira':voice=slt" -af 'adelay=500,apad=pad_dur=0.8' -ar 48000 /path/to/test.wav
+python3 check_voice.py /path/to/test.wav
+```

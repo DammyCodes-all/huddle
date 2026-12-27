@@ -2,7 +2,7 @@ const get = (selector) => document.querySelector(selector);
 const thread = get(".thread"),
   choices = get(".choices"),
   form = get("form"),
-  input = get("input"),
+  input = get("textarea"),
   signal = get(".signal"),
   note = get(".note");
 const disclaimer = note.textContent;
@@ -12,28 +12,24 @@ const questions = {
     "When are you free on Saturday, Lagos time?",
     ["All day", "12–5 pm", "5–9 pm"],
     "Or type a time",
-    "From 2 to 7 pm",
   ],
   budget: [
     "Budget including your ride home",
     "How much would you like to spend, including your ride home?",
     ["₦5,000", "₦10,000", "I’m flexible"],
     "Try 12k",
-    "15000",
   ],
   interest: [
     "Interests",
     "What sounds fun?",
     ["Food", "Live music", "Art", "Skip"],
     "Or add an idea",
-    "Live music",
   ],
   needs: [
     "Other needs",
     "Anything I should plan around?",
     ["Step-free access", "No clubs", "Skip"],
     "Food, access or deal-breakers",
-    "No clubs",
   ],
 };
 let draft = {},
@@ -56,19 +52,27 @@ function message(value, mine = false) {
   if (mine) p.className = "mine";
   thread.append(p);
   // Measure after the quick replies and composer have taken their space.
-  queueMicrotask(() => (thread.scrollTop = thread.scrollHeight));
+  queueMicrotask(() =>
+    thread.scrollTo({
+      top: thread.scrollHeight,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    }),
+  );
 }
 function reset() {
   choices.replaceChildren();
   form.hidden = true;
   input.value = "";
-  get(".voice").hidden = false;
+  input.style.height = "";
   get(".send").setAttribute("aria-label", "Send reply");
   note.textContent = disclaimer;
 }
 function respond(value, next) {
   if (busy) return;
   busy = true;
+  get(".controls").style.minHeight = get(".controls").offsetHeight + "px";
   reset();
   message(value, true);
   signal.dataset.state = "thinking";
@@ -76,10 +80,11 @@ function respond(value, next) {
     () => {
       busy = false;
       signal.dataset.state = "reply";
+      get(".controls").style.minHeight = "";
       next();
       thread.focus({ preventScroll: true });
     },
-    matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1050,
+    matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 900,
   );
 }
 function ask(key, showPrompt = true) {
@@ -106,6 +111,13 @@ function answer(value) {
     );
     return;
   }
+  // Accept common dictated currency formats, while keeping ambiguous limits editable.
+  value = value
+    .replace(/^(?:my budget is |i(?:’|')m thinking |about )/i, "")
+    .replace(/[.!?]$/, "")
+    .replace(/\s*naira$/i, "")
+    .replace(/\s+thousand$/i, "k")
+    .replace(/^₦\s*/, "₦");
   const match = /^₦?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(k)?$/i.exec(value);
   const amount =
     match &&
@@ -176,35 +188,16 @@ form.onsubmit = (event) => {
   event.preventDefault();
   answer(input.value.trim());
 };
-input.oninput = () => (signal.dataset.state = input.value ? "typing" : "rest");
-get(".voice").onclick = () => {
-  const original = input.value;
-  form.hidden = true;
-  choices.replaceChildren();
-  message(
-    "Voice would send your recording to AssemblyAI for transcription. This preview uses a sample and won’t record you.",
-  );
-  function restore() {
-    choices.replaceChildren();
-    thread.lastElementChild.remove();
-    ask(current, false);
-    thread.scrollTop = thread.scrollHeight;
-    input.value = original;
-    input.focus();
+
+input.oninput = () => {
+  signal.dataset.state = input.value ? "typing" : "rest";
+  input.style.height = "auto";
+  input.style.height = input.scrollHeight + "px";
+};
+input.onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    form.requestSubmit();
   }
-  button("Try sample transcript", () => {
-    choices.replaceChildren();
-    form.hidden = false;
-    get(".voice").hidden = true;
-    input.value = questions[current][4];
-    note.textContent = "Sample transcript · Check or edit before sending.";
-    get(".send").setAttribute("aria-label", "Use transcript");
-    button("Discard transcript", restore);
-    input.focus();
-    input.select();
-    thread.scrollTop = thread.scrollHeight;
-  });
-  button("Keep typing", restore);
-  thread.focus();
 };
 ask("availability");

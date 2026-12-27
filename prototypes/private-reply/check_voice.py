@@ -1,0 +1,42 @@
+"""Use a synthetic WAV microphone with the running review server."""
+import os
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+wav = Path(sys.argv[1]).resolve()
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
+        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+              f"--use-file-for-fake-audio-capture={wav}"])
+    page = browser.new_page(viewport={"width":390, "height":844}, reduced_motion="reduce")
+    page.on("pageerror", lambda err: print(err))
+    page.goto("http://127.0.0.1:3000/")
+    page.set_default_timeout(5000)
+    page.get_by_text("All day",exact=True).click()
+    field=page.get_by_role("textbox")
+    field.fill("12k")
+    mic=page.get_by_role("button",name="Dictate reply")
+    mic.click()
+    page.get_by_text("Listening",exact=False).wait_for()
+    page.keyboard.press("Escape")
+    assert field.input_value()=="12k"
+    field.fill("")
+    mic.click()
+    page.get_by_text("Listening",exact=False).wait_for()
+    page.wait_for_timeout(2700)
+    page.screenshot(path=str(wav.parent/"Mic.png"))
+    page.get_by_role("button",name="Transcribe",exact=True).click()
+    field.wait_for(timeout=40000)
+    assert field.input_value(),page.locator(".note").inner_text()
+    assert page.locator(".mine").count()==1
+    field.fill("10k")
+    field.press("Enter")
+    page.get_by_text("Firm maximum",exact=True).wait_for()
+    page.add_init_script("""navigator.mediaDevices.getUserMedia = async () => {throw new Error()}""")
+    page.reload()
+    field.fill("After 5")
+    mic.click()
+    page.get_by_text("Microphone unavailable",exact=False).wait_for()
+    assert field.input_value()=="After 5"
+    browser.close()
