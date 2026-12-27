@@ -25,10 +25,33 @@ with sync_playwright() as playwright:
 
         if width <= 390:
             assert page.locator(".signal").bounding_box()["width"] <= 84
+        page.evaluate("""() => {
+            window.pops = [];
+            document.addEventListener('animationstart', event => {
+                if (event.animationName === 'bubble-pop')
+                    window.pops.push(event.target.matches('.mine') ? 'sent' : 'received');
+            });
+        }""")
         tap("5–9 pm")
         page.get_by_text("₦10,000", exact=True).wait_for()
-        page.wait_for_timeout(350)
+        page.wait_for_timeout(550)
+        assert page.evaluate("window.pops") == (["sent", "received"] if width == 390 else [])
         capture("Budget")
+        assert page.locator(".thread .tail").count() == 2
+        assert page.locator(".thread .tail").evaluate_all("""tails =>
+            tails.every(t => {
+                const box = t.getBoundingClientRect();
+                const bubble = t.parentElement.getBoundingClientRect();
+                return box.left >= 0 && box.right <= innerWidth &&
+                    (t.parentElement.matches('.mine') ? box.right > bubble.right : box.left < bubble.left);
+            })""")
+        assert page.locator(".context").inner_text().strip() == "Only you"
+        assert page.locator(".thread p:not(:first-child)").evaluate_all("""bubbles =>
+            bubbles.length === 2 && bubbles.every(el => {
+                const style = getComputedStyle(el);
+                return style.borderRadius === style.getPropertyValue('--radius').trim();
+            })""")
+
         assert page.locator(".thread").evaluate("el => el.scrollHeight - el.clientHeight - el.scrollTop < 2")
         field = page.get_by_role("textbox")
         if width == 320:

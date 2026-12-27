@@ -50,6 +50,8 @@ function message(value, mine = false) {
   const p = document.createElement("p");
   p.textContent = value;
   if (mine) p.className = "mine";
+  if (thread.childElementCount)
+    p.append(get("#bubble-tail").content.cloneNode(true));
   thread.append(p);
   // Measure after the quick replies and composer have taken their space.
   queueMicrotask(() =>

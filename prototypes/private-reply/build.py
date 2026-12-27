@@ -22,8 +22,15 @@ Path(sys.argv[1]).write_text(f"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>Private reply · Huddle design preview</title>
 <style>{styles}</style>
+<template id="bubble-tail">
+<svg class="tail" aria-hidden="true" viewBox="0 0 32 26">
+<path d="M11 2 C11 11 10 16 4 20 Q1 22.5 5 22.5 C14 22.5 16 18 21 19 C24 19.6 26 21 30 21"
+      fill="var(--bubble)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"
+      stroke-linecap="round"/>
+</svg>
+</template>
 <main class="chat">
-<div class="context"><span>Sat, 2 Jan · Lagos</span><span>{icon('lock')} Only you</span></div>
+<div class="context"><span>{icon('lock')} Only you</span></div>
 {stage}
 <section class="thread" tabindex="0" aria-label="Conversation with Sol" role="log"></section>
 <div class="controls">

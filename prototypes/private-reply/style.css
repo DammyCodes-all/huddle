@@ -28,19 +28,17 @@ button:active {
   max-width: 760px;
   max-height: 960px;
 }
-.context,
-.context span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
 .context {
-  justify-content: space-between;
+  display: flex;
+  justify-content: flex-end;
   padding: 16px 5% 0;
   font-weight: 700;
   font-size: 14px;
 }
-.context span:last-child {
+.context span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   background: #e2eaff;
   border-radius: 20px;
   padding: 6px 12px;
@@ -61,8 +59,12 @@ button:active {
   overflow-wrap: anywhere;
   padding-bottom: 4px;
 }
-.thread p {
-  border: 2px solid var(--ink);
+.chat .thread p {
+  --bubble: white;
+  position: relative;
+  background: var(--bubble);
+  border: var(--edge);
+  border-radius: var(--radius);
   box-shadow: 0 2px var(--ink);
   margin-bottom: 16px;
 }
@@ -74,7 +76,24 @@ button:active {
 .thread h1 {
   margin: 0 0 12px;
 }
+.tail {
+  position: absolute;
+  bottom: -6px;
+  left: -12px;
+  width: 32px;
+  height: 26px;
+  pointer-events: none;
+}
+.tail path {
+  filter: drop-shadow(0 1px var(--ink)) drop-shadow(0 1px var(--ink));
+}
+.mine .tail {
+  left: auto;
+  right: -12px;
+  transform: scaleX(-1);
+}
 .thread p.mine {
+  --bubble: var(--brand);
   font-weight: 700;
 }
 .send svg {
@@ -270,6 +289,77 @@ button:active {
   min-height: 38px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Keep older messages still when a new turn is appended. */
+  .chat .thread p:not(:first-child) {
+    --side: -1;
+    transform-origin: bottom left;
+    animation: bubble-pop 460ms ease-out;
+  }
+  .chat .thread p.mine {
+    --side: 1;
+    transform-origin: bottom right;
+    animation-duration: 390ms;
+  }
+  .thread p:not(:first-child)::before,
+  .thread p:not(:first-child)::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 12px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--sun);
+    box-shadow: 0 0 0 1.5px var(--ink);
+    opacity: 0;
+    pointer-events: none;
+    animation: bubble-rise 360ms 100ms ease-out;
+  }
+  .thread p:not(:first-child)::after {
+    width: 4px;
+    height: 4px;
+    left: 24px;
+    background: white;
+    animation-delay: 160ms;
+  }
+  .thread p.mine::before {
+    left: auto;
+    right: 12px;
+  }
+  .thread p.mine::after {
+    left: auto;
+    right: 24px;
+  }
+  @keyframes bubble-pop {
+    0% {
+      opacity: 0;
+      transform: translateY(12px) scale(0.88, 0.76);
+    }
+    42% {
+      opacity: 1;
+      transform: translateY(-2px) scale(1.015, 1.055);
+    }
+    70% {
+      transform: translateY(1px) scale(0.995, 0.975);
+    }
+    100% {
+      transform: none;
+    }
+  }
+  @keyframes bubble-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(5px) scale(0.3);
+    }
+    38% {
+      opacity: 1;
+      transform: translateY(-3px) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(calc(var(--side) * 8px), -14px) scale(0.45);
+    }
+  }
   .chat button {
     transition:
       transform 0.16s ease,
