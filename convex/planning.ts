@@ -41,14 +41,27 @@ async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
     revisions.push([m._id, row.revision]);
     answers.push(row.answer);
   }
+  const proposal = room.isIdea ? room.title : undefined;
+  if (room.isIdea && !proposal) return null;
   const bytes = new TextEncoder().encode(
-    JSON.stringify([roomId, round, room.destination, revisions]),
+    JSON.stringify([
+      roomId,
+      round,
+      room.destination,
+      revisions,
+      ...(proposal ? [proposal] : []),
+    ]),
   );
   const revision = Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (x) => x.toString(16).padStart(2, "0"),
   ).join("");
-  return { revision, destination: room.destination, answers };
+  return {
+    revision,
+    destination: room.destination,
+    answers,
+    ...(proposal ? { proposal } : {}),
+  };
 }
 export const request = mutation({
   args: { roomId: v.id("rooms"), session: v.string(), round: v.number() },
@@ -132,7 +145,12 @@ export const load = internalQuery({
   args: runArgs,
   returns: v.union(
     v.null(),
-    v.object({ revision: v.string(), destination, answers: v.array(reply) }),
+    v.object({
+      revision: v.string(),
+      destination,
+      proposal: v.optional(v.string()),
+      answers: v.array(reply),
+    }),
   ),
   handler: async (ctx, { id, revision }) =>
     (await active(ctx, id, revision))?.input ?? null,

@@ -1,3 +1,4 @@
+import { parseProposal } from "./proposal.ts";
 import { researchAgent, type Coverage, type Choice } from "./researchAgent.ts";
 import { regularHours } from "./hours.ts";
 import { Temporal } from "@js-temporal/polyfill";
@@ -26,6 +27,7 @@ export type Cost = {
 };
 type Answer = Doc<"privateReplies">["answer"];
 export type Input = {
+  proposal?: string;
   destination: Destination;
   answers: Answer[];
   revision: string;
@@ -279,6 +281,21 @@ export function costFit(
   }
   return missing ? "unverified" : constrained ? "fits" : "flexible";
 }
+function matchProposal(
+  item: Listing,
+  idea: ReturnType<typeof parseProposal>,
+): Listing | null {
+  if (!idea) return item;
+  if (
+    (idea.category && idea.category !== item.activity) ||
+    !idea.accepts(item.name)
+  )
+    return null;
+  if (!idea.hours) return item;
+  const start = Math.max(item.hours[0], idea.hours[0]);
+  const end = Math.min(item.hours[1], idea.hours[1]);
+  return end - start >= 60 ? { ...item, hours: [start, end] } : null;
+}
 function canSchedule(input: Input, items: Listing[]) {
   if (!items.every((x) => supportsAccess(input, x))) return false;
   const fit = costFit(input, items);
@@ -349,6 +366,21 @@ export async function discover(
       return [];
     votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
+  const idea = parseProposal(input.proposal);
+  if (idea?.category) {
+    votes.clear();
+    votes.set(idea.category, 1);
+  } else if (idea) {
+    // Give each supported category one local search before widening.
+    for (const category of [
+      "park",
+      "museum",
+      "cinema",
+      "restaurant",
+      "cafe",
+    ] as const)
+      if (!votes.has(category)) votes.set(category, 0);
+  }
   const checkSite = siteReader(env.FIRECRAWL_API_KEY, request, current);
   const requested = input.destination.stops ?? 1;
   const limit = requested > 1 ? 3 : input.answers.length > 8 ? 1 : 2;
@@ -372,7 +404,7 @@ export async function discover(
   const eligible: Listing[] = [];
   let comparison: ReturnType<typeof comparePool> | undefined;
   let submitted: Suggestion[] | undefined;
-  const primary = groups.slice(0, Math.max(2, requested));
+  const primary = idea ? groups : groups.slice(0, Math.max(2, requested));
   const pending = (g: Bucket) => g.queue.filter((h) => !examined.has(h.source));
   async function search(g: Bucket, mode: "initial" | "wide" | "page") {
     if (stopped || !detailsLeft || !searchesLeft) return;
@@ -400,7 +432,10 @@ export async function discover(
     if (mode === "initial") g.firstPage = items.length;
     const known = new Set(g.queue.map((h) => h.source));
     const fresh = items.filter(
-      (h) => !known.has(h.source) && !examined.has(h.source),
+      (h) =>
+        (!idea || idea.accepts(h.name)) &&
+        !known.has(h.source) &&
+        !examined.has(h.source),
     );
     g.added = fresh.length;
     // Sample across page two instead of spending every lookup on adjacent hits.
@@ -447,14 +482,15 @@ export async function discover(
         continue;
       }
       found.set(item.url, item);
-      if (!canSchedule(input, [item])) continue;
-      eligible.push(item);
+      const candidate = matchProposal(item, idea);
+      if (!candidate || !canSchedule(input, [candidate])) continue;
+      eligible.push(candidate);
       if (comparison) comparison = comparePool(input, eligible);
       if (first && primary.length > 1) break;
     }
   }
   for (const g of primary) {
-    if (stopped || !detailsLeft || full()) break;
+    if (stopped || !detailsLeft || full() || (idea && enough())) break;
     await search(g, "initial");
     await inspect(g, primary.length === 1 ? 4 : 2, true);
   }
@@ -660,7 +696,10 @@ export async function evaluateListings(
     bounded(providers[0]),
     bounded(providers[1]),
   ];
+  const idea = parseProposal(input.proposal);
   const pool = listings
+    .map((item) => matchProposal(item, idea))
+    .filter((item) => item !== null)
     .filter(
       (item) =>
         supportsAccess(input, item) &&

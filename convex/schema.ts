@@ -98,6 +98,7 @@ export default defineSchema({
     destination: v.optional(destination),
     inviteHash: v.string(),
     title: v.optional(v.string()),
+    isIdea: v.optional(v.boolean()),
     phase: v.union(
       v.literal("collecting"),
       v.literal("planning"),

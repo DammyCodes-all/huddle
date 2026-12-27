@@ -198,7 +198,7 @@ with sync_playwright() as playwright:
             page.keyboard.press("Escape")
         button("Create room").click()
         page.locator("form [role=alert]").wait_for()
-        assert sent[-1] == dict(op="create", title="Picnic", name="Tobi",
+        assert sent[-1] == dict(op="create", title="Picnic", name="Tobi", isIdea=label.startswith("I"),
                                 destination=dict(city, day=chosen, stops=1))
         change.click()
         page.get_by_label("Country").wait_for()

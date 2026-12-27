@@ -17,7 +17,7 @@ Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cooki
 
 | Operation | Additional fields | Result |
 | --- | --- | --- |
-| create | name, optional title | Room ID and invitation secret |
+| create | name, destination with local day, currency and digits, optional `isIdea` boolean and title (required for ideas) | Room ID and invitation secret |
 | join | name, invite | New membership and cookie |
 | connect | — | Read-only room viewer key and expiry |
 | resume | — | Own name, role, phase, round and private answer |
@@ -60,3 +60,9 @@ On 24 December 2026 the Huddle team's subscription and entitlement records match
 | Deployments | 40 |
 
 Check the team dashboard for remaining allowance. Use `npx convex deployment usage --deployment huddle:dev` for the development breakdown. No additional per-deployment limits were configured at review time. The Free cap protects the budget, but exhausting a quota can interrupt service. Add abuse controls for public room creation and admission before public rollout.
+
+## Shared idea check (D04, D07, D12)
+
+Start the anonymous local backend on port 3210 using the [local setup](../README.md#isolated-backend-development). Build with `npm run build`, run `npm start` on port 3000 and run `node scripts/check-shared-idea.mjs` in another terminal. Each run creates a synthetic room. The script uses separate HTTP cookies and reads the Convex room view directly.
+
+Set `isIdea: true` only for [specific proposals](discovery.md#specific-proposals--d12). Other room titles are display labels. The guest API requires a valid date from today onwards in the destination time zone. The underlying Convex mutation still supports undated rooms for the legacy flow. Members see the title and a sorted roster without author labels. Friends may still infer who suggested an idea from the invitation, timing or wording.

@@ -1,5 +1,5 @@
 import { bestCity } from "../../../server/live";
-import { location } from "../../../server/location";
+import { location, outingDay } from "../../../server/location";
 import { ConvexHttpClient } from "convex/browser";
 import { ConvexError } from "convex/values";
 import { NextRequest, NextResponse } from "next/server";
@@ -73,24 +73,26 @@ export async function POST(request: NextRequest) {
     if (op === "create") {
       const selected = location.safeParse(data.destination).data;
       if (
-        data.destination &&
-        (!selected ||
-          selected.currency !== data.destination.currency ||
-          selected.digits !== data.destination.digits)
+        !selected ||
+        selected.currency !== data.destination.currency ||
+        selected.digits !== data.destination.digits
       )
         return fail(400);
+      const day = outingDay(data.destination.day, selected.zone, Date.now());
       if (
+        !day ||
+        (data.isIdea !== undefined && typeof data.isIdea !== "boolean") ||
         typeof name !== "string" ||
-        (data.title !== undefined && typeof data.title !== "string")
+        (data.title !== undefined && typeof data.title !== "string") ||
+        (data.isIdea && !data.title?.trim())
       )
         return fail(400);
       return setSession(
         await db.mutation(guests.create, {
           name,
           title: data.title,
-          destination: selected
-            ? { ...selected, day: data.destination.day, stops: 1 }
-            : undefined,
+          isIdea: data.isIdea,
+          destination: { ...selected, day, stops: 1 },
         }),
       );
     }

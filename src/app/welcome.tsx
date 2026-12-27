@@ -129,7 +129,7 @@ export function Welcome({
                   {step === "join"
                     ? "Use a name your friends know."
                     : step === "idea"
-                      ? "Your idea becomes the room title."
+                      ? "Friends see your idea as the room title. Try a picnic, coffee, a movie, a museum, a meal or an exact venue name."
                       : "Pick a city and a day for your outing."}
                 </p>
               </div>

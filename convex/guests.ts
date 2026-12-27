@@ -107,10 +107,12 @@ export const create = mutation({
   args: {
     name: v.string(),
     title: v.optional(v.string()),
+    isIdea: v.optional(v.boolean()),
     destination: v.optional(destination),
   },
   returns: v.object({ ...auth, expiresAt: v.number(), invite: v.string() }),
-  handler: async (ctx, { name, title, destination }) => {
+  handler: async (ctx, { name, title, destination, isIdea }) => {
+    if (isIdea && (!title || !destination)) deny();
     if (destination) {
       const { city, country, currency, digits, zone, day, lat, lon } =
         destination;
@@ -132,6 +134,7 @@ export const create = mutation({
     const invite = mint();
     const roomId = await ctx.db.insert("rooms", {
       ...(destination ? { destination } : {}),
+      ...(isIdea ? { isIdea } : {}),
       title: clean(title ?? "Our day out", 48),
       inviteHash: await digest("invite", invite),
       phase: "collecting",
@@ -268,7 +271,11 @@ export const watch = query({
     return {
       ...(await readSnapshot(ctx, room)),
       title: room.title ?? "Our day out",
-      names: members.filter((m) => m.active).map((m) => m.name),
+      // Joining first must not single out the host beside a shared idea.
+      names: members
+        .filter((m) => m.active)
+        .map((m) => m.name)
+        .sort(),
     };
   },
 });

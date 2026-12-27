@@ -4,6 +4,7 @@ import {
   location,
   minorUnits,
   localDay,
+  outingDay,
   elapsed,
 } from "../src/server/location.ts";
 import {
@@ -141,4 +142,19 @@ test("three stops require four legs, opening hours, availability through return 
   venue.checked = now;
   p.revision = "old";
   assert.deepEqual(rank(p), []);
+});
+
+test("creation requires a real date on or after today in the outing city", () => {
+  for (const day of [
+    undefined,
+    null,
+    "",
+    "2027-02-29",
+    "2027-1-01",
+    "2026-12-24",
+  ])
+    assert.equal(outingDay(day, "Africa/Lagos", now), null);
+  assert.equal(outingDay("2026-12-25", "Africa/Lagos", now), "2026-12-25");
+  assert.equal(outingDay("2026-12-25", "Asia/Tokyo", now), null);
+  assert.equal(outingDay("2026-12-26", "Asia/Tokyo", now), "2026-12-26");
 });

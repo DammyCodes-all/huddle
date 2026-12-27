@@ -57,3 +57,8 @@ export function elapsed(day: string, zone: string, minute: number) {
     60000
   );
 }
+
+export function outingDay(day: unknown, zone: string, now: number) {
+  const date = z.iso.date().safeParse(day);
+  return date.success && date.data >= localDay(zone, now) ? date.data : null;
+}

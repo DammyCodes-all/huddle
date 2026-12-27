@@ -1,5 +1,6 @@
 import { test, mock, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { parseProposal } from "../src/server/proposal.ts";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema.ts";
 import { api, internal } from "../convex/_generated/api.js";
@@ -44,7 +45,7 @@ const option = {
   costIncomplete: false,
 };
 afterEach(() => mock.timers.reset());
-async function ready() {
+async function ready(isIdea = false) {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now });
   const t = convexTest(schema, {
     "./_generated/api.js": () => import("../convex/_generated/api.js"),
@@ -55,6 +56,8 @@ async function ready() {
   });
   const { roomId, session, invite } = await t.mutation(api.guests.create, {
     name: "Alex",
+    title: "Picnic",
+    isIdea,
     destination,
   });
   const other = await t.mutation(api.guests.join, {
@@ -86,9 +89,39 @@ async function ready() {
     read: () => t.query(api.guests.shared, { roomId, session }),
   };
 }
+test("ideas preserve complete names and qualifiers while normalizing case and spacing", () => {
+  const meal = parseProposal("Dinner at   Terra Kulture")!;
+  assert.equal(meal.category, "restaurant");
+  assert.equal(meal.accepts("Terra Kulture Annex"), false);
+  assert.ok(meal.accepts("TERRA KULTURE"));
+  assert.equal(parseProposal("The Park")?.accepts("Another park"), false);
+  assert.equal(parseProposal("Movie at Sea")?.category, "cinema");
+  assert.equal(parseProposal("A picnic")?.category, "park");
+  assert.equal(parseProposal("Coffee")?.category, "cafe");
+  assert.equal(parseProposal("Museum visit")?.category, "museum");
+  assert.equal(parseProposal("Walk at Test Park")?.accepts("Test Park"), false);
+  assert.equal(
+    parseProposal("Picnic by the lagoon")?.accepts("Test Park"),
+    false,
+  );
+});
+
+test("only explicit ideas constrain planning and changing one invalidates the search", async () => {
+  const { t, args, host } = await ready(true);
+  assert.equal(
+    (await t.query(internal.planning.load, args))?.proposal,
+    "Picnic",
+  );
+  await t.run((ctx) => ctx.db.patch(host.roomId, { title: "Coffee" }));
+  assert.equal(await t.query(internal.planning.load, args), null);
+});
 test("closed roster, host-only request, atomic current revision and one-use reveal", async () => {
   const { t, host, guest, args, release, read } = await ready();
   await assert.rejects(t.mutation(api.planning.request, host));
+  assert.equal(
+    (await t.query(internal.planning.load, args))?.proposal,
+    undefined,
+  );
   assert.equal(
     (await t.query(internal.planning.load, args))?.answers.length,
     2,
@@ -159,6 +192,13 @@ test("check private windows against slower estimates and refuse unsupported cons
       now,
     );
   assert.deepEqual(await evaluate(), [option]);
+  input.proposal = "Picnic at Test Park West";
+  assert.deepEqual(await evaluate(), []);
+  input.proposal = "Coffee at Test Park";
+  assert.deepEqual(await evaluate(), []);
+  input.proposal = " TEST  Park ";
+  assert.deepEqual(await evaluate(), [option]);
+  input.proposal = "Picnic";
   listing.free = false;
   assert.deepEqual(await evaluate(), []);
   listing.free = true;
@@ -171,6 +211,41 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), []);
 });
 
+test("meal proposals intersect venue hours and every private availability window", async () => {
+  const restaurant = {
+    ...option,
+    activity: "restaurant" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1320] as [number, number],
+    checked: now,
+  };
+  const route = async () => ({
+    status: "ok" as const,
+    value: { minutes: 10, meters: 100, fare: null },
+  });
+  const late = { ...answer, trip: { ...trip, until: 1200 } };
+  const input: Input = {
+    revision: "test",
+    destination,
+    answers: [answer, late],
+    proposal: "Dinner",
+  };
+  const run = () =>
+    evaluateListings(
+      input,
+      [restaurant],
+      async () => true,
+      [route, route],
+      now,
+    );
+  assert.deepEqual(await run(), []);
+  input.answers = [late, late];
+  assert.equal((await run())[0]?.start, 17 * 60);
+  restaurant.hours = [540, 17 * 60];
+  assert.deepEqual(await run(), []);
+});
 test("select the outing weekday, including ranges across Sunday", () => {
   const hours = "Tu-Fr 09:00-16:30; Sa-Mo 12:00-17:00";
   assert.deepEqual(regularHours(hours, "2027-01-07"), [540, 990]);
@@ -246,6 +321,43 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   name = "Different park";
   assert.deepEqual(await search(), []);
   assert.equal(routes, 4);
+  name = poi.name;
+  input.proposal = "Picnic at Test Park";
+  input.answers = [answer, answer].map((a) => ({
+    ...a,
+    trip: { ...trip, interest: "cinema" },
+  }));
+  const check: typeof fetch = async (url, init) => {
+    const target = new URL(String(url));
+    if (target.pathname === "/v2/places")
+      assert.equal(target.searchParams.get("categories"), "leisure.park");
+    assert.doesNotMatch(decodeURIComponent(target.href), /picnic|test.park/i);
+    return request(url, init);
+  };
+  assert.deepEqual(await discover(input, env, async () => true, check), [
+    option,
+  ]);
+  input.proposal = "Picnic at Test Park West";
+  assert.deepEqual(await discover(input, env, async () => true, check), []);
+  assert.equal(routes, 8);
+
+  // An exact name alone can fall outside everyone's favourite categories.
+  input.proposal = "Test Park";
+  const categories = new Set<string>();
+  const byName: typeof fetch = async (url, init) => {
+    const target = new URL(String(url));
+    if (target.pathname === "/v2/places") {
+      const category = target.searchParams.get("categories")!;
+      categories.add(category);
+      if (category !== "leisure.park") return Response.json({ features: [] });
+    }
+    return request(url, init);
+  };
+  assert.deepEqual(await discover(input, env, async () => true, byName), [
+    option,
+  ]);
+  assert.ok(categories.has("entertainment.cinema"));
+  assert.ok(categories.has("leisure.park"));
 });
 
 test("a timed-out job gives a batched gap and rejects late results", async () => {

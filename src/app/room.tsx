@@ -190,6 +190,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         link = await send<Invite>("create", {
           name,
           title,
+          isIdea: step === "idea",
           destination: { ...place, day, stops: 1 },
         });
       }
@@ -257,7 +258,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
                       name="title"
                       placeholder={
                         step === "idea"
-                          ? "e.g. Picnic by the lagoon"
+                          ? "e.g. Picnic or Dinner at Terra Kulture"
                           : "e.g. Saturday plans"
                       }
                       maxLength={48}

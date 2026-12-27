@@ -383,3 +383,30 @@ test("voice cooldown permits immediate Sol review and rejects late transcription
   assert.deepEqual(await t.query(guest.shared, host), before);
   assert.equal((await t.query(guest.resume, member)).answer, null);
 });
+
+test("shared ideas show the same title and sorted names without identifying the host", async () => {
+  const { t, host: outsider } = await setup();
+  const title = "Picnic by the lagoon";
+  const { roomId, invite, session } = await t.mutation(guest.create, {
+    name: "Tola",
+    title,
+  });
+  const other = await t.mutation(guest.join, { roomId, invite, name: "Ada" });
+  const expected = {
+    phase: "collecting",
+    round: 1,
+    entryOpen: true,
+    progress: null,
+    title,
+    names: ["Ada", "Tola"],
+  };
+  for (const key of [session, other.session]) {
+    const { viewer } = await t.mutation(guest.connect, {
+      roomId,
+      session: key,
+    });
+    assert.deepEqual(await t.query(guest.watch, { roomId, viewer }), expected);
+  }
+  const { viewer } = await t.mutation(guest.connect, outsider);
+  assert.equal(await t.query(guest.watch, { roomId, viewer }), null);
+});
