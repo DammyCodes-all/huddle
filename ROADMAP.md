@@ -144,6 +144,8 @@ Creation and check-in are integrated. The waiting room and later steps still use
   - [x] Verify [check-in, avatar editing, return visits, device transfer and host controls](scripts/check-entry.py) in separate Chromium sessions against local Convex (D01, D07, D09).
   - [x] Set and remove an optional deadline. Verify [explicit continuation with confirmed replies](tests/planning.test.ts), locked replies and private costs (D07, D09).
 - [ ] **4.3 · Waiting room**
+  - [x] Prototype [five waiting room states](prototypes/waiting-room/) with sample data. Check host and guest layouts at 320, 390 and 1280 pixels.
+  - [ ] Review the waiting room design and connect it to live sessions and room controls.
   - [ ] Show batched progress and truthful planning activity without per-person response indicators.
 - [ ] **4.4 · Private conversation**
   - [ ] Connect voice, typing, adaptive controls and review. Verify edits preserve unrelated firm limits.
