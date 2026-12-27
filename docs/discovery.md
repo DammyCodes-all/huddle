@@ -15,6 +15,16 @@ The [room job](../convex/planning.ts) binds the destination, round, active roste
 - The [website checker](../src/server/venueSite.ts) checks available Firecrawl credits, then requests public HTTPS pages attached to leads. If a listing lacks a usable page, a bounded web search can look for hours or a menu. Only the venue name, locality and country from the public listing enter a search. Scrapes send public URLs and settings. It accepts structured JSON-LD from a matching page and venue name within 50 metres. Website hours can narrow a mapped window. Only matching currency and charge on both a general-admission offer and the map can establish paid entry. An explicit unconditional free park or museum listing qualifies unless site evidence conflicts.
 - A menu example does not establish a meal total. Report wheelchair access only when both sources agree it exists. Unverified written firm needs still prevent publication. A listing can omit restrictions, ticket availability or last entry. Check individual needs and mandatory charges before real use.
 
+### Website evidence
+
+The [HTML reader](../src/server/venueText.ts) extracts labelled facts from visible English text, headings and table rows alongside structured offers. It skips images, PDF links, scripts, hidden text and struck-out prices. The [site checker](../src/server/venueSite.ts) can follow up to two relevant same-origin links for menus, tickets, hours or access within the three-scrape allowance. It never sends website prose to Sol. Missing or unsupported details stay unknown.
+
+For plain pages, match the venue name and geographic metadata within 50 metres. Search results also need a canonical URL on the same origin. A direct map link can instead match the name and one address with the same house number, street and locality. A name or search snippet alone is insufficient. Supported weekday schedules and dated exceptions narrow visit windows. Last entry limits the start of a one-hour visit, including after travel and rounding. Office hours are separate from visitor hours.
+
+A dish or advertised set meal is a price example. Additional charges and conflicting prices block firm-cap approval. Step-free entrances and accessible toilets are separate observations. They cannot establish a complete accessible route. The planner exposes typed facts and missing evidence to discovery tools and shows relevant findings with a visit. The server checks routes, prices and firm restrictions before release.
+
+On 27 December 2026 a temporary internal development check used one live Firecrawl scrape of [Freedom Park Lagos](https://freedomparklagos.com/visit.php) for Tuesday 5 January 2027. With the public venue name and address supplied, the reader returned 11:00–22:00 and ₦1,000 adult admission. This checked extraction only. The probe was removed. [Simulated tests](../tests/site.test.ts) cover HTML menus, accessibility, closure dates, mismatches, last entry after travel and extra fees. Live coverage of those other facts remains unverified.
+
 ### Mastra discovery tools
 
 Set `HUDDLE_RESEARCH_AGENT=on` in Convex to let Sol choose a follow-up when the initial pool cannot fill the requested schedule within known limits. Enabled in hosted development only. Leave it unset or set it to `off` for the rule-based search.
@@ -108,7 +118,7 @@ The initial hosted run on 26 December 2026 tested restaurants for Tuesday 5 Janu
 | Accra | 8 | 4 | 1 | 1 |
 | New York | 9 | 4 | 1 | 1 |
 
-All five hours came from listing data. No website supplied qualifying hours, menu prices or accessibility facts in this run. Search snippets cannot verify a claim. A newly found page must match a single venue’s name and coordinates and declare its own site origin. The checker can also follow one same-origin HTML menu explicitly linked by the matching venue. It treats a named menu item as an example only. [Tests](../tests/site.test.ts) cover mismatches, pricing and the credit ceiling. PDF and image parsing remain disabled.
+All five hours came from listing data. No website supplied qualifying hours, menu prices or accessibility facts in this run. Search snippets cannot verify a claim. A newly found page must match a single venue’s name and coordinates and declare its own site origin. The current checker follows relevant same-origin HTML links within the shared scrape allowance. It treats a named menu item as an example only. [Tests](../tests/site.test.ts) cover mismatches, pricing and the credit ceiling. PDF and image parsing remain disabled.
 
 [Firecrawl search pricing](https://docs.firecrawl.dev/features/search) lists two credits for up to ten standard web results. Huddle requests five without automatic scraping. A search requires enough reported credits for the search, a basic scrape and one spare credit. Quota and authorization failures stop further Firecrawl requests. These are call limits, not a billing guarantee. Check dashboard usage for different provider rates and simultaneous activity.
 

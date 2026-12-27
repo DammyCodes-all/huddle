@@ -1,3 +1,4 @@
+import { visible, readText } from "./venueText.ts";
 import { regularHours } from "./hours.ts";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { z } from "zod";
@@ -11,9 +12,11 @@ type Target = {
   lon: number;
   activity: Category;
   locality?: string;
+  street?: string;
+  house?: string;
   country?: string;
 };
-type Day = { day: string; currency: string; digits: number };
+export type Day = { day: string; currency: string; digits: number };
 type Row = Record<string, unknown>;
 function row(x: unknown): x is Row {
   return typeof x === "object" && x !== null && !Array.isArray(x);
@@ -25,11 +28,24 @@ export type Facts = {
   menu?: number;
   accessible?: boolean;
   paid?: boolean;
+  lastEntry?: number;
+  stepFree?: boolean;
+  accessibleToilet?: boolean;
+  extraCharge?: boolean;
+  chargeMinor?: number;
+  setMeal?: number;
+  priceConflict?: boolean;
 };
 export function siteUrl(value: unknown) {
   if (typeof value !== "string" || value.length > 500 || !URL.canParse(value))
     return;
   const u = new URL(value);
+  let path: string;
+  try {
+    path = decodeURIComponent(u.pathname);
+  } catch {
+    return;
+  }
   // Only the external scraper receives this public URL. Never fetch it here.
   if (
     u.protocol !== "https:" ||
@@ -38,7 +54,9 @@ export function siteUrl(value: unknown) {
     u.password ||
     u.search ||
     u.hash ||
-    /\.(pdf|png|jpe?g|webp|tiff?|gif|svg|avif|zip|docx?)$/i.test(u.pathname) ||
+    /\.(pdf|png|jpe?g|webp|tiff?|gif|svg|avif|bmp|ico|heic|zip|docx?)(?:$|[;/])/i.test(
+      path,
+    ) ||
     /(?:^|\.)(linkedin|x|twitter|instagram|facebook|tiktok|youtube|reddit|pinterest|tripadvisor|yelp|google|booking)\.com$/i.test(
       u.hostname,
     ) ||
@@ -50,8 +68,7 @@ export function siteUrl(value: unknown) {
     return;
   return u.href;
 }
-function entities(html: string) {
-  const root = parse(html);
+function entities(root: DefaultTreeAdapterMap["document"]) {
   const pending: DefaultTreeAdapterMap["node"][] = [root];
   const found: Row[] = [];
   while (pending.length) {
@@ -215,8 +232,7 @@ function sameSiteMenu(value: unknown, page: string) {
 
 // An identified venue must explicitly link to this menu. Ignore generic
 // price ranges, other merchants, and pages with multiple menu owners.
-function linkedPrice(html: string, target: Target, d: Day) {
-  const records = entities(html);
+function linkedPrice(records: Row[], target: Target, d: Day) {
   const menus = records.filter((e) => e["@type"] === "Menu");
   if (menus.length !== 1) return;
   const menu = menus[0]!;
@@ -263,18 +279,107 @@ function matchesLocation(entity: Row, target: Target) {
     nearby(target, { lat, lon }, 50)
   );
 }
-// Only structured statements from one matching venue can constrain a visit.
-// Page prose, model output and venue names alone cannot establish identity.
+type Visible = ReturnType<typeof visible>;
+function titled(name: string, target: Target) {
+  return name
+    .split(/\s+[|·–—-]\s+/u)
+    .some((n) => normalize(n) === normalize(target.name));
+}
+function plainMatch(page: Visible, target: Target, origin?: string) {
+  if (!page.names.some((n) => titled(n, target))) return false;
+  if (origin) {
+    const url = siteUrl(page.canonical);
+    if (!url || new URL(url).origin !== origin) return false;
+  }
+  const coords = page.geo.split(";");
+  if (coords.length === 2)
+    return matchesLocation(
+      {
+        name: target.name,
+        geo: { latitude: coords[0]?.trim(), longitude: coords[1]?.trim() },
+      },
+      target,
+    );
+  // Only use a street address for a direct link supplied by the map listing.
+  if (origin || !target.street || !target.locality || !target.house)
+    return false;
+  const normalizeAddress = (s: string) =>
+    " " +
+    normalize(s)
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim() +
+    " ";
+  return (
+    page.addresses.length === 1 &&
+    [target.house + " " + target.street, target.locality].every((piece) =>
+      normalizeAddress(page.addresses[0]!).includes(normalizeAddress(piece)),
+    )
+  );
+}
+function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
+  if (more === "closed") return "closed";
+  const facts = { ...base };
+  if (more.hours) {
+    facts.hours = [
+      Math.max(base.hours?.[0] ?? 0, more.hours[0]),
+      Math.min(base.hours?.[1] ?? 1440, more.hours[1]),
+    ];
+    if (facts.hours[0] >= facts.hours[1]) return "closed";
+  }
+  if (more.lastEntry !== undefined)
+    facts.lastEntry = Math.min(more.lastEntry, base.lastEntry ?? 1440);
+  if (
+    facts.hours &&
+    facts.lastEntry !== undefined &&
+    facts.lastEntry < facts.hours[0]
+  )
+    return "closed";
+  for (const key of ["accessible", "stepFree", "accessibleToilet"] as const) {
+    if (more[key] !== undefined)
+      facts[key] = base[key] === false ? false : more[key];
+  }
+  if (more.paid) facts.paid = true;
+  if (more.extraCharge) facts.extraCharge = true;
+  for (const key of ["admission", "chargeMinor", "setMeal"] as const) {
+    if (more[key] === undefined) continue;
+    if (base[key] !== undefined && base[key] !== more[key])
+      facts.priceConflict = true;
+    else facts[key] = more[key];
+  }
+  if (more.menu !== undefined) facts.menu ??= more.menu;
+  if (
+    more.priceConflict ||
+    facts.priceConflict ||
+    (facts.paid && facts.admission === 0)
+  ) {
+    facts.priceConflict = true;
+    delete facts.admission;
+    delete facts.setMeal;
+    delete facts.menu;
+    delete facts.chargeMinor;
+  }
+  return facts;
+}
+const foodVenue = (target: Target) =>
+  ["restaurant", "cafe"].includes(target.activity);
 export function inspectPage(
   html: string,
   target: Target,
   d: Day,
   discoveredOrigin?: string,
   menuLink?: (ref: unknown) => void,
+  root = parse(html),
+  page = visible(root),
 ): Facts | "closed" | undefined {
-  const matches = entities(html).filter((entity) =>
-    matchesLocation(entity, target),
-  );
+  const records = entities(root);
+  const matches = records.filter((entity) => matchesLocation(entity, target));
+  const text = () => readText(page.lines, d, foodVenue(target));
+  if (
+    !matches.length &&
+    !records.some((r) => r.geo !== undefined) &&
+    plainMatch(page, target, discoveredOrigin)
+  )
+    return text();
   if (matches.length !== 1) return;
   const entity = matches[0]!;
   if (discoveredOrigin) {
@@ -317,7 +422,24 @@ export function inspectPage(
     if (amount) facts.menu = amount;
     else menuLink?.(ref);
   }
-  return facts;
+  const prose = text();
+  if (
+    prose !== "closed" &&
+    prose.admission !== undefined &&
+    admission.length &&
+    facts.admission === undefined
+  )
+    prose.priceConflict = true;
+  const merged = mergeFacts(facts, prose);
+  if (
+    merged !== "closed" &&
+    entity.isAccessibleForFree === true &&
+    merged.paid
+  ) {
+    merged.priceConflict = true;
+    delete merged.admission;
+  }
+  return merged;
 }
 const response = z.object({
   success: z.literal(true),
@@ -327,6 +449,7 @@ const response = z.object({
       sourceURL: z.string(),
       url: z.string().optional(),
       statusCode: z.literal(200),
+      contentType: z.string().optional(),
     }),
   }),
 });
@@ -374,7 +497,7 @@ export function siteReader(
   let balance: number | undefined,
     searches = 1,
     scrapes = 3,
-    linkedMenus = 1;
+    linkedPages = 2;
   const headers = {
     Authorization: "Bearer " + key,
     "Content-Type": "application/json",
@@ -426,6 +549,10 @@ export function siteReader(
     }
     const { metadata, rawHtml } = page.value.data;
     if (
+      (metadata.contentType !== undefined &&
+        !/^(?:text\/html|application\/xhtml\+xml)\b/i.test(
+          metadata.contentType,
+        )) ||
       siteUrl(metadata.sourceURL) !== url ||
       siteUrl(metadata.url ?? metadata.sourceURL) !== url
     )
@@ -440,21 +567,94 @@ export function siteReader(
   ) {
     const html = await fetchPage(url);
     if (!html) return;
-    let menu: string | undefined;
-    const facts = inspectPage(
+    const root = parse(html);
+    const page = visible(root);
+    const food = foodVenue(target);
+    const links = new Map<string, boolean>();
+    const add = (ref: unknown, isMenu: boolean) => {
+      const href = sameSiteMenu(ref, url);
+      if (href && !links.has(href)) links.set(href, isMenu);
+    };
+    let facts = inspectPage(
       html,
       target,
       d,
       discovered ? new URL(url).origin : undefined,
-      (ref) => {
-        menu = sameSiteMenu(ref, url);
-      },
+      (ref) => add(ref, true),
+      root,
+      page,
     );
-    if (facts && facts !== "closed" && menu && linkedMenus && scrapes) {
-      linkedMenus--;
-      const page = await fetchPage(menu);
-      const amount = page && linkedPrice(page, target, d);
-      if (amount) facts.menu = amount;
+    if (!facts || facts === "closed") return facts;
+    for (const { label, href } of page.links) {
+      if (
+        food &&
+        !facts.menu &&
+        /^(?:view |our |food |lunch |dinner )?menu$/i.test(label)
+      )
+        add(href, true);
+      else if (
+        /^(?:visit us|plan your visit|visitor information|opening hours|hours|admission|tickets(?: and prices)?|prices|accessibility|access information)$/i.test(
+          label,
+        )
+      )
+        add(href, false);
+    }
+    for (const [href, isMenu] of links) {
+      if (!scrapes || !linkedPages) break;
+      linkedPages--;
+      const data = await fetchPage(href);
+      if (!data) continue;
+      const doc = parse(data);
+      const records = entities(doc);
+      const text = visible(doc);
+      const owners = records.flatMap((r) =>
+        r["@type"] === "Menu"
+          ? rows(r.provider)
+          : [
+                "Restaurant",
+                "CafeOrCoffeeShop",
+                "FoodEstablishment",
+                "Museum",
+                "Park",
+                "LocalBusiness",
+                "MovieTheater",
+              ].includes(String(r["@type"]))
+            ? [r]
+            : [],
+      );
+      if (
+        owners.some(
+          (o) =>
+            typeof o.name !== "string" ||
+            normalize(o.name) !== normalize(target.name) ||
+            (o.geo !== undefined && !matchesLocation(o, target)),
+        )
+      )
+        continue;
+      if (text.canonical && siteUrl(text.canonical) !== href) continue;
+      if (text.geo && !plainMatch(text, target)) continue;
+      if (
+        text.names.length &&
+        !text.names.some(
+          (n) =>
+            titled(n, target) ||
+            /^(?:(?:our |food |lunch |dinner )?menu|admission|opening hours|accessibility|plan your visit|prices|tickets|visit us)$/i.test(
+              n,
+            ),
+        )
+      )
+        continue;
+      const linked = records.some((r) => matchesLocation(r, target))
+        ? inspectPage(data, target, d, undefined, undefined, doc, text)
+        : readText(text.lines, d, food, isMenu);
+      if (!linked) continue;
+      if (linked === "closed") return "closed";
+      if (isMenu && !linked.priceConflict) {
+        const amount = linkedPrice(records, target, d);
+        if (amount) linked.menu = amount;
+      }
+      facts = mergeFacts(facts, linked);
+      if (facts === "closed") return facts;
     }
     return facts;
   }
@@ -463,7 +663,8 @@ export function siteReader(
     const direct = siteUrl(website);
     if (direct) {
       const facts = await scrape(direct, target, d, false);
-      if (facts !== undefined) return facts;
+      if (facts === "closed" || (facts && Object.keys(facts).length))
+        return facts;
     }
     const query = searchInput(target);
     if (!query || !searches || !scrapes || !(await reserve(2, 1))) return;
@@ -491,7 +692,8 @@ export function siteReader(
         continue;
       seen.add(url);
       const facts = await scrape(url, target, d, true);
-      if (facts !== undefined) return facts;
+      if (facts === "closed" || (facts && Object.keys(facts).length))
+        return facts;
       if (!scrapes || !balance) break;
     }
   };

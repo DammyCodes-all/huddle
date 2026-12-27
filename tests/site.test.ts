@@ -406,3 +406,226 @@ test("follow a venue's same-origin menu once and reject foreign currency or anot
     );
   }
 });
+
+const identity =
+  "<title>Visit · Test Gallery</title><address>1 Market Street<br>Lagos</address>";
+const listed = {
+  ...target,
+  locality: "Lagos",
+  street: "Market Street",
+  house: "1",
+};
+test("visible hours, access, gate prices and dated closures require the right branch", () => {
+  const html =
+    identity +
+    `<p>Park opening hours Mon – Sun 11:00 AM – 10:00 PM</p>
+ <p>Office</p><p>Mon – Fri | 10:00 AM – 6:00 PM</p>
+ <p>Adults ₦1,000 · ₦500 children under 12. Payable at the gate.</p>
+ <p>Last admission: 8:30 pm</p><p>Step-free entrance</p>
+ <p>Accessible toilets</p><p hidden>Free entry</p>
+ <script>Closed on Tuesday</script><del>General admission: ₦500</del>`;
+  const day = { ...d, day: "2027-01-05" };
+  assert.deepEqual(inspectPage(html, listed, day), {
+    hours: [660, 1320],
+    paid: true,
+    admission: 100000,
+    lastEntry: 1230,
+    stepFree: true,
+    accessibleToilet: true,
+  });
+  assert.equal(inspectPage(html, { ...listed, house: "2" }, day), undefined);
+  assert.equal(
+    inspectPage(html, listed, day, "https://example.org"),
+    undefined,
+  );
+  for (const closure of [
+    "Closed on Tuesday",
+    "Closed 2027-01-05",
+    "5 January 2027: closed",
+    "Closed 4–6 January 2027",
+    "Closed until further notice",
+  ])
+    assert.equal(
+      inspectPage(html + "<p>" + closure + "</p>", listed, day),
+      "closed",
+      closure,
+    );
+});
+test("discovered plain pages need canonical origin and geolocation; discrepancies narrow evidence", () => {
+  const html =
+    '<title>Test Gallery</title><link rel="canonical" href="https://example.org/visit"><meta name="geo.position" content="6.45;3.4"><p>Sunday: 10:00–17:00</p>';
+  assert.deepEqual(inspectPage(html, target, d, "https://example.org"), {
+    hours: [600, 1020],
+  });
+  assert.equal(inspectPage(html, target, d, "https://other.org"), undefined);
+  assert.equal(inspectPage(html.replace("6.45", "6.49"), target, d), undefined);
+  const conflict = inspectPage(
+    page(venue) +
+      "<p>Daily 10:00 - 17:00</p><p>General admission: NGN 3000</p><p>No wheelchair access</p>",
+    target,
+    d,
+  );
+  assert.deepEqual(conflict, {
+    hours: [600, 1020],
+    paid: true,
+    priceConflict: true,
+    accessible: false,
+  });
+});
+test("HTML-only menu and access links stay on the verified site and share the three-page limit", async () => {
+  const seen: string[] = [];
+  const reader = siteReader("mock", async (_, init) => {
+    if (!init?.body) return credits(20);
+    const { url } = JSON.parse(String(init.body));
+    seen.push(url);
+    const rawHtml =
+      url === website
+        ? identity +
+          `<a href="/menu%2Epdf">Menu</a><a href="/menu.jpg">Menu</a><a href="https://other.org/menu">Menu</a>
+   <a href="/food">Food menu</a><a href="/access">Accessibility</a><a href="/tickets">Tickets</a>`
+        : url.endsWith("/food")
+          ? `<h1>Menu</h1><table><tr><td>Rice and beans</td><td>₦3,500.50</td></tr></table>
+   <p>Set meal per person: NGN 5000</p><p>Mandatory service charge: ₦250</p>`
+          : "<h1>Accessibility</h1><p>No step-free access</p><p>Wheelchair accessible toilets</p>";
+    return Response.json({
+      success: true,
+      data: {
+        rawHtml,
+        metadata: { sourceURL: url, statusCode: 200, contentType: "text/html" },
+      },
+    });
+  });
+  const facts = await reader(website, { ...listed, activity: "restaurant" }, d);
+  assert.deepEqual(seen, [
+    website,
+    "https://example.org/food",
+    "https://example.org/access",
+  ]);
+  assert.deepEqual(facts, {
+    menu: 350050,
+    setMeal: 500000,
+    extraCharge: true,
+    chargeMinor: 25000,
+    stepFree: false,
+    accessibleToilet: true,
+  });
+});
+test("ambiguous, outdated or foreign prices never become a verified amount", () => {
+  for (const label of [
+    "Adults: ₦2500 on weekdays",
+    "General admission: USD 20",
+    "Adults: ₦1,20",
+    "General admission: ₦1,000.999",
+    "Prices valid until 2026-05-01</p><p>Adults: ₦100",
+  ]) {
+    const facts = inspectPage(identity + "<p>" + label + "</p>", listed, d);
+    assert.ok(facts && facts !== "closed" && facts.priceConflict);
+    assert.equal(facts.admission, undefined);
+  }
+  for (const ext of [".pdf", ".png", ".PDF/", "%2Ejpeg", ".webp", ".svg"])
+    assert.equal(siteUrl(website + ext), undefined);
+});
+
+test("last admission applies after travel and extra charges block a firm cap", async () => {
+  const destination = {
+    ...d,
+    city: "Lagos",
+    country: "NG",
+    zone: "Africa/Lagos",
+    lat: target.lat,
+    lon: target.lon,
+  };
+  const answer = {
+    availability: "morning",
+    trip: {
+      from: 540,
+      until: 1100,
+      budgetMinor: 200000,
+      currency: d.currency,
+      interest: "museum" as const,
+      travel: {
+        mode: "walk" as const,
+        consent: true as const,
+        lat: 6.46,
+        lon: 3.4,
+        area: "private",
+      },
+    },
+  };
+  const properties = {
+    name: target.name,
+    lat: target.lat,
+    lon: target.lon,
+    place_id: "123",
+    country_code: "ng",
+    categories: ["entertainment.museum"],
+    datasource: {
+      raw: {
+        website,
+        osm_type: "n",
+        osm_id: 41,
+        charge: "2000 NGN",
+        fee: "yes",
+      },
+    },
+  };
+  async function run(note: string) {
+    return discover(
+      { answers: [answer, answer], destination, revision: "timed" },
+      {
+        GEOAPIFY_API_KEY: "test",
+        OPENROUTESERVICE_API_KEY: "test",
+        FIRECRAWL_API_KEY: "test",
+      },
+      async () => true,
+      async (url) => {
+        const path = new URL(String(url)).pathname;
+        if (path.endsWith("credit-usage")) return credits(10);
+        if (path.endsWith("scrape"))
+          return Response.json({
+            success: true,
+            data: {
+              rawHtml: page(venue) + "<p>" + note + "</p>",
+              metadata: { sourceURL: website, statusCode: 200 },
+            },
+          });
+        if (path.includes("/v2/place"))
+          return Response.json({ features: [{ properties }] });
+        if (path.includes("directions"))
+          return Response.json({
+            routes: [{ summary: { duration: 600, distance: 800 } }],
+          });
+        return Response.json({
+          features: [{ properties: { time: 600, distance: 800 } }],
+        });
+      },
+    );
+  }
+  const [good, late, extra] = await Promise.all([
+    run("Last entry: 09:15"),
+    run("Last entry: 09:14"),
+    run("Mandatory booking fee: ₦200"),
+  ]);
+  assert.equal(good[0]?.start, 555);
+  assert.equal(good[0]?.facts?.lastEntry, 555);
+  assert.deepEqual(late, []);
+  assert.deepEqual(extra, []);
+});
+test("a non-HTML response cannot provide menu facts", async () => {
+  const reader = siteReader("mock", async (_, init) =>
+    !init?.body
+      ? credits(3)
+      : Response.json({
+          success: true,
+          data: {
+            rawHtml: page(venue),
+            metadata: {
+              sourceURL: website,
+              statusCode: 200,
+              contentType: "application/pdf",
+            },
+          },
+        }),
+  );
+  assert.equal(await reader(website, target, d), undefined);
+});

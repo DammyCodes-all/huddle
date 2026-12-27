@@ -34,6 +34,12 @@ type PublicFacts = {
   menuMinor?: number;
   wheelchair?: boolean;
   siteHours?: boolean;
+  lastEntry?: number;
+  setMealMinor?: number;
+  chargeMinor?: number;
+  extraCharge?: boolean;
+  stepFree?: boolean;
+  accessibleToilet?: boolean;
 };
 type Visit = {
   facts?: PublicFacts;
@@ -63,6 +69,8 @@ const details = z.object({
           name: z.string(),
           country_code: z.string(),
           city: z.string().optional(),
+          street: z.string().optional(),
+          housenumber: z.string().optional(),
           opening_hours: z.string().optional(),
           place_id: z.string(),
           website: z.unknown().optional(),
@@ -149,9 +157,10 @@ export async function inspectListing(
       lon: hit.lon,
       activity,
       // Only public listing fields enter a search, never a room-supplied city.
-      ...(!mapped || activity === "restaurant" || activity === "cafe"
-        ? { locality: props.city, country: props.country_code }
-        : {}),
+      locality: props.city,
+      country: props.country_code,
+      street: props.street,
+      house: props.housenumber,
     },
     destination,
   );
@@ -164,6 +173,18 @@ export async function inspectListing(
     if (hours[1] <= hours[0]) return null;
   }
   const facts: PublicFacts = {};
+  if (site?.lastEntry !== undefined) {
+    facts.lastEntry = site.lastEntry;
+    // All current stops last 60 minutes. Enforce last entry after routing too.
+    hours[1] = Math.min(hours[1], site.lastEntry + 60);
+    if (hours[1] - hours[0] < 60) return null;
+  }
+  if (site?.setMeal !== undefined) facts.setMealMinor = site.setMeal;
+  if (site?.extraCharge) facts.extraCharge = true;
+  if (site?.chargeMinor !== undefined) facts.chargeMinor = site.chargeMinor;
+  if (site?.stepFree !== undefined) facts.stepFree = site.stepFree;
+  if (site?.accessibleToilet !== undefined)
+    facts.accessibleToilet = site.accessibleToilet;
   if (site?.hours) facts.siteHours = true;
   if (site?.menu !== undefined) facts.menuMinor = site.menu;
   if (site?.accessible === true && raw.wheelchair === "yes")
@@ -171,6 +192,8 @@ export async function inspectListing(
   if (site?.accessible === false || raw.wheelchair === "no")
     facts.wheelchair = false;
   const unconditional =
+    !site?.extraCharge &&
+    !site?.priceConflict &&
     raw["fee:conditional"] === undefined &&
     raw["charge:conditional"] === undefined;
   const charge =
@@ -198,11 +221,10 @@ export async function inspectListing(
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
     free:
+      unconditional &&
       !site?.paid &&
       raw.fee === "no" &&
       raw.charge === undefined &&
-      raw["charge:conditional"] === undefined &&
-      raw["fee:conditional"] === undefined &&
       ["park", "museum"].includes(activity),
   };
 }
@@ -437,7 +459,13 @@ export async function discover(
         costFit: costFit(input, [item]),
         priceKnown: item.free || item.paidMinor !== undefined,
         accessKnown: item.facts?.wheelchair !== undefined,
-        menuKnown: item.facts?.menuMinor !== undefined,
+        menuKnown:
+          item.facts?.menuMinor !== undefined ||
+          item.facts?.setMealMinor !== undefined,
+        lastEntry: item.facts?.lastEntry,
+        extraCharge: !!item.facts?.extraCharge,
+        stepFree: item.facts?.stepFree,
+        accessibleToilet: item.facts?.accessibleToilet,
       })),
       comparison: comparison && {
         maxStops: comparison.best.length,

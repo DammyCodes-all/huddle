@@ -818,6 +818,46 @@ function Room({ me }: { me: Identity }) {
                                   . Meal total unknown.{" "}
                                 </>
                               )}
+                              {visit.facts?.lastEntry !== undefined && (
+                                <>
+                                  Last entry · {clock(visit.facts.lastEntry)}
+                                  .{" "}
+                                </>
+                              )}
+                              {visit.facts?.setMealMinor !== undefined && (
+                                <>
+                                  Listed set meal · {dest.currency}{" "}
+                                  {(
+                                    visit.facts.setMealMinor /
+                                    10 ** dest.digits
+                                  ).toFixed(dest.digits)}
+                                  .{" "}
+                                </>
+                              )}
+                              {visit.facts?.extraCharge && (
+                                <>
+                                  Check additional charges
+                                  {visit.facts.chargeMinor !== undefined && (
+                                    <>
+                                      {" "}
+                                      including {dest.currency}{" "}
+                                      {(
+                                        visit.facts.chargeMinor /
+                                        10 ** dest.digits
+                                      ).toFixed(dest.digits)}
+                                    </>
+                                  )}
+                                  .{" "}
+                                </>
+                              )}
+                              {visit.facts?.stepFree !== undefined &&
+                                (visit.facts.stepFree
+                                  ? "Step-free entrance listed. "
+                                  : "Step-free access restricted. ")}
+                              {visit.facts?.accessibleToilet !== undefined &&
+                                (visit.facts.accessibleToilet
+                                  ? "Accessible toilet listed. "
+                                  : "No accessible toilet listed. ")}
                               {visit.facts?.wheelchair === true
                                 ? "Wheelchair access listed. Verify the route."
                                 : visit.facts?.wheelchair === false

@@ -110,6 +110,7 @@ Requires verified private sessions and the Mastra runtime. Prototype with synthe
   - [x] Compare [Mastra discovery tools](docs/discovery.md#mastra-discovery-tools) with nearby-first rules on four synthetic scenarios in development.
   - [x] Compare [live agent and rule-based searches](docs/discovery.md#live-agent-comparison) in five cities and check pagination against wider searches in three.
   - [x] Expand Sol to seven bounded discovery tools with group budget guidance and [repeat the live comparison](docs/discovery.md#expanded-tool-comparison).
+  - [x] Read [website text and related HTML pages](docs/discovery.md#website-evidence) for menus, charges, last entry, closures and access. Verify park hours and adult admission in hosted development.
   - [ ] Before real use, validate live per-outing coverage for meal totals, last admission, special closures, accessible routes and variable fares. Tokyo returned insufficient evidence. Unknown prices and unverified firm needs still block approval.
   - [x] Connect room location selection, automatic local currencies, private travel consent and current reply revisions to the [development workflow](docs/discovery.md#dated-rooms).
   - [x] Connect live discovery and round-trip estimates for public test points in [Lagos and London](docs/discovery.md#round-trip-preview).
