@@ -69,17 +69,26 @@ with sync_playwright() as playwright:
         tap("Firm maximum")
         tap("Live music")
         tap("Skip")
-        page.get_by_text("Does this look right?").wait_for()
-        page.wait_for_timeout(400)
+        page.get_by_text("Here’s what I’ve got").wait_for()
+        page.wait_for_timeout(650)
+        assert page.locator(".thread .mine").last.inner_text() == "Skip"
+        assert page.locator(".summary").count() == 1
         capture("Review")
-        page.locator(".row").filter(has_text="Interests").press("Enter")
+        tap("+ Add a need")
+        tap("Cancel edit")
+        assert page.locator(".summary").count() == 1
+        page.get_by_role("button", name="Change Interests",exact=False).press("Enter")
         if width == 320:
             page.set_viewport_size(dict(width=320, height=360))
         field.fill("Food")
         field.press("Enter")
-        page.locator(".row").filter(has_text="Food").wait_for()
+        page.locator(".answer").filter(has_text="Food").wait_for()
         assert "₦10,000 · Firm maximum" in page.locator(".summary").inner_text()
         tap("Confirm private reply")
         page.get_by_text("Nothing was saved", exact=False).wait_for()
+        tap("Review again")
+        assert page.locator(".summary").count() == 1
+        assert "₦10,000 · Firm maximum" in page.locator(".summary").inner_text()
+        assert page.locator(".mine").last.inner_text() == "Food"
         page.close()
     browser.close()

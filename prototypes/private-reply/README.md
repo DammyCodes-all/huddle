@@ -2,6 +2,8 @@
 
 [Budget on phone](Budget-390.png) · [Desktop](Budget-1280.png) · [Review on phone](Review-390.png) · [Desktop](Review-1280.png)
 
+Open the preview with `?review` to jump to a sample recap. Select any answer inside Sol’s message to change it, or add a skipped detail.
+
 Choose **5–9 pm**, tap the microphone, say “ten thousand naira” and tap the send arrow. Correct the text if needed, then send it. Choose **Firm maximum**, **Live music**, then **Skip**. Edit interests and verify the ₦10,000 cap remains. Try a rough target or a flexible budget and compare the follow-up questions.
 
 The microphone records for up to 20 seconds. Only tapping the send arrow while the recording controls are visible sends the clip to the personal preview server. Cancel or leave the tab to discard a recording. Cancel after upload ignores the result. Whisper runs on the preview server and processes audio in memory. The server writes no audio or transcript files. Use synthetic examples. Reload to reset.

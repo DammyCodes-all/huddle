@@ -108,37 +108,52 @@ button:active {
 .chat [hidden] {
   display: none;
 }
-.chat .row {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  gap: 10px;
-  justify-content: space-between;
-  border: none;
-  border-radius: 0;
-  font-size: 16px;
-  padding: 12px 16px;
-}
-.row + .row {
-  border-top: 1px dashed #10134455;
-}
-.row small {
-  display: block;
-  color: #555571;
-  font-weight: 400;
-}
-.row b {
-  color: var(--brand);
-}
 .summary {
+  --bubble: white;
+  position: relative;
+  width: min(96%, 440px);
+  margin: 6px 0 10px;
   border: var(--edge);
-  border-radius: 20px;
-  overflow: hidden;
-  margin: 4px 0;
+  background: var(--bubble);
+  box-shadow: 0 2px var(--ink);
+  border-radius: var(--radius);
+  padding: 18px 18px 8px;
+  transform-origin: bottom left;
 }
-.summary button:focus-visible {
-  outline-offset: -4px;
+.summary h1 {
+  margin-bottom: 8px;
+  font-size: clamp(22px, 5vw, 26px);
+}
+.chat .answer {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  padding: 7px 8px;
+  margin-left: -8px;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.answer span {
+  display: block;
+  font-weight: 400;
+  font-size: 14px;
+}
+.answer strong {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #a5b7ff;
+}
+.chat .answer:hover {
+  background: #edf1ff;
+}
+.chat:has(.summary) .note {
+  min-height: 0;
 }
 .chat .cta {
   width: 100%;
@@ -290,6 +305,7 @@ button:active {
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Keep older messages still when a new turn is appended. */
+  .summary,
   .chat .thread p:not(:first-child) {
     transform-origin: bottom left;
     animation: bubble-pop 480ms ease-in-out;
@@ -327,7 +343,6 @@ button:active {
     transform: scale(0.96);
   }
   .chat .choices button,
-  .summary,
   .recording,
   .chat form {
     animation: enter 0.28s ease-out backwards;

@@ -168,50 +168,90 @@ function answer(value) {
     button("Change amount", () => ask("budget"));
   });
 }
-function review() {
+function review({ initial = false } = {}) {
   reset();
   editing = false;
-  thread.replaceChildren();
-  const title = document.createElement("h1");
-  title.textContent = "Does this look right?";
-  const list = document.createElement("div");
+  const list = document.createElement("section");
   list.className = "summary";
+  const title = document.createElement("h1");
+  title.textContent = "Here’s what I’ve got";
+  list.append(title);
   for (const [key, [label]] of Object.entries(questions)) {
     const row = document.createElement("button");
-    row.className = "row";
-    const detail = document.createElement("span"),
-      heading = document.createElement("small"),
-      edit = document.createElement("b");
-    heading.textContent = label;
-    detail.append(heading, draft[key]);
-    edit.textContent = "Edit";
-    row.append(detail, edit);
+    row.className = "answer";
+    const skipped = draft[key] === "No preference added";
+    const detail = document.createElement("strong");
+    detail.textContent = skipped
+      ? key === "interest"
+        ? "+ Add an interest"
+        : "+ Add a need"
+      : draft[key];
+    row.setAttribute(
+      "aria-label",
+      skipped ? detail.textContent : "Change " + label + ", " + draft[key],
+    );
+    if (!skipped) {
+      const heading = document.createElement("span");
+      heading.textContent = {
+        availability: "Saturday · Lagos time",
+        budget: "Budget including your ride home",
+        interest: "Interests",
+        needs: "Other needs",
+      }[key];
+      row.append(heading);
+    }
+    row.append(detail);
     row.onclick = () => {
       editing = true;
-      thread.replaceChildren();
+      list.remove();
       ask(key);
-      if (draft[key] !== "No preference added" && draft[key] !== "I’m flexible")
+      if (!skipped && draft[key] !== "I’m flexible") {
         input.value =
           key === "budget" ? draft[key].split(" · ")[0] : draft[key];
-      thread.focus();
+        input.oninput();
+      }
+      thread.focus({ preventScroll: true });
     };
     list.append(row);
   }
-  thread.append(title, list);
-  thread.scrollTop = 0;
+  list.append(get("#bubble-tail").content.cloneNode(true));
+  thread.append(list);
+  note.textContent = "Tap an answer to change it before you confirm.";
   button(
     "Confirm private reply",
     () => {
       reset();
       signal.dataset.state = "confirmed";
+      const historyNodes = Array.from(thread.children).filter(
+        (node) => node !== list,
+      );
       thread.replaceChildren();
       message("That’s the end of the preview. Nothing was saved to a room.");
-      button("Review again", review);
-      button("Start over", () => location.reload());
+      button("Review again", () => {
+        thread.replaceChildren(...historyNodes);
+        signal.dataset.state = "reply";
+        review();
+      });
+      button("Start over", () => {
+        if (location.search) history.replaceState(null, "", location.pathname);
+        location.reload();
+      });
       thread.focus();
     },
     true,
   );
+  // Keep the start of a long recap visible on short phones.
+  thread.scrollTo({
+    top:
+      thread.scrollTop +
+      list.getBoundingClientRect().top -
+      thread.getBoundingClientRect().top -
+      10,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+  if (!initial) thread.focus({ preventScroll: true });
 }
 form.onsubmit = (event) => {
   event.preventDefault();
@@ -229,4 +269,22 @@ input.onkeydown = (e) => {
     form.requestSubmit();
   }
 };
-ask("availability");
+if (new URLSearchParams(location.search).has("review")) {
+  draft = {
+    availability: "5–9 pm",
+    budget: "₦10,000 · Firm maximum",
+    interest: "Live music",
+    needs: "No preference added",
+  };
+  message(questions.availability[1]);
+  message(draft.availability, true);
+  message(questions.budget[1]);
+  message("₦10,000", true);
+  message("Is ₦10,000 a firm maximum or a rough target?");
+  message("Firm maximum", true);
+  message(questions.interest[1]);
+  message(draft.interest, true);
+  message(questions.needs[1]);
+  message("Skip", true);
+  queueMicrotask(() => review({ initial: true }));
+} else ask("availability");
