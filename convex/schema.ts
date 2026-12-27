@@ -25,7 +25,8 @@ export const trip = v.object({
   until: v.number(),
   currency: v.string(),
   budgetMinor: v.union(v.number(), v.literal("flexible")),
-  interest: activity,
+  targetMinor: v.optional(v.number()),
+  interest: v.union(activity, v.literal("any")),
   travel: v.union(
     v.null(),
     v.object({

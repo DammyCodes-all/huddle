@@ -6,13 +6,13 @@ Phase 3.3 covers D05, D06 and D15. Use synthetic examples only. The development 
 
 Check the AssemblyAI account for [remaining free credits](https://support.assemblyai.com/articles/5370767329-can-i-sign-up-for-free), paid usage settings, [retention and training preferences](https://www.assemblyai.com/docs/data-retention-and-model-training). Confirm the owner approves those settings and the synthetic test. Do not enable paid usage. Coordinate with the active discovery verification before deploying this branch to shared development.
 
-The Convex action needs `ASSEMBLYAI_API_KEY` and the flag `HUDDLE_VOICE_ENABLED=true`. Keep both on Convex. Leave the flag unset until the checks pass. Remove the flag after the test. The switch blocks forwarding to AssemblyAI. Pressing Send still sends the clip to the Huddle server.
+Configure `ASSEMBLYAI_API_KEY` on Convex only. With the Phase 4.4 backend, a configured key enables transcription by default. Set `HUDDLE_VOICE_ENABLED=true` explicitly to enable it across versions. Set it to `false` to block forwarding. Removing the flag restores the default. Pressing Send still uploads the clip to Huddle.
 
 ## Walkthrough
 
-1. On HTTPS or localhost, open a new undated room and choose Reply privately. In a dated room use an optional detail from review. Date, route and money controls stay structured.
+1. On HTTPS or localhost, open a dated room and choose Reply privately. Tap the microphone in the composer.
 2. Deny microphone access first. Confirm typing and form controls still work. Then allow it and record “Ikeja on Saturday, fifteen thousand naira including my ride home.” Stop within 20 seconds. Try Discard before making a new clip.
-3. Choose Send audio to AssemblyAI. Check the place and amount, make a correction and replace the answer. In the Sol flow, Send to Sol separately shares that text with Cloudflare. Review the structured result before confirming the private reply.
+3. Use the send arrow to request transcription. Check and correct the resulting text, then press Send to answer. Draft with Sol separately shares text with Cloudflare when offered. Check the summary before choosing Confirm reply.
 4. Verify a second guest and host cannot see the audio, draft or private answer. Test on a phone with headphones. Playback starts only on request and reads the question using an available local English voice. Check Stop playback and leaving the tab.
 
 ## Boundaries and evidence

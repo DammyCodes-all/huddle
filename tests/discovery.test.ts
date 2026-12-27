@@ -158,3 +158,15 @@ test("creation requires a real date on or after today in the outing city", () =>
   assert.equal(outingDay("2026-12-25", "Asia/Tokyo", now), null);
   assert.equal(outingDay("2026-12-26", "Asia/Tokyo", now), "2026-12-26");
 });
+
+test("a rough target breaks ties without excluding an over-target outing", () => {
+  const { rank, plan, room } = fixture();
+  room.members.a!.budgetMinor = "flexible";
+  room.members.a!.targetMinor = 1000000;
+  const expensive = plan("a");
+  expensive.journeys.a!.legs[1]!.fare = money(200000);
+  assert.deepEqual(rank(expensive, plan("b")), [
+    { id: "b", costIncomplete: false },
+    { id: "a", costIncomplete: false },
+  ]);
+});

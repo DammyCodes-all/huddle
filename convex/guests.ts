@@ -373,6 +373,10 @@ export const save = mutation({
         trip.from < 0 ||
         trip.until > 1440 ||
         trip.from >= trip.until ||
+        (trip.targetMinor !== undefined &&
+          (trip.budgetMinor !== "flexible" ||
+            !Number.isSafeInteger(trip.targetMinor) ||
+            trip.targetMinor < 0)) ||
         (trip.budgetMinor !== "flexible" &&
           (!Number.isSafeInteger(trip.budgetMinor) || trip.budgetMinor < 0))
       )

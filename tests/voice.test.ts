@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { transcribe } from "../src/server/voice.ts";
+import { transcribe, voiceEnabled } from "../src/server/voice.ts";
 const audio = new Uint8Array([26, 69, 223, 163, ...Array(20).fill(0)]).buffer;
 async function scenario(result: object) {
   const methods: string[] = [];
@@ -53,4 +53,11 @@ test("missing key or invalid audio makes no request", async () => {
     assert.equal(await transcribe(input, "test", request), null);
   assert.equal(await transcribe(audio, "", request), null);
   assert.equal(calls, 0);
+});
+
+test("configured voice defaults on and respects explicit opt-out or invalid switches", () => {
+  assert.equal(voiceEnabled(undefined), true);
+  assert.equal(voiceEnabled("true"), true);
+  for (const value of ["false", "0", "", "tru"])
+    assert.equal(voiceEnabled(value), false);
 });

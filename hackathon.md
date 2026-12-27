@@ -11,16 +11,16 @@
 - **Partner stack:** convex, firecrawl, mastra, assemblyai
 - **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions on local and hosted development deployments
 - **Auth:** room-scoped guest sessions and one-use recovery
-- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, forwarding disabled and live transcription unverified
+- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-27T06:34:54Z
+- **Last updated:** 2026-12-27T15:08:14Z
 
 ## Partner evidence
 
 - **Convex:** local and hosted development queries, atomic mutations and scheduled group progress isolate private replies, rotate guest sessions and bind private journey estimates to the current room revision (`convex/schema.ts`, `convex/guests.ts`, `convex/batches.ts`, `convex/planning.ts`, `src/app/room.tsx`).
 - **Firecrawl:** hosted development verified two public venue text checks and five-city Search responses; the planner uses bounded search and scraping for matching public venue pages and linked HTML menus. Verified hours from the five-city sample came from listings, not scraped pages (`convex/discovery.ts`, `src/server/sourceCheck.ts`, `src/server/venueSite.ts`, `tests/site.test.ts`, `docs/discovery.md`).
 - **Mastra:** server-side workflows validate synthetic Cloudflare drafts and bound retries; the optional discovery agent selects seven bounded tools using anonymous cost and schedule signals. Hosted development probes compare it with deterministic rules; the agent is opt-in and cannot override firm caps or publish plans (`src/server/solTurn.ts`, `src/server/solProbe.ts`, `src/server/researchAgent.ts`, `src/server/itineraries.ts`, `convex/solCheck.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
-- **AssemblyAI:** optional voice transcription adapter is wired to the server action with explicit audio consent, editable review and typed fallback. Provider forwarding defaults off; the browser can still upload a clip to the Huddle server when Send is pressed. Simulated provider and browser checks only; no live transcription, retention or physical-phone verification (`src/server/voice.ts`, `convex/solCheck.ts`, `src/app/voice.tsx`, `tests/voice.test.ts`, `docs/voice.md`).
+- **AssemblyAI:** optional voice transcription adapter is wired to the server action with explicit audio consent, editable review and typed fallback. A configured key enables forwarding unless the switch is off. The browser can still upload a clip to the Huddle server when Send is pressed. Simulated provider and browser checks only; no live transcription, retention or physical-phone verification (`src/server/voice.ts`, `convex/solCheck.ts`, `src/app/voice.tsx`, `tests/voice.test.ts`, `docs/voice.md`).
 
 ## Log
 
@@ -109,3 +109,5 @@ Connected guest check-in, twelve custom avatars, profile edits, one-use device t
 Connected the approved waiting room to live membership, batched counts and personal reply confirmation (`src/app/waiting-room.tsx`, `src/app/room.tsx`). Chromium checked the roster, entry controls and reply form with synthetic members against local Convex. The sample checks covered three viewport widths (`prototypes/waiting-room/review.py`). Planner tests verified that the search indicator clears on release or the next batch after cancellation (`tests/planning.test.ts`).
 
 Unified WhatsApp sharing and Copy invite across the creation postcard, solo waiting room and group invitation dialog (`src/app/share-actions.tsx`). Chromium checked matching message text, the full admission link and manual selection when clipboard access fails (`scripts/check-invitation.py`, `scripts/check-entry.py`). The checks used synthetic rooms and inspected the WhatsApp URL without sending a message.
+
+Integrated the approved private conversation for dated rooms (`src/app/conversation.tsx`). Guests can dictate, edit text, add a need conversationally and confirm a separate summary card. Chromium checked synthetic rooms on local Convex with simulated transcription and Sol responses (`scripts/check-conversation.py`, `scripts/check-entry.py`). Live AssemblyAI access and provider settings remain unverified.

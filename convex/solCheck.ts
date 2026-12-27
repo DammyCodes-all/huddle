@@ -111,7 +111,7 @@ export const suggest = action({
   },
 });
 
-import { transcribe, validClip } from "../src/server/voice.ts";
+import { transcribe, validClip, voiceEnabled } from "../src/server/voice.ts";
 
 export const voice = action({
   args: {
@@ -127,7 +127,7 @@ export const voice = action({
     if (
       !consent ||
       !key ||
-      process.env.HUDDLE_VOICE_ENABLED !== "true" ||
+      !voiceEnabled(process.env.HUDDLE_VOICE_ENABLED) ||
       !validClip(audio)
     )
       return null;

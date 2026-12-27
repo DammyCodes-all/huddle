@@ -1,8 +1,10 @@
 "use client";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { sendIcon } from "./conversation-art";
 import s from "./room.module.css";
 
 export function Voice({
+  compact = false,
   onActive,
   prompt,
   transcribe,
@@ -10,6 +12,7 @@ export function Voice({
   limit,
   disabled,
 }: {
+  compact?: boolean;
   onActive: (active: boolean) => void;
   prompt: string;
   transcribe: (audio: string) => Promise<string | null>;
@@ -23,6 +26,47 @@ export function Voice({
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [speaking, setSpeaking] = useState(false);
+  const sendOnStop = useRef(false);
+  const [seconds, setSeconds] = useState(0);
+  const meter = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!compact || phase !== "recording") return;
+    const stream = recorder.current?.stream;
+    const start = Date.now();
+    const ticker = setInterval(
+      () => setSeconds(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    let context: AudioContext | undefined;
+    let frame = 0;
+    try {
+      if (stream && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        context = new AudioContext();
+        const analyser = context.createAnalyser();
+        context.createMediaStreamSource(stream).connect(analyser);
+        const values = new Uint8Array(analyser.frequencyBinCount);
+        const draw = () => {
+          analyser.getByteFrequencyData(values);
+          meter.current
+            ?.querySelectorAll("i")
+            .forEach(
+              (bar, i) =>
+                (bar.style.transform =
+                  "scaleY(" + (0.1 + values[i * 3]! / 280) + ")"),
+            );
+          frame = requestAnimationFrame(draw);
+        };
+        draw();
+      }
+    } catch {
+      /* The recorder can run without a visual meter. */
+    }
+    return () => {
+      clearInterval(ticker);
+      cancelAnimationFrame(frame);
+      void context?.close().catch(() => {});
+    };
+  }, [compact, phase]);
   const generation = useRef(0);
   const clip = useRef<Blob | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -36,6 +80,7 @@ export function Voice({
   }
   function release() {
     generation.current++;
+    sendOnStop.current = false;
     clearTimeout(timer.current);
     const r = recorder.current;
     recorder.current = null;
@@ -74,6 +119,7 @@ export function Voice({
   async function record() {
     reset();
     const id = generation.current;
+    setSeconds(0);
     setPhase("asking");
     let stream: MediaStream | undefined;
     try {
@@ -102,7 +148,8 @@ export function Voice({
           return;
         }
         clip.current = blob;
-        setPhase("ready");
+        if (sendOnStop.current) void upload();
+        else setPhase("ready");
       };
       r.start();
       timer.current = window.setTimeout(() => {
@@ -132,6 +179,11 @@ export function Voice({
       const result = await transcribe(encoded);
       if (id !== generation.current) return;
       if (!result) throw new Error();
+      if (compact) {
+        apply(result);
+        reset();
+        return;
+      }
       setText(result);
       setPhase("review");
     } catch {
@@ -170,6 +222,81 @@ export function Voice({
     setSpeaking(true);
     engine.speak(line);
   }
+  if (compact)
+    return (
+      <>
+        {!active ? (
+          <button
+            type="button"
+            className="voice"
+            aria-label="Dictate reply"
+            disabled={disabled}
+            onClick={record}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <rect x="8" y="2" width="8" height="13" rx="4" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v4" />
+            </svg>
+          </button>
+        ) : (
+          <>
+            <div className="recording">
+              <button
+                type="button"
+                className="cancel"
+                aria-label="Cancel dictation"
+                onClick={() => reset()}
+              >
+                ×
+              </button>
+              <div className="meter" ref={meter} aria-hidden="true">
+                {Array.from({ length: 24 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </div>
+              <time>0:{String(seconds).padStart(2, "0")}</time>
+              <button
+                type="button"
+                className="send finish"
+                aria-label="Send audio to AssemblyAI"
+                disabled={disabled || !["ready", "recording"].includes(phase)}
+                onClick={() => {
+                  if (phase === "ready") void upload();
+                  else if (recorder.current?.state === "recording") {
+                    sendOnStop.current = true;
+                    recorder.current.stop();
+                  }
+                }}
+              >
+                {sendIcon}
+              </button>
+            </div>
+            <div className="note" role="status">
+              {phase === "asking"
+                ? "Waiting for microphone permission…"
+                : phase === "sending"
+                  ? "Transcribing…"
+                  : (phase === "ready"
+                      ? "Recording stopped. "
+                      : "Listening · 20s max. ") +
+                    "Send shares audio with AssemblyAI, which may retain it. Use synthetic examples only."}
+            </div>
+          </>
+        )}
+        {error && (
+          <div className="voice-error" role="alert">
+            {error}
+          </div>
+        )}
+      </>
+    );
   return (
     <div>
       {phase === "idle" && (

@@ -7,4 +7,5 @@ export const details = v.object({
   dietary: field,
   accessibility: field,
   dealBreakers: field,
+  needs: field,
 });

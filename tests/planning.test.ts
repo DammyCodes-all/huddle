@@ -689,3 +689,35 @@ test("after the deadline a nonresponding host can plan without seeing anyone’s
     second,
   ]);
 });
+
+test("rough targets and needs stay private and cannot coexist with a numeric cap", async () => {
+  const { t, guest, host, read } = await ready();
+  const changed = {
+    ...answer,
+    trip: {
+      ...trip,
+      interest: "any" as const,
+      budgetMinor: "flexible" as const,
+      targetMinor: 2500,
+    },
+    details: { needs: { text: "Quiet table", firm: false } },
+  };
+  for (const invalid of [
+    { budgetMinor: 2700 },
+    { targetMinor: -1 },
+    { targetMinor: 2.5 },
+  ]) {
+    await assert.rejects(
+      t.mutation(api.guests.save, {
+        ...guest,
+        answer: { ...changed, trip: { ...changed.trip, ...invalid } },
+      }),
+    );
+  }
+  await t.mutation(api.guests.save, { ...guest, answer: changed });
+  const resume = ({ roomId, session }: typeof guest) =>
+    t.query(api.guests.resume, { roomId, session });
+  assert.deepEqual((await resume(guest)).answer, changed);
+  for (const payload of [await resume(host), await read()])
+    assert.doesNotMatch(JSON.stringify(payload), /Quiet table|targetMinor/);
+});

@@ -364,13 +364,14 @@ export async function discover(
       Object.values(details ?? {}).some((item) => item?.firm)
     )
       return [];
-    votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
+    if (trip.interest !== "any")
+      votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
   const idea = parseProposal(input.proposal);
   if (idea?.category) {
     votes.clear();
     votes.set(idea.category, 1);
-  } else if (idea) {
+  } else if (idea || !votes.size) {
     // Give each supported category one local search before widening.
     for (const category of [
       "park",
@@ -647,6 +648,7 @@ export async function evaluateListings(
       from: trip.from,
       until: trip.until,
       budgetMinor: trip.budgetMinor,
+      targetMinor: trip.targetMinor,
     };
   }
   const evidence = new Map<string, Venue>(),
@@ -771,7 +773,11 @@ export async function evaluateListings(
         journeys["m" + i] = {
           legs,
           requirementsMet: true,
-          fit: items.some((item) => item.activity === interest) ? 100 : 0,
+          fit:
+            interest === "any" ||
+            items.some((item) => item.activity === interest)
+              ? 100
+              : 0,
         };
       }
       if (Object.keys(journeys).length !== answers.length) continue;
