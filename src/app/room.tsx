@@ -1,5 +1,7 @@
 "use client";
 import { CheckIn, deadlineText } from "./check-in";
+import { Explore } from "./explore";
+import { WelcomeIcon } from "./welcome-icon";
 import { WaitingRoom } from "./waiting-room";
 import "./waiting-room.css";
 import {
@@ -573,6 +575,7 @@ function Room({
   const data = useQuery(api.guests.watch, { roomId, viewer });
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
+  const [exploring, setExploring] = useState(false);
   const [step, setStep] = useState<
     "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
   >("room");
@@ -778,6 +781,16 @@ function Room({
         dest.city
       : undefined;
     const host = me.role === "host" && collecting;
+    const canExplore = editable && !data.searching && !data.reveal;
+    if (exploring && canExplore && dest)
+      return (
+        <Explore
+          destination={dest}
+          date={date!}
+          back={() => setExploring(false)}
+          request={(op, payload) => send(op, { roomId, round, ...payload })}
+        />
+      );
     return (
       <div className="waiting">
         <WaitingRoom
@@ -816,6 +829,16 @@ function Room({
               : undefined
           }
         >
+          {canExplore && dest && (
+            <button
+              className="secondary"
+              disabled={pending}
+              onClick={() => setExploring(true)}
+            >
+              <WelcomeIcon name="pin" />
+              Explore places
+            </button>
+          )}
           {error && <p role="alert">{error}</p>}
           {dest && data.reveal && (
             <div data-arrive="" className="results" aria-live="polite">

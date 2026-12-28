@@ -108,6 +108,7 @@ export async function inspectListing(
   key: string,
   request: typeof fetch,
   checkSite: ReturnType<typeof siteReader>,
+  missingHours?: (url: string) => void,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
   const url = new URL("https://api.geoapify.com/v2/place-details");
@@ -170,7 +171,13 @@ export async function inspectListing(
   );
   if (site === "closed") return null;
   const hours = mapped ?? site?.hours;
-  if (!hours) return null;
+  if (!hours) {
+    if (!rules)
+      missingHours?.(
+        "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
+      );
+    return null;
+  }
   if (site?.hours) {
     hours[0] = Math.max(hours[0], site.hours[0]);
     hours[1] = Math.min(hours[1], site.hours[1]);

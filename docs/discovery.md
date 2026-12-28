@@ -8,6 +8,17 @@ Use synthetic participants and public points in development. Choose a city, coun
 
 The [room job](../convex/planning.ts) binds the destination, round, active roster and private reply revisions together. The [planner](../src/server/itineraries.ts) checks for changes before routing each leg. Editing and confirming a reply cancels pending work and removes previous results in a batch. The server checks again when releasing the result. The shared snapshot holds only public option summaries, a possible missing-cost warning and expiry for up to 15 minutes. Private replies persist separately. No provider payload or route is saved.
 
+### Explore places
+
+In a dated waiting room, hosts and guests can open **Explore places** below the reply controls before or after replying. Back to room leaves the confirmed reply unchanged. Browse uses only the outing destination, date and explicit shared idea. It never asks for private interests, origins or travel permission. The group planner runs separately. Saves and suggestions do not change ranking or count as votes.
+
+- Open rooms look for a mix of restaurants, parks, cinemas, museums and cafés within 5 km. A recognised idea selects its category within 10 km. Try “Beach day”, “Bowling”, “Arcade”, “Gallery”, “Water park”, “Theme park”, “Zoo”, “Aquarium”, “Mini golf”, “Escape room” or “Mall”. Use “Beach at” followed by the exact listing name for a specific beach. These are explicit phrases, with aliases in [the parser](../src/server/proposal.ts). A title on the open path stays a title.
+- [Browse](../src/server/browse.ts) checks at most nine details and returns at most six public cards. It uses Geoapify and optional Firecrawl checks in Convex. Hours are local to the outing and clipped to the proposed activity window. Missing hours can leave an unverified lead for browsing only. Missing prices cannot pass a firm limit. Transport and feasibility checks happen during matching.
+- Each round has a short-lived list. Checks expire after 15 minutes. Private saves and anonymous suggestions keep only the public name, activity and OpenStreetMap link. A save belongs to a verified member in one round. The Room tab publishes suggestions on 15-second boundaries, without author or submission time. Small groups may still infer who suggested a place.
+- Development allows eight fresh browse runs per UTC day across rooms with a 15-second cooldown and one minute between attempts per room. Empty results, provider outages and missing keys never substitute sample venues. Reopen Saved or Room for previously kept links. The board closes during matching, on a frozen roster or while results are displayed.
+
+Run `python scripts/check-explore.py` with a fresh anonymous local Convex on port 3210 and a production Next build on port 3101. The script creates a synthetic room and appends sample cards to its local round. Never run it against hosted data.
+
 ### Specific proposals · D12
 
 **Plan something for us** uses the title only for display. Existing rooms use this behaviour too. **I have something in mind** also uses the title to narrow the search. Changing that proposal invalidates any search in progress.
@@ -16,7 +27,7 @@ The [proposal parser](../src/server/proposal.ts) recognises a short list of acti
 
 Meal and movie-night labels use provisional local time windows. Breakfast runs 06:00–11:00, brunch 10:00–14:00, lunch 12:00–16:00, dinner 17:00–midnight and movie night 18:00–midnight. The whole visit must fit inside that window, venue hours and everyone’s private availability, including time for the journey home. Usual price, route and accessibility checks still apply.
 
-Venue names are matched locally against nearby public listings. A name alone can search all five categories within the existing six-search limit. The planner never sends the typed title as a provider query. It may use a matching public listing’s name for its usual website checks. A missing listing, unsupported phrase or infeasible proposal gives the same generic coverage gap. This search cannot establish whether a specific film is showing or a venue allows picnics. [Planner tests](../tests/planning.test.ts) simulate listings and travel.
+Venue names are matched locally against nearby public listings. A name alone can search the five original categories within the existing six-search limit. The planner never sends the typed title as a provider query. It may use a matching public listing’s name for its usual website checks. A missing listing, unsupported phrase or infeasible proposal gives the same generic coverage gap. This search cannot establish whether a specific film is showing or a venue allows picnics. [Planner tests](../tests/planning.test.ts) simulate listings and travel.
 
 ### Search and itinerary checks
 

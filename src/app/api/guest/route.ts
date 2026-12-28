@@ -209,6 +209,29 @@ export async function POST(request: NextRequest) {
           }),
           { headers },
         );
+      case "browse":
+      case "places":
+      case "placeChange": {
+        if (!Number.isSafeInteger(round)) return fail(400);
+        const input = { ...auth, round };
+        if (op === "placeChange") {
+          if (
+            typeof data.url !== "string" ||
+            data.url.length > 180 ||
+            !["save", "remove", "share"].includes(data.action)
+          )
+            return fail(400);
+          await db.mutation(api.explore.change, {
+            ...input,
+            url: data.url,
+            action: data.action,
+          });
+        }
+        if (op === "browse") await db.mutation(api.explore.start, input);
+        return NextResponse.json(await db.query(api.explore.read, input), {
+          headers,
+        });
+      }
       case "plan":
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(api.planning.request, { ...auth, round });

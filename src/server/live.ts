@@ -4,6 +4,18 @@ import { location, point, type Location, type Point } from "./location.ts";
 const agent =
   "HuddleDevelopment/0.1 (https://github.com/DammyCodes-all/huddle)";
 const category = {
+  beach: "beach",
+  bowling: "entertainment.bowling_alley",
+  arcade: "entertainment.amusement_arcade",
+  gallery: "entertainment.culture.gallery",
+  waterpark: "entertainment.water_park",
+  themepark: "entertainment.theme_park",
+  zoo: "entertainment.zoo",
+  aquarium: "entertainment.aquarium",
+  golf: "entertainment.miniature_golf",
+  escape: "entertainment.escape_game",
+  mall: "commercial.shopping_mall",
+
   museum: "entertainment.museum",
   park: "leisure.park",
   restaurant: "catering.restaurant",
