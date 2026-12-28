@@ -28,9 +28,8 @@ test("Sol writes shared card copy from public briefs alone and preserves decisio
     point: { lat: 6.4315, lon: 3.4819 },
     about: undefined,
   };
-  const beachCopy = "How about a walk along the sandy shore together?";
-  const galleryCopy =
-    "I’d start with the textiles and compare favourite paintings.";
+  const beachCopy = "Here you can walk along the sandy shore together.";
+  const galleryCopy = "This gallery showcases Nigerian paintings and textiles.";
   let calls = 0;
   await writeVenueCopy(
     [venue, gallery],
@@ -63,6 +62,9 @@ test("Unsupported claims, wrong venues and model failures leave usable venue cop
     ["Try the bowling games here with your group."],
     ["Visit https://example.org for sandy shore tickets."],
     ["I’d walk along the shore.", "An extra line."],
+    ["I’d start with a walk along the sandy shore."],
+    ["How about a walk along the sandy shore?"],
+    ["We can sit by the water together."],
   ]) {
     const venue = place();
     await writeVenueCopy([venue], "explore", env, 5000, async () =>
@@ -102,4 +104,19 @@ test("A slow writing request is cancelled before a pending publication", async (
   );
   assert.equal(cancelled, true);
   assert.deepEqual(venue, place());
+});
+
+test("cached recommendations fall back to venue descriptions", () => {
+  for (const about of [
+    "I’d start with the paintings.",
+    "My pick is the beach.",
+    "How about a walk?",
+    "Let's stroll along the shore.",
+  ]) {
+    const venue = { ...place(), about };
+    assert.equal(
+      describeVenue(venue),
+      describeVenue({ ...venue, about: undefined }),
+    );
+  }
 });
