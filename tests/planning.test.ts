@@ -251,13 +251,25 @@ test("check private windows against slower estimates and refuse unsupported cons
       [() => measure(12), () => measure(21)],
       now,
     );
-  assert.deepEqual(await evaluate(), [option]);
+  assert.deepEqual(await evaluate(), [
+    {
+      ...option,
+      activity: listing.activity,
+      point: { lat: listing.lat, lon: listing.lon },
+    },
+  ]);
   input.proposal = "Picnic at Test Park West";
   assert.deepEqual(await evaluate(), []);
   input.proposal = "Coffee at Test Park";
   assert.deepEqual(await evaluate(), []);
   input.proposal = " TEST  Park ";
-  assert.deepEqual(await evaluate(), [option]);
+  assert.deepEqual(await evaluate(), [
+    {
+      ...option,
+      activity: listing.activity,
+      point: { lat: listing.lat, lon: listing.lon },
+    },
+  ]);
   input.proposal = "Picnic";
   listing.free = false;
   assert.deepEqual(await evaluate(), []);
@@ -365,7 +377,12 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     );
   };
   const search = () => discover(input, env, async () => true, request);
-  assert.deepEqual(await search(), [option]);
+  const mapped = {
+    ...option,
+    activity: "park",
+    point: { lat: poi.lat, lon: poi.lon },
+  };
+  assert.deepEqual(await search(), [mapped]);
   assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
@@ -395,7 +412,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     return request(url, init);
   };
   assert.deepEqual(await discover(input, env, async () => true, check), [
-    option,
+    mapped,
   ]);
   input.proposal = "Picnic at Test Park West";
   assert.deepEqual(await discover(input, env, async () => true, check), []);
@@ -414,7 +431,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     return request(url, init);
   };
   assert.deepEqual(await discover(input, env, async () => true, byName), [
-    option,
+    mapped,
   ]);
   assert.ok(categories.has("entertainment.cinema"));
   assert.ok(categories.has("leisure.park"));
@@ -476,6 +493,10 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   const results = await search();
   assert.equal(results.length, 1);
   const result = results[0]!;
+  assert.deepEqual(
+    [result, ...result.onward!].map((v) => v.point),
+    venues.map(({ lat, lon }) => ({ lat, lon })),
+  );
   assert.deepEqual(
     [result.start, ...result.onward!.map((s) => s.start)],
     [615, 690, 765],
