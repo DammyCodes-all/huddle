@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { models } from "./benchmark.ts";
-import { describeVenue } from "../venue-copy.ts";
+import { describeVenue, isVenueDescription } from "../venue-copy.ts";
 
 type Venue = Parameters<typeof describeVenue>[0];
 const response = z.object({
@@ -13,7 +13,7 @@ const words = (s: string) => s.toLowerCase().match(/[a-z]+/g) ?? [];
 // Extra vocabulary is for conversational phrasing, never new amenities or facts.
 const phrasing = new Set(
   words(
-    `I'd let's here's my pick idea for you your group friends everyone each other all of us together this one how about could try go take spend some time with a an the then and or on at by in to from through here around along over out as what which would who favourite choose picking compare comparing picks piece pieces notes see find explore browse enjoy wander walk share swap catch up chat talk gets their eye catches first most whose want why bring start end make it that looks like before after if fancy something you're into day little spot visit get is are can we do think love`,
+    `here's for you your group friends everyone each other all of together this one can could try go take spend some time with a an the then and or on at by in to from through here around along over out as which choose compare see find explore browse enjoy wander walk share catch up chat talk their eye first before after it that also day spot visit get is are offers features brings showcases focuses includes has gives space place where serves`,
   ),
 );
 
@@ -21,7 +21,8 @@ function accept(line: string, source: string) {
   const terms = words(line);
   const evidence = new Set(words(source));
   return (
-    /^[A-Z][a-zA-Z ’',-]+[.?!]$/.test(line) &&
+    isVenueDescription(line) &&
+    /^[A-Z][a-zA-Z ’',-]+\.$/.test(line) &&
     terms.length >= 5 &&
     terms.length <= 24 &&
     terms.every((t) => evidence.has(t) || phrasing.has(t)) &&
@@ -71,7 +72,7 @@ export async function writeVenueCopy(
           messages: [
             {
               role: "system",
-              content: `You are Sol, the warm, playful friend helping a group plan a day out. Write one short English sentence per venue for the ${mode === "match" ? "group recommendation" : "explore"} cards. ${mode === "match" ? "Give a personal suggestion for what to do together. The app adds the timing." : "Invite friends to picture what they could do here."} Sound like a friend sharing an idea. Vary openings. No ad copy, slang, emoji or generic praise. Keep a concrete detail from each brief and stay close to its vocabulary. Never add names, amenities, fees, hours, travel, access or promises. Example: "How about picking a favourite painting each and comparing notes?" Return only a JSON array of strings in the input order. One sentence of 8 to 18 words per string.`,
+              content: `You are Sol, a warm local guide. Write one English sentence of 8 to 18 words per venue for the ${mode === "match" ? "matched places" : "explore"} cards. Describe what the place is known for or what visitors can do there. Lead with the venue or the visitor, for example "This gallery showcases Nigerian paintings and textiles." or "Here you can walk along the shore or sit by the water." Vary the openings. Use a statement ending in a period. No first person, questions, commands, opinions, sales language or emoji. Keep a concrete detail from each brief and use its vocabulary. Never add names, amenities, fees, hours, travel, access, timing or promises. Return only a JSON array of strings in input order.`,
             },
             { role: "user", content: JSON.stringify(briefs) },
           ],
