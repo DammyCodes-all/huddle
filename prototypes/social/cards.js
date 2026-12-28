@@ -1,0 +1,121 @@
+// Generic public copy only. Never read a room or a guest record here.
+const cards = [
+  [
+    "home",
+    "Landing page",
+    "Outside,",
+    "together.",
+    "#fff4da",
+    "#092bd5",
+    "Plan a day out with Huddle",
+    "Find something your friends can enjoy together.",
+    "Let’s get everyone outside!",
+  ],
+  [
+    "invite",
+    "Outing invite",
+    "You’re",
+    "invited!",
+    "#092bd5",
+    "#ffd514",
+    "You’re invited to a Huddle",
+    "Open your invitation to see the plan and reply privately.",
+    "Come along! Here’s your invitation.",
+  ],
+  [
+    "room",
+    "Room invite",
+    "Let’s make",
+    "plans.",
+    "#ffd514",
+    "#092bd5",
+    "Join a Huddle",
+    "Tell Sol what works for you and plan a day out together.",
+    "Let’s plan a day out! Join my Huddle and tell Sol what works for you.",
+  ],
+  [
+    "explore",
+    "Explore",
+    "Where",
+    "to next?",
+    "#b4f3df",
+    "#092bd5",
+    "Explore with Huddle",
+    "Find a place to go with your friends.",
+    "See anything you like?",
+  ],
+  [
+    "vote",
+    "Voting",
+    "Cast your",
+    "vote.",
+    "#ffc8ce",
+    "#092bd5",
+    "Vote in Huddle",
+    "Open the room to compare options and vote privately.",
+    "Which one works for you?",
+  ],
+  [
+    "plan",
+    "Confirmed plan",
+    "It’s a",
+    "plan!",
+    "#b7dcff",
+    "#092bd5",
+    "Your plan on Huddle",
+    "Check the latest itinerary before heading out.",
+    "Here’s the plan. See you there!",
+  ],
+  [
+    "rsvp",
+    "RSVP",
+    "Can you",
+    "make it?",
+    "#fff4da",
+    "#092bd5",
+    "Reply on Huddle",
+    "Check the plan and let Huddle know if you can come.",
+    "Let us know if you can make it.",
+  ],
+  [
+    "album",
+    "Album",
+    "Our day",
+    "out.",
+    "#432899",
+    "#ffd514",
+    "A Huddle album",
+    "Open the shared album to revisit the day.",
+    "Look back at our day out!",
+  ],
+];
+const art = {
+  home: `<div class="horizon"></div><img class="walk" src="/brand/sol-welcome@2x.png"><img class="pop" src="/brand/activity-cinema.svg"><img class="game" src="/brand/activity-games.svg">`,
+  invite: `<div class="mail"><svg viewBox="0 0 500 520"><path fill="#ff593c" d="M24 247 224 83Q250 60 277 83L476 247V470Q476 499 447 499H53Q24 499 24 470Z"/><path fill="#dd3623" d="M24 247 251 413 476 247"/><rect x="62" y="111" width="376" height="335" rx="22" fill="#fff6dc"/><image x="107" y="61" width="286" height="286" href="/brand/sol.svg"/><path fill="#ff8164" d="M24 247 241 396H268L476 247V470Q476 499 447 499H53Q24 499 24 470Z"/><path fill="#ff5034" d="M35 488 213 350Q250 322 287 350L465 488Q458 499 447 499H53Q43 499 35 488Z"/><path stroke="#ffb588" stroke-width="9" d="M58 314v56m0 26v9"/><circle cx="250" cy="387" r="55" fill="#ffd514"/><path fill="#f23824" stroke-width="6" d="M250 414Q203 383 225 366Q238 357 250 372Q263 357 275 366Q297 383 250 414Z"/></svg></div>`,
+  room: `<svg viewBox="0 0 500 520" class="talk"><path fill="#092bd5" d="M44 135Q44 60 128 60H389Q460 60 460 134V225Q460 301 386 301H265L158 373L172 301H124Q44 301 44 225Z"/><g fill="white" stroke="none"><circle cx="196" cy="153" r="18"/><circle cx="260" cy="153" r="18"/><circle cx="324" cy="153" r="18"/></g><path fill="#fffaf0" d="M28 298Q28 224 98 224H367Q434 224 434 300V380Q434 451 359 451H328L340 507L248 451H98Q28 451 28 377Z"/><image href="/brand/sol.svg" width="260" height="260" x="94" y="201"/></svg>`,
+  explore: `<div class="maplines"></div><img class="explorer" src="/brand/sol-exploring@2x.png"><img class="littlepin" src="/brand/pin-sol.svg">`,
+  vote: `<svg viewBox="0 0 500 520" class="ballot"><path fill="#89aeff" d="M28 305 98 201H408L470 305Z"/><path stroke-width="23" d="M121 252H386"/><path fill="#fffaf0" d="M157 247 112 65 347 15 396 247Z"/><path fill="none" stroke="#092bd5" stroke-width="31" d="M194 143 242 175 305 84"/><rect x="28" y="305" width="442" height="190" fill="#092bd5" rx="21"/><image href="/brand/sol.svg" width="205" height="205" x="150" y="297"/></svg>`,
+  plan: `<div class="cal"><div class="binding"></div><img src="/brand/sol-celebrating@2x.png"></div>`,
+  rsvp: `<img class="wave" src="/brand/sol-listening@2x.png"><span class="yes">✓</span>`,
+  album: `<div class="photo back"><img src="/illustrations/lagos-768.webp"></div><div class="photo front"><div><img src="/brand/sol-welcome@2x.png"></div></div><div class="tape"></div><div class="heart">♥</div>`,
+};
+function poster(c, square = false) {
+  const [id, label, top, bottom, bg, accent] = c;
+  const dark = ["invite", "album"].includes(id);
+  return `<article class="poster ${id} ${square ? "square" : ""}" style="--bg:${bg};--accent:${accent};--fg:${dark ? "#fff6e5" : "#101344"}"><div class="wash"></div><div class="copy"><img src="/brand/wordmark${dark ? "-light" : ""}.svg"><h1>${top}<br><em>${bottom}</em></h1><svg viewBox="0 0 450 50"><path d="M9 35Q182 -2 430 16Q218 12 105 44" fill="none" stroke="${dark ? "#ff8164" : "#f23824"}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="object">${art[id]}<svg class="sprinkles" viewBox="0 0 600 600">${[
+    [55, 125, -35],
+    [473, 39, 24],
+    [565, 312, 78],
+    [51, 443, 34],
+    [505, 522, -41],
+    [122, 46, 12],
+    [549, 149, 48],
+    [101, 549, -68],
+    [382, 562, 31],
+  ]
+    .map(
+      ([x, y, r], i) =>
+        `<path transform="translate(${x} ${y}) rotate(${r})" d="${i % 3 ? "M0 0v26" : "M0 0q22 6 6 20t8 20"}" stroke="${["#ff583c", dark ? "#aeffeb" : "#092bd5", dark ? "#ffd514" : "#101344"][i % 3]}" stroke-width="14" stroke-linecap="round" fill="none"/>`,
+    )
+    .join("")}</svg></div></article>`;
+}

@@ -1,6 +1,7 @@
 """Run with local Convex and production Next on port 3101. Synthetic rooms only."""
 from datetime import datetime, timezone, timedelta
 import os
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
 
 base = "http://127.0.0.1:3101/"
@@ -43,7 +44,9 @@ with sync_playwright() as pw:
     network.send("Network.emulateNetworkConditions", dict(
         offline=False, latency=100, downloadThroughput=192000, uploadThroughput=64000))
     guest.set_default_timeout(20000)
-    guest.goto(link)
+    shared_link = parse_qs(urlsplit(share).query)["text"][0].splitlines()[-1]
+    assert shared_link == link.replace("/#room=", "/share/room#room=")
+    guest.goto(shared_link)
     guest.get_by_label("Your name").fill("Ada")
     guest.emulate_media(reduced_motion="no-preference")
     press(guest, "See all")
@@ -67,7 +70,7 @@ with sync_playwright() as pw:
     press(host, "Invite friends")
     assert host.get_by_role("link",name="Share on WhatsApp").get_attribute("href") == share
     press(host, "Copy invite")
-    assert host.get_by_label("Copy the message and link").input_value().endswith("\n\n"+link)
+    assert host.get_by_label("Copy the message and link").input_value().endswith("\n\n"+shared_link)
     host.keyboard.press("Escape")
     press(host, "Room controls")
     press(host, "Set time")

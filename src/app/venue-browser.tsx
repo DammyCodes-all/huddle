@@ -28,7 +28,7 @@ type Props = {
 function hasPhoto(venue: Pin) {
   return galleryProfile(venue)?.name === "Nike Art Gallery";
 }
-function Thumbnail({ venue }: { venue: Venue }) {
+export function Thumbnail({ venue }: { venue: Pin }) {
   const [failed, setFailed] = useState(false);
   const photo = hasPhoto(venue) && !failed;
   return (

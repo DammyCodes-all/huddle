@@ -80,7 +80,9 @@ Use animated markers, smooth transitions and venue cards with photos. Reveal opt
 
 ## D14 · Reveal the plan and confirm attendance
 
-Glide to the chosen destination and open a shareable invitation. Include a title, photos, date, time, meeting point, itinerary, estimated activity costs, directions and a calendar action. Ask each friend privately if they will attend. Share the current plan through one WhatsApp link. If the group changes it, ask everyone to confirm again.
+Glide to the chosen destination and open a shareable invitation. Include a title, photos, date, time, meeting point, estimated activity costs, directions and a calendar action. Ask each friend privately if they will attend. Share the current plan through one WhatsApp link. If the group changes it, ask everyone to confirm again.
+
+The approved invitation summarizes the meeting and time window. It omits a separate itinerary because the number and type of stops vary. Use a Google Calendar draft or download a calendar file.
 
 Forwarded links show a generic preview. Only verified room members can see exact meeting details. New guests need admission before viewing them.
 

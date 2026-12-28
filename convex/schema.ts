@@ -145,7 +145,28 @@ export const decision = v.object({
   choices: v.array(v.number()),
   closes: v.number(),
 });
+export const attendance = v.union(
+  v.literal("Going"),
+  v.literal("Maybe"),
+  v.literal("Can’t make it"),
+);
 export default defineSchema({
+  planReplies: defineTable({
+    memberId: v.id("members"),
+    round: v.number(),
+    cost: v.optional(privateCost),
+    reply: v.optional(attendance),
+  }).index("by_member_round", ["memberId", "round"]),
+  admissions: defineTable({
+    roomId: v.id("rooms"),
+    round: v.number(),
+    name: v.string(),
+    hash: v.string(),
+    expires: v.number(),
+    approved: v.boolean(),
+  })
+    .index("by_room", ["roomId"])
+    .index("by_hash", ["hash"]),
   decisions: defineTable({
     roomId: v.id("rooms"),
     round: v.number(),

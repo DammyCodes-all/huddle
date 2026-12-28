@@ -33,7 +33,7 @@ type Props = {
   error: string;
   readCosts: () => Promise<Costs>;
 };
-function money(dest: Destination, minor: number) {
+export function money(dest: Destination, minor: number) {
   return new Intl.NumberFormat("en-NG", {
     style: "currency",
     currency: dest.currency,

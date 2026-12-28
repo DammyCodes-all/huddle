@@ -1,5 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { ConfirmedPlan } from "../../confirmed-plan";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { Explore } from "../../explore";
 import { GroupMatch } from "../../group-match";
 import "../../waiting-room.css";
@@ -36,6 +38,31 @@ export default function MapSample({ view }: { view?: string }) {
   const back = () => setScreen(undefined);
   if (!now) return null;
   const expires = now + 900000;
+  if (screen === "confirmed")
+    return (
+      <ConfirmedPlan
+        me={{
+          role: "host",
+          roomId: "sample000000000000" as Id<"rooms">,
+          round: 1,
+        }}
+        title="Gallery day"
+        late={false}
+        connected
+        bell={null}
+        panel={null}
+        dest={destination}
+        winner={{
+          ...places[0]!,
+          start: 720,
+          duration: 60,
+          costIncomplete: false,
+          facts: { admissionMinor: 0 },
+        }}
+        requests={[]}
+        send={samplePlan}
+      />
+    );
   if (screen === "explore")
     return (
       <Explore
@@ -148,4 +175,10 @@ export default function MapSample({ view }: { view?: string }) {
       </main>
     </div>
   );
+}
+
+async function samplePlan<T>() {
+  return {
+    cost: { travelMinor: 100000, admissionMinor: 0, estimated: true },
+  } as T;
 }

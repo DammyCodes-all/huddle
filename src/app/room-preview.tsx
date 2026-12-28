@@ -5,7 +5,7 @@ import type { Location } from "../server/location";
 import { WelcomeIcon } from "./welcome-icon";
 import w from "./welcome.module.css";
 
-function CalendarSticker({ day }: { day: string }) {
+export function CalendarSticker({ day }: { day: string }) {
   return (
     <svg
       className={w.sticker}

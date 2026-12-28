@@ -1,4 +1,5 @@
 "use client";
+import { isRoomPath, sharePath } from "../social";
 import { CheckIn, deadlineText } from "./check-in";
 import { Explore } from "./explore";
 import { WelcomeIcon } from "./welcome-icon";
@@ -30,6 +31,7 @@ import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
 import { Chat, useUpdates, appendHistory } from "./room-updates";
+import { ConfirmedPlan, Admission } from "./confirmed-plan";
 import { GroupMatch } from "./group-match";
 import { FindArea } from "./outing";
 import type { Location } from "../server/location";
@@ -74,7 +76,13 @@ function fromHash(hash: string): Invite | null {
   return match ? { roomId: match[1] as Id<"rooms">, invite: match[2] } : null;
 }
 function invitation({ roomId, invite }: Invite) {
-  return location.origin + "/#room=" + roomId + (invite ? "." + invite : "");
+  return (
+    location.origin +
+    sharePath("room") +
+    "#room=" +
+    roomId +
+    (invite ? "." + invite : "")
+  );
 }
 class RequestError extends Error {
   status: number;
@@ -161,7 +169,8 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         .then((m) => {
           if (current) {
             setMe(m);
-            if (m.role === "guest") open("returning");
+            if (m.role === "guest" && m.phase !== "confirmed")
+              open("returning");
           }
         })
         .catch((e) => {
@@ -209,9 +218,17 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
           const value = String(form.get("link")).trim();
           const url = URL.canParse(value) ? new URL(value) : null;
           link =
-            url && url.origin === location.origin && url.pathname === "/"
+            url && url.origin === location.origin && isRoomPath(url.pathname)
               ? fromHash(url.hash)
               : null;
+          if (
+            link &&
+            url &&
+            [sharePath("plan"), sharePath("invite")].includes(url.pathname)
+          ) {
+            location.assign(url.href);
+            return;
+          }
           if (!link?.invite)
             return setError("Paste the full room invitation from your friend.");
         }
@@ -273,6 +290,15 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         }}
       />
     );
+  if (
+    !me &&
+    !loading &&
+    join &&
+    invite &&
+    !invite.invite &&
+    [sharePath("plan"), sharePath("invite")].includes(location.pathname)
+  )
+    return <Admission roomId={invite.roomId} send={send} />;
   if (!me && !loading && join)
     return (
       <CheckIn
@@ -504,6 +530,24 @@ function Room({
     !!data && data.round !== me.round,
   );
   const [exploring, setExploring] = useState(false);
+  // Copying the browser URL should preview the shared activity. Never put a
+  // guest's response, private chat or invitation key in a request path.
+  const stage = data?.decision?.current.stage;
+  const activity =
+    stage === "confirmed"
+      ? "plan"
+      : stage === "vote" || stage === "runoff"
+        ? "vote"
+        : exploring
+          ? "explore"
+          : "room";
+  useEffect(() => {
+    if (!data || !fromHash(location.hash)) return;
+    const path = sharePath(activity);
+    const hash = activity === "plan" ? "#room=" + roomId : location.hash;
+    if (location.pathname !== path || location.hash !== hash)
+      history.replaceState(null, "", path + hash);
+  }, [activity, !!data, roomId]);
   const [step, setStep] = useState<
     "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
   >("room");
@@ -655,27 +699,22 @@ function Room({
         </main>
       </div>
     );
-  if (
-    data.decision?.winner &&
-    (!data.reveal || data.reveal.expires <= Date.now())
-  ) {
-    const winner = data.decision.winner;
+  if (data.decision?.winner && dest)
     return (
-      <div className="waiting">
-        <main>
-          <section>
-            <h2>The group chose</h2>
-            <h3>
-              {[winner, ...(winner.onward ?? [])]
-                .map((o) => o.name)
-                .join(" → ")}
-            </h3>
-            <p>Your attendance is still up to you.</p>
-          </section>
-        </main>
-      </div>
+      <ConfirmedPlan
+        key={roomId + me.round}
+        me={me}
+        dest={dest}
+        winner={data.decision.winner}
+        title={data.title}
+        late={!data.decision.eligible}
+        requests={data.requests}
+        connected={isWebSocketConnected}
+        send={send}
+        bell={updates.bell}
+        panel={updates.panel}
+      />
     );
-  }
   const round = me.round;
   const collecting = data.phase === "collecting" && round === data.round;
   const editable = collecting && !data.frozenCount;

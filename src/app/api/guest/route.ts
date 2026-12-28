@@ -104,7 +104,13 @@ export async function POST(request: NextRequest) {
       return fail(400);
     const roomId = data.roomId as Id<"rooms">;
     const session = request.cookies.get(cookieName(roomId))?.value;
-    if (session && (op === "recover" || op === "join")) {
+    if (
+      session &&
+      (op === "recover" ||
+        op === "join" ||
+        op === "claimEntry" ||
+        op === "requestEntry")
+    ) {
       // A valid membership must never be silently overwritten on a shared device.
       try {
         await db.query(guests.shared, { roomId, session });
@@ -133,6 +139,29 @@ export async function POST(request: NextRequest) {
           avatar: data.avatar,
         }),
       );
+    }
+    const admissionCookie = cookieName(roomId) + "-request";
+    if (op === "requestEntry") {
+      if (typeof name !== "string") return fail(400);
+      const { token, code } = await db.mutation(guests.requestEntry, {
+        roomId,
+        name,
+      });
+      const response = NextResponse.json({ code }, { headers });
+      response.cookies.set(admissionCookie, token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+        maxAge: 600,
+      });
+      return response;
+    }
+    if (op === "claimEntry") {
+      const token = request.cookies.get(admissionCookie)?.value;
+      if (!token) return fail(403);
+      const result = await db.mutation(guests.claimEntry, { roomId, token });
+      return result ? setSession(result) : NextResponse.json(null, { headers });
     }
     if (!session) return fail(403);
     const auth = { roomId, session };
@@ -232,6 +261,36 @@ export async function POST(request: NextRequest) {
           headers,
         });
       }
+      case "admit":
+        if (typeof data.id !== "string" || typeof data.allow !== "boolean")
+          return fail(400);
+        await db.mutation(guests.admit, {
+          ...auth,
+          id: data.id as Id<"admissions">,
+          allow: data.allow,
+        });
+        break;
+      case "myPlan":
+      case "revise":
+      case "rsvp":
+        if (!Number.isSafeInteger(round)) return fail(400);
+        if (op === "myPlan")
+          return NextResponse.json(
+            await db.query(api.decisions.myPlan, { ...auth, round }),
+            { headers },
+          );
+        if (op === "revise")
+          await db.mutation(api.decisions.revise, { ...auth, round });
+        else {
+          if (!["Going", "Maybe", "Can’t make it"].includes(data.reply))
+            return fail(400);
+          await db.mutation(api.decisions.rsvp, {
+            ...auth,
+            round,
+            reply: data.reply,
+          });
+        }
+        break;
       case "startDecision":
         if (![round, data.expires, data.minutes].every(Number.isSafeInteger))
           return fail(400);
