@@ -19,6 +19,14 @@ In a dated waiting room, hosts and guests can open **Explore places** below the 
 
 Run `python scripts/check-explore.py` with a fresh anonymous local Convex on port 3210 and a production Next build on port 3101. The script creates a synthetic room and appends sample cards to its local round. Never run it against hosted data.
 
+### Group matching
+
+After entry closes and confirmed replies are ready, the host can choose **Find a plan**. The existing shortlist checks all legs including the trip home, rejects missing evidence for firm limits, then ranks the remaining options. The first result is Best Match. Each alternative keeps its original index for the separate personal costs request.
+
+When exactly two distinct choices have equivalent cost coverage and at least four replies, a shorter maximum round trip can support an explanation. The server also checks whether the average increases. Only a fixed comparison label travels with the first choice in the ordinary 15-second batch. Other cases use a factual schedule or cost explanation. Personal times, limits, scores and rejection reasons stay out of the shared result.
+
+An empty result can mean a coverage gap or no feasible plan. The room gives the same explanation for both. Only the host can retry after the cooldown, and members can review their own replies while edits remain open. Changing a confirmed reply invalidates the earlier result.
+
 ### Specific proposals · D12
 
 **Plan something for us** uses the title only for display. Existing rooms use this behaviour too. **I have something in mind** also uses the title to narrow the search. Changing that proposal invalidates any search in progress.

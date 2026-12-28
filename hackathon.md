@@ -115,3 +115,5 @@ Integrated the approved private conversation for dated rooms (`src/app/conversat
 ### 2026-12-28 - working tree
 
 Connected waiting-room discovery to a Convex job, private bookmarks and anonymous room suggestions (`src/app/explore.tsx`, `convex/explore.ts`, `src/server/browse.ts`). Tested membership, expiry, proposal categories and missing evidence with synthetic data (`tests/explore.test.ts`). Chromium exercised the built app with local Convex and sample beach listings at five viewport widths (`scripts/check-explore.py`). Live provider coverage and physical phones remain unverified.
+
+Connected the group result and recovery views to the existing batched Convex snapshot (`src/app/group-match.tsx`, `src/app/room.tsx`). Added bounded travel comparisons to the ranked pair (`src/server/discovery.ts`, `src/server/itineraries.ts`). A local two-session Chromium check reached the empty result, checked host-only retry and opened a private reply. The [matching harness](prototypes/matching/) exercised ranked synthetic results, alternatives and separate cost dialogs with simulated cost responses. Live matching and physical devices remain unverified.

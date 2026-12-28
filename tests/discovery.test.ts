@@ -9,6 +9,7 @@ import {
 } from "../src/server/location.ts";
 import {
   shortlist,
+  travelComparison,
   type Group,
   type Plan,
   type Venue,
@@ -169,4 +170,20 @@ test("a rough target breaks ties without excluding an over-target outing", () =>
     { id: "b", costIncomplete: false },
     { id: "a", costIncomplete: false },
   ]);
+});
+
+test("explain only a genuine travel advantage for larger groups", () => {
+  const { plan } = fixture();
+  const fast = plan("b", [40, 28, 28, 28, 28, 28]),
+    slow = plan("a");
+  assert.equal(travelComparison(fast, slow), "tradeoff");
+  assert.equal(travelComparison(slow, fast), undefined);
+  assert.equal(travelComparison(fast, fast), undefined);
+  assert.equal(
+    travelComparison(plan("c", [20, 20, 20, 20, 20, 20]), slow),
+    "shorter",
+  );
+  for (const p of [fast, slow])
+    for (const key of ["d", "e", "f"]) delete p.journeys[key];
+  assert.equal(travelComparison(fast, slow), undefined);
 });

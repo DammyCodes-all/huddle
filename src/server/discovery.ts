@@ -205,3 +205,19 @@ export function shortlist(
     .slice(0, 3)
     .map(({ id, missing }) => ({ id, costIncomplete: missing }));
 }
+
+// Only compare the two published choices. Suppress comparisons in small rooms.
+// Never send journey times, identities, budget pressure or rejected candidates.
+export function travelComparison(winner: Plan, alternative: Plan) {
+  const totals = (plan: Plan) =>
+    Object.values(plan.journeys).map((person) =>
+      person.legs.reduce((sum, leg) => sum + leg.minutes, 0),
+    );
+  const a = totals(winner),
+    b = totals(alternative);
+  if (a.length < 4 || a.length !== b.length || Math.max(...a) >= Math.max(...b))
+    return;
+  const sum = (values: number[]) =>
+    values.reduce((total, value) => total + value, 0);
+  return sum(a) > sum(b) ? ("tradeoff" as const) : ("shorter" as const);
+}
