@@ -2,24 +2,27 @@ import type { Category } from "./server/live.ts";
 
 // Keep suggestions about what friends can do distinct from verified amenities.
 const ideas: Record<Category, string> = {
-  restaurant: "I’d order a few dishes to share so everyone gets a taste.",
-  cafe: "How about catching up over coffee here?",
+  restaurant: "Here you can share a meal and catch up around the table.",
+  cafe: "You can meet here for coffee and a chat.",
   museum:
-    "Explore the exhibits together and compare the stories that caught your attention.",
-  park: "How about a walk in the park and a catch-up along the way?",
-  cinema: "Pick a film together and save time to debate the ending.",
-  beach: "How about a walk along the shore and a catch-up by the water?",
-  gallery: "Which artwork would each of you take home if you could?",
-  bowling: "Split into teams for a few frames of bowling.",
-  zoo: "Explore the animal exhibits together at your own pace.",
+    "You can explore the exhibits at your own pace or walk through them together.",
+  park: "The park gives you space to walk together or find a spot to sit and talk.",
+  cinema: "Here you can catch a film together and compare notes afterwards.",
+  beach: "You can walk along the shore or sit by the water with friends.",
+  gallery:
+    "Here you can browse the artwork and spend time with the pieces that catch your eye.",
+  bowling: "You can bowl a few frames together or split into teams.",
+  zoo: "You can explore the animal exhibits at your own pace.",
   themepark:
-    "Pick a few attractions together and decide which one to try first.",
-  waterpark: "Spend some time in the water with friends.",
-  arcade: "Take turns choosing games and see who sets the high score.",
-  mall: "Browse the shops together and see what catches your eye.",
-  escape: "Team up to solve clues and find a way out before time runs out.",
-  golf: "Challenge your friends to a round of mini golf.",
-  aquarium: "Explore the aquatic exhibits and see what you can spot together.",
+    "You can explore the park’s attractions together and take turns picking the next one.",
+  waterpark: "You can splash around and play in the water with friends.",
+  arcade: "You can try different arcade games and compete for the high score.",
+  mall: "You can browse the shops together or split up and meet again afterwards.",
+  escape:
+    "You’ll work together to solve clues and find a way out before time runs out.",
+  golf: "You can play a round of mini golf and compare scores as you go.",
+  aquarium:
+    "Here you can get a closer look at aquatic life as you explore the exhibits.",
 };
 
 type Place = {
@@ -36,15 +39,14 @@ const galleries = [
     lon: 3.4819,
     area: "Lekki",
     about:
-      "I’d start with the Nigerian textiles, then see which paintings catch your eye.",
+      "This gallery showcases Nigerian paintings, textiles and sculptures across several floors.",
   },
   {
     name: "Red Door Gallery",
     lat: 6.424313,
     lon: 3.423566,
     area: "Victoria Island",
-    about:
-      "How about picking a favourite piece of contemporary African art each?",
+    about: "This Victoria Island gallery showcases contemporary African art.",
   },
   {
     name: "Terra Kulture Gallery",
@@ -52,14 +54,15 @@ const galleries = [
     lon: 3.426812,
     area: "Victoria Island",
     about:
-      "Explore Nigerian art in a cultural centre that also brings together theatre and food.",
+      "This cultural centre brings Nigerian art, theatre and food together under one roof.",
   },
   {
     name: "TCA Gallery",
     lat: 6.440188,
     lon: 3.434826,
     area: "Victoria Island",
-    about: "How about a gallery stop near Five Cowries Creek?",
+    about:
+      "Here you can browse artwork on Victoria Island, near Five Cowries Creek.",
   },
 ];
 
@@ -73,10 +76,22 @@ export function galleryProfile({ name, point }: Place) {
   );
 }
 
+// Older room snapshots can still contain first-person suggestions.
+export function isVenueDescription(line: string) {
+  return (
+    line.endsWith(".") &&
+    !/\b(i|me|my|mine|we|us|our|ours|let['’]s)\b|^(how about|why not|what if|my pick)\b|[?!]/i.test(
+      line,
+    )
+  );
+}
+
 export function describeVenue(place: Place) {
   const category = place.activity ?? (place.beach ? "beach" : undefined);
   return (
-    place.about ??
+    (place.about && isVenueDescription(place.about)
+      ? place.about
+      : undefined) ??
     galleryProfile(place)?.about ??
     (category ? ideas[category] : undefined)
   );
@@ -113,20 +128,20 @@ export function listingDescription(
         ? cuisines.get(tags.cuisine.trim().toLowerCase())
         : undefined;
     if (cuisine)
-      return `Get together over ${cuisine} food${tags.outdoor_seating === "yes" ? " at a table outside" : ""}.`;
+      return `You can enjoy ${cuisine} food${tags.outdoor_seating === "yes" ? " at a table outside" : ""}.`;
     if (tags.outdoor_seating === "yes")
       return activity === "cafe"
-        ? "Catch up over coffee at an outdoor table."
-        : "Sit outside and share a meal with friends.";
+        ? "This café has outdoor tables where you can sit and chat over coffee."
+        : "You can sit outside and share a meal with friends.";
   }
   if (activity === "museum") {
     if (tags.museum === "art")
-      return "Explore the art collection and compare your favourite pieces.";
+      return "Here you can explore the museum’s art collection.";
     if (tags.museum === "history")
-      return "Step back in time through the museum’s history exhibits.";
+      return "This museum focuses on history, with exhibits you can explore together.";
     if (tags.museum === "science")
-      return "Explore the science exhibits and see what surprises you.";
+      return "You can explore science exhibits at your own pace here.";
   }
   if (activity === "beach" && tags.surface === "sand")
-    return "Stroll along the sandy shore or sit by the water together.";
+    return "Here you can stroll along the sandy shore or sit by the water.";
 }
