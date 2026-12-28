@@ -12,12 +12,19 @@ import { verify } from "./guests.ts";
 import { reply, destination, recommendation, privateCost } from "./schema.ts";
 
 const runArgs = { id: v.id("searches"), revision: v.string() };
-async function participants(ctx: QueryCtx, roomId: Id<"rooms">, round: number) {
+export async function participants(
+  ctx: QueryCtx,
+  roomId: Id<"rooms">,
+  round: number,
+  deciding = false,
+) {
   const room = await ctx.db.get(roomId);
   if (
     !room?.destination ||
     room.entryOpen ||
-    room.phase !== "collecting" ||
+    (deciding
+      ? !["planning", "confirmed"].includes(room.phase)
+      : room.phase !== "collecting") ||
     room.round !== round
   )
     return null;
@@ -242,7 +249,11 @@ export const mine = query({
   },
   returns: v.union(v.null(), v.array(privateCost)),
   handler: async (ctx, args) => {
-    const { member, room } = await verify(ctx, args);
+    const { member, room } = await verify(ctx, {
+      roomId: args.roomId,
+      session: args.session,
+    });
+    if (room.round !== args.round) return null;
     const run = await ctx.db
       .query("searches")
       .withIndex("by_room", (q) => q.eq("roomId", args.roomId))
@@ -255,7 +266,12 @@ export const mine = query({
       args.expires <= Date.now()
     )
       return null;
-    const current = await participants(ctx, args.roomId, args.round);
+    const current = await participants(
+      ctx,
+      args.roomId,
+      args.round,
+      room.phase !== "collecting",
+    );
     if (current?.revision !== run.revision) return null;
     const members = (
       await ctx.db

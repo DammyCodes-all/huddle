@@ -132,7 +132,33 @@ export const listing = v.object({
   price: v.optional(v.number()),
   meal: v.boolean(),
 });
+export const stage = v.union(
+  v.literal("review"),
+  v.literal("vote"),
+  v.literal("runoff"),
+  v.literal("wheel"),
+  v.literal("confirmed"),
+);
+export const decision = v.object({
+  stage,
+  version: v.number(),
+  choices: v.array(v.number()),
+  closes: v.number(),
+});
 export default defineSchema({
+  decisions: defineTable({
+    roomId: v.id("rooms"),
+    round: v.number(),
+    current: decision,
+    expires: v.number(),
+    duration: v.number(),
+    roster: v.array(v.id("members")),
+    options: v.array(recommendation),
+    // Record participation separately from aggregate counts. Never store voter-choice pairs.
+    submitted: v.array(v.id("members")),
+    counts: v.array(v.number()),
+    reviewed: v.optional(v.array(v.number())),
+  }).index("by_room_round", ["roomId", "round"]),
   explorations: defineTable({
     roomId: v.id("rooms"),
     round: v.number(),

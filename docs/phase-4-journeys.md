@@ -99,15 +99,22 @@ Celebrate the group decision once. Show title, photos, local date and time, meet
 
 Use the [responsive checks](design.md#responsive-design) across widths. Inspect the same scenario as host, member and outsider. Include a two-person room, a full room and a thirteenth visitor. Repeat with another currency and time zone. Keep physical phone and live provider evidence separate from mock reviews.
 
+## Phase 4.8 implementation
+
+The [decision sheet](../src/app/decision.tsx) opens over the match from the bottom on phones and alongside it on desktop. Review the plan or private costs before choosing. A host starts with the current Best Match. [Convex](../convex/decisions.ts) locks the eligible group and accepts one private answer per stage. Let’s adjust opens the guest’s Sol thread. Saved check-ins and subsequent adjustments stay in session storage for that room and guest in this tab. The adjustment text stays on the device. Optional dictation requires consent to send audio for transcription. The client can identify a named alternative, an earlier or later start, or a lower known private total. Only an optional option index goes with the change request. Aggregate preferences rank unreviewed, verified alternatives, with the original order breaking ties. Other requests advance the review without specifying a preference. No stage changes a limit or invents a new plan. A single rejected option reopens suggestions.
+
+[Room updates](../src/app/room-updates.tsx) reflect the current decision while the room is open. The waiting room, countdown and map use the same shared phase. The inbox lists transitions seen during this visit and starts with the current phase on reload. There are no background notifications.
+
+The host chooses a one-, two- or five-minute vote. Runoff and wheel consent each have one minute. The original 15-minute match expiry bounds the entire decision. Expired unconfirmed matches require fresh suggestions. A full round advances on the next 15-second boundary. A confirmed outcome survives expiry. Individual attendance belongs to 4.9.
+
 ## Implementation gaps
 
 | Existing foundation | Work to plan before promising the flow |
 | --- | --- |
 | [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Roster changes and late admission after confirmation |
 | [Room UI](../src/app/room.tsx) and [voice](voice.md) | Bring Sol’s original draft flow and dated trip fields together without assuming Lagos time or naira. Live voice checks remain deferred |
-| [Planning request](../convex/planning.ts) | Carry the frozen respondent set into voting and start a new round on reopening |
 | [Discovery](discovery.md) | Separate personal saves from published suggestions, verify provider coverage and keep map and list equivalent |
-| [Room schema](../convex/schema.ts) and [decision rules](decisions.md) | Implement agreement rounds, voting, ties, versioned invitation and private RSVP transitions server-side before enabling them in the UI |
+| [Room schema](../convex/schema.ts) and [decision rules](decisions.md) | Add the versioned invitation and private RSVP to the confirmed result |
 
 ## Agreed first-release decisions
 

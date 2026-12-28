@@ -9,7 +9,13 @@ import {
 } from "./_generated/server.js";
 import type { Doc, Id } from "./_generated/dataModel.js";
 import currencies, { type Countries } from "country-to-currency";
-import { reply, destination, reveal } from "./schema.ts";
+import {
+  reply,
+  destination,
+  reveal,
+  decision,
+  recommendation,
+} from "./schema.ts";
 import { publicProgress } from "./progress.ts";
 
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -266,6 +272,14 @@ export const watch = query({
       avatars: v.array(v.number()),
       deadline: v.optional(v.number()),
       frozenCount: v.optional(v.number()),
+      decision: v.optional(
+        v.object({
+          current: decision,
+          eligible: v.boolean(),
+          submitted: v.boolean(),
+          winner: v.optional(recommendation),
+        }),
+      ),
     }),
   ),
   handler: async (ctx, { roomId, viewer }) => {
@@ -283,6 +297,15 @@ export const watch = query({
       .query("members")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .take(12);
+    const vote =
+      room.phase === "collecting"
+        ? null
+        : await ctx.db
+            .query("decisions")
+            .withIndex("by_room_round", (q) =>
+              q.eq("roomId", roomId).eq("round", room.round),
+            )
+            .unique();
     const roster = members
       .filter((m) => m.active)
       .map((m) => ({ name: m.name, avatar: m.avatar ?? 0 }))
@@ -292,6 +315,18 @@ export const watch = query({
     return {
       ...(await readSnapshot(ctx, room)),
       title: room.title ?? "Our day out",
+      ...(vote
+        ? {
+            decision: {
+              current: vote.current,
+              eligible: room.respondents?.includes(member._id) ?? false,
+              submitted: vote.submitted.includes(member._id),
+              ...(vote.current.stage === "confirmed"
+                ? { winner: vote.options[vote.current.choices[0]!]! }
+                : {}),
+            },
+          }
+        : {}),
       names: roster.map((m) => m.name),
       avatars: roster.map((m) => m.avatar),
       ...(room.deadline ? { deadline: room.deadline } : {}),
@@ -301,6 +336,42 @@ export const watch = query({
 });
 // Compare-and-swap before inference and before releasing a private draft.
 // No model response can write a confirmed reply or a shared snapshot.
+async function verifyTurn(
+  ctx: QueryCtx,
+  args: {
+    session: string;
+    roomId: Id<"rooms">;
+    round: number;
+    voice?: boolean;
+  },
+) {
+  const auth = await verify(ctx, {
+    roomId: args.roomId,
+    session: args.session,
+  });
+  const { room, member } = auth;
+  if (room.round !== args.round) deny();
+  if (room.phase === "collecting" && !room.respondents) return auth;
+  if (
+    !args.voice ||
+    room.phase !== "planning" ||
+    !room.respondents?.includes(member._id)
+  )
+    deny();
+  const d = await ctx.db
+    .query("decisions")
+    .withIndex("by_room_round", (q) =>
+      q.eq("roomId", args.roomId).eq("round", room.round),
+    )
+    .unique();
+  if (
+    d?.current.stage !== "review" ||
+    d.submitted.includes(member._id) ||
+    d.current.closes <= Date.now()
+  )
+    deny();
+  return auth;
+}
 export const beginTurn = internalMutation({
   args: {
     ...access,
@@ -309,8 +380,7 @@ export const beginTurn = internalMutation({
   },
   returns: v.union(v.null(), v.string()),
   handler: async (ctx, args) => {
-    const { credential, room } = await verify(ctx, args);
-    if (room.respondents) deny();
+    const { credential } = await verifyTurn(ctx, args);
     if (
       args.voice &&
       credential.lastVoice !== undefined &&
@@ -341,10 +411,10 @@ export const beginTurn = internalMutation({
   },
 });
 export const finishTurn = internalMutation({
-  args: { ...access, id: v.string() },
+  args: { ...access, id: v.string(), voice: v.optional(v.boolean()) },
   returns: v.boolean(),
   handler: async (ctx, args) => {
-    const { credential } = await verify(ctx, args);
+    const { credential } = await verifyTurn(ctx, args);
     const pending = credential.pendingTurn;
     if (!pending || pending.round !== args.round || pending.id !== args.id)
       return false;

@@ -7,6 +7,7 @@ import "./venue-browser.css";
 export type Venue = Pin & { url: string; meta: string };
 type Props = {
   title: string;
+  bell?: ReactNode;
   date: string;
   back: () => void;
   tabs?: ReactNode;
@@ -80,6 +81,7 @@ export function Directions({ venue }: { venue: Pin }) {
 const heights = ["low", "middle", "high"] as const;
 export function VenueBrowser({
   title,
+  bell,
   date,
   back,
   tabs,
@@ -187,6 +189,7 @@ export function VenueBrowser({
             <h1 title={title}>{title}</h1>
             <span>{date}</span>
           </div>
+          {bell}
           {mapped && (
             <div className="views">
               <button

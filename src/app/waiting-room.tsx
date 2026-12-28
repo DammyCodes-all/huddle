@@ -59,6 +59,9 @@ function Lock() {
 }
 
 type Props = {
+  bell?: ReactNode;
+  decision?: import("./decision").Controls["decision"];
+  remaining?: string;
   name: string;
   avatar: number;
   host: boolean;
@@ -85,6 +88,9 @@ type Props = {
   children?: ReactNode;
 };
 export function WaitingRoom({
+  bell,
+  decision,
+  remaining,
   name,
   avatar,
   host,
@@ -110,6 +116,19 @@ export function WaitingRoom({
   onControls,
   children,
 }: Props) {
+  const vote =
+    decision?.current.stage === "vote" || decision?.current.stage === "runoff";
+  const done = !!decision?.winner,
+    waiting = decision?.submitted;
+  const status = done
+    ? "Group choice"
+    : waiting
+      ? "Response saved"
+      : vote
+        ? "Voting is open"
+        : decision?.current.stage === "wheel"
+          ? "Another tie"
+          : "Plan ready";
   const total = roster.length;
   const allReady = total > 1 && ready === total;
   const stage = searching
@@ -145,6 +164,7 @@ export function WaitingRoom({
         <a href="/">
           <img src="/brand/peekaboo.svg" alt="Huddle" />
         </a>
+        {bell}
         <button className="account" onClick={onProfile}>
           <Avatar id={avatar} />
           <bdi>{name}</bdi> <Icon name="edit" />
@@ -152,27 +172,70 @@ export function WaitingRoom({
       </header>
       <main>
         <aside>
-          <SolPose key={pose} pose={pose} width="254" height="254" />
+          <SolPose
+            key={pose}
+            pose={
+              done
+                ? "celebrating"
+                : waiting
+                  ? "waiting"
+                  : decision
+                    ? "exploring"
+                    : pose
+            }
+            width="254"
+            height="254"
+          />
           <h1 ref={heading} tabIndex={-1}>
-            {result ? "Search " : frozen && !searching ? "Replies " : lead}
+            {done
+              ? "Plan "
+              : waiting
+                ? "Hang "
+                : vote
+                  ? "Time to "
+                  : decision
+                    ? "Take a "
+                    : result
+                      ? "Search "
+                      : frozen && !searching
+                        ? "Replies "
+                        : lead}
             <em>
-              {result ? "complete." : frozen && !searching ? "locked." : end}
+              {done
+                ? "chosen!"
+                : waiting
+                  ? "tight."
+                  : vote
+                    ? "vote!"
+                    : decision
+                      ? "look."
+                      : result
+                        ? "complete."
+                        : frozen && !searching
+                          ? "locked."
+                          : end}
             </em>
           </h1>
           <p>
-            {result
-              ? "See what Sol found for your group."
-              : frozen && !searching
-                ? "Only confirmed replies are included in this round."
-                : stage === 0 && !canInvite
-                  ? "You can reply while you wait for your friends."
-                  : stage === 3
-                    ? !host
-                      ? "The host can ask Sol to find a plan for the group."
-                      : closed
-                        ? "Entry is closed. Ask Sol to find a plan for everyone."
-                        : description
-                    : description}
+            {done
+              ? "See the group’s choice. Attendance is still up to you."
+              : waiting
+                ? "This room will update when the group is ready."
+                : vote && decision?.eligible
+                  ? "Pick your favourite on the map or abstain."
+                  : result
+                    ? "See what Sol found for your group."
+                    : frozen && !searching
+                      ? "Only confirmed replies are included in this round."
+                      : stage === 0 && !canInvite
+                        ? "You can reply while you wait for your friends."
+                        : stage === 3
+                          ? !host
+                            ? "The host can ask Sol to find a plan for the group."
+                            : closed
+                              ? "Entry is closed. Ask Sol to find a plan for everyone."
+                              : description
+                          : description}
           </p>
         </aside>
         <section data-arrive="">
@@ -180,13 +243,15 @@ export function WaitingRoom({
             <span className="tag">
               {!connected
                 ? "Reconnecting…"
-                : searching
-                  ? "Planning"
-                  : closed
-                    ? "Entry closed"
-                    : total === 12
-                      ? "Room full"
-                      : "Room open"}
+                : decision
+                  ? status
+                  : searching
+                    ? "Planning"
+                    : closed
+                      ? "Entry closed"
+                      : total === 12
+                        ? "Room full"
+                        : "Room open"}
             </span>
             {host && (
               <button className="text" onClick={onControls}>
@@ -254,43 +319,56 @@ export function WaitingRoom({
               <b>Just you for now</b>
             )}
           </div>
-          <div className="summary" aria-live="polite">
-            <div className="line">
-              <strong key={searching ? "searching" : ready + "-" + total}>
-                {searching
-                  ? "Looking for options"
-                  : stage === 0
-                    ? "Waiting for friends"
-                    : frozen
-                      ? "Planning with " + frozen + " replies"
-                      : ready === undefined
-                        ? "Waiting for replies"
-                        : ready + " of " + total + " ready"}
-              </strong>
+          {decision ? (
+            <div className="summary" role="status">
+              <strong>{vote ? "Voting closes in " + remaining : status}</strong>
+              <p>
+                {vote
+                  ? "One private vote each. No live totals."
+                  : done
+                    ? "The chosen plan is on the map."
+                    : "Individual replies stay private."}
+              </p>
+            </div>
+          ) : (
+            <div className="summary" aria-live="polite">
+              <div className="line">
+                <strong key={searching ? "searching" : ready + "-" + total}>
+                  {searching
+                    ? "Looking for options"
+                    : stage === 0
+                      ? "Waiting for friends"
+                      : frozen
+                        ? "Planning with " + frozen + " replies"
+                        : ready === undefined
+                          ? "Waiting for replies"
+                          : ready + " of " + total + " ready"}
+                </strong>
+                {searching && (
+                  <div className="dots">
+                    <i />
+                    <i />
+                    <i />
+                  </div>
+                )}
+              </div>
+              {total > 1 && !searching && !frozen && ready !== undefined && (
+                <progress
+                  aria-label="Confirmed replies"
+                  value={ready}
+                  max={total}
+                />
+              )}
               {searching && (
-                <div className="dots">
-                  <i />
-                  <i />
-                  <i />
-                </div>
+                <p>Results will appear here when the search finishes.</p>
+              )}
+              {stage === 0 && <p>You can reply before anyone else joins.</p>}
+              {stage === 3 && !frozen && (
+                <p>Everyone has replied. Attendance comes later.</p>
               )}
             </div>
-            {total > 1 && !searching && !frozen && ready !== undefined && (
-              <progress
-                aria-label="Confirmed replies"
-                value={ready}
-                max={total}
-              />
-            )}
-            {searching && (
-              <p>Results will appear here when the search finishes.</p>
-            )}
-            {stage === 0 && <p>You can reply before anyone else joins.</p>}
-            {stage === 3 && !frozen && (
-              <p>Everyone has replied. Attendance comes later.</p>
-            )}
-          </div>
-          {saved && (
+          )}
+          {saved && !decision && (
             <p className="receipt">
               <Lock />
               Your private reply is saved.

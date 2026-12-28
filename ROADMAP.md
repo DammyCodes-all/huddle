@@ -158,10 +158,11 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
   - [x] [Rank feasible plans](src/server/itineraries.ts), publish [safe comparisons](src/server/discovery.ts) in the [existing batch](convex/planWorker.ts) and handle [no verified result](src/app/group-match.tsx). [Ranking tests](tests/discovery.test.ts) and [browser checks](prototypes/matching/) use synthetic data.
 - [x] **4.7 · Map and recommendations**
   - [x] Connect [Explore and matched plans](src/app/venue-browser.tsx) to [public venue pins](src/app/venue-map.tsx) and a list. Preserve the planner’s ranked options and show Best Match first. [Browser checks](scripts/check-map.py) cover map failure, private costs and multiple stops using sample data. [Planning tests](tests/planning.test.ts) verify public stop coordinates without personal routes. Live provider coverage remains in 3.2.
-- [ ] **4.8 · Adjustments and voting**
-  - [ ] Keep late replies out of a frozen decision. Start a new round if reopened before confirmation.
-  - [ ] Test explicit unanimity, two private adjustment rounds, membership changes and anonymous ballots.
-  - [ ] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes.
+- [x] **4.8 · Adjustments and voting**
+  - [x] Integrate the reviewed map, [plan and private costs](src/app/plan.tsx), [Sol adjustment thread and room updates](src/app/room-updates.tsx).
+  - [x] Keep late replies out of a [frozen decision](convex/decisions.ts). Start a new round if reopened before confirmation.
+  - [x] Test explicit unanimity, two [private adjustment rounds](src/app/decision.tsx), membership changes and anonymous ballots.
+  - [x] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes. See [regression tests](tests/planning.test.ts) and [timing rules](docs/phase-4-journeys.md#phase-48-implementation).
 - [ ] **4.9 · Reveal and invitation**
   - [ ] Keep link previews generic and verify room access before showing exact meeting details.
   - [ ] Share the current itinerary, directions and calendar action through one stable link.

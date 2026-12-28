@@ -137,7 +137,11 @@ export const voice = action({
     });
     if (!id) return null;
     const text = await transcribe(audio, key);
-    return (await ctx.runMutation(internal.guests.finishTurn, { ...auth, id }))
+    return (await ctx.runMutation(internal.guests.finishTurn, {
+      ...auth,
+      id,
+      voice: true,
+    }))
       ? text
       : null;
   },

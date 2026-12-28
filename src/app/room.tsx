@@ -29,6 +29,7 @@ import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
+import { Chat, useUpdates, appendHistory } from "./room-updates";
 import { GroupMatch } from "./group-match";
 import { FindArea } from "./outing";
 import type { Location } from "../server/location";
@@ -96,6 +97,8 @@ async function send<T>(op: string, data: object): Promise<T> {
 }
 function errorMessage(error: unknown) {
   if (error instanceof RequestError) {
+    if (error.status === 412)
+      return "This decision changed. Check the latest round before responding.";
     if (error.status === 429)
       return "Search is cooling down or today’s development limit was reached. Try again later.";
     if (error.status === 403)
@@ -492,6 +495,14 @@ function Room({
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
   const [hiddenResult, hideResult] = useState<number>();
+  const [adjust, setAdjust] = useState<{ index: number; version: number }>();
+  const historyKey = "huddle:sol:" + roomId + ":" + viewer.slice(-16);
+  const updates = useUpdates(
+    () => hideResult(undefined),
+    data?.decision,
+    data?.reveal?.options.length ? data.reveal.expires : undefined,
+    !!data && data.round !== me.round,
+  );
   const [exploring, setExploring] = useState(false);
   const [step, setStep] = useState<
     "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
@@ -625,6 +636,46 @@ function Room({
         {isWebSocketConnected ? "Opening the room…" : "Connecting to Huddle…"}
       </p>
     );
+  if (data.round !== me.round)
+    return (
+      <div className="waiting">
+        <main>
+          <section>
+            {updates.bell}
+            {updates.panel}
+            <h2>Suggestions are open again</h2>
+            <p>
+              Everyone gets a fresh reply. Check your limits and include your
+              ride home.
+            </p>
+            <button className="primary" onClick={() => location.reload()}>
+              Join the new round
+            </button>
+          </section>
+        </main>
+      </div>
+    );
+  if (
+    data.decision?.winner &&
+    (!data.reveal || data.reveal.expires <= Date.now())
+  ) {
+    const winner = data.decision.winner;
+    return (
+      <div className="waiting">
+        <main>
+          <section>
+            <h2>The group chose</h2>
+            <h3>
+              {[winner, ...(winner.onward ?? [])]
+                .map((o) => o.name)
+                .join(" → ")}
+            </h3>
+            <p>Your attendance is still up to you.</p>
+          </section>
+        </main>
+      </div>
+    );
+  }
   const round = me.round;
   const collecting = data.phase === "collecting" && round === data.round;
   const editable = collecting && !data.frozenCount;
@@ -682,7 +733,7 @@ function Room({
         setMessage("");
       });
   }
-  if (step === "room") {
+  if (step === "room" || data.decision) {
     const invite =
       data.entryOpen && me.invite && data.names.length < 12
         ? invitation(me)
@@ -707,26 +758,107 @@ function Room({
         : undefined;
     if (
       dest &&
-      collecting &&
+      (collecting || data.decision) &&
       data.reveal &&
       data.reveal.expires !== hiddenResult
     ) {
       const result = data.reveal;
+      const decision = data.decision;
+      if (
+        adjust &&
+        decision?.current.stage === "review" &&
+        decision.current.version === adjust.version &&
+        !decision.submitted &&
+        decision.eligible
+      ) {
+        const first = decision.current.choices[0]!;
+        return (
+          <Chat
+            historyKey={historyKey}
+            name={result.options[first]!.name}
+            suggestion={
+              adjust.index === first
+                ? ""
+                : "Could we try " +
+                  result.options[adjust.index]!.name +
+                  " instead?"
+            }
+            cancel={() => setAdjust(undefined)}
+            blocked={pending || !isWebSocketConnected}
+            error={error}
+            transcribe={transcribe}
+            confirm={(text) =>
+              perform(async () => {
+                const options = result.options;
+                let preferred = options.findIndex((o) =>
+                  text.toLowerCase().includes(o.name.toLowerCase()),
+                );
+                if (preferred < 0 && /later|earlier/i.test(text)) {
+                  const direction = /later/i.test(text) ? 1 : -1;
+                  preferred = options.findIndex(
+                    (o) => (o.start - options[first]!.start) * direction > 0,
+                  );
+                } else if (
+                  preferred < 0 &&
+                  /cheap|cost|budget|fare|price/i.test(text)
+                ) {
+                  const prices = await send<
+                    FunctionReturnType<typeof api.planning.mine>
+                  >("myCosts", { roomId, round, expires: result.expires });
+                  const totals = prices?.map((c) =>
+                    c.travelMinor === null || c.admissionMinor === null
+                      ? Infinity
+                      : c.travelMinor + c.admissionMinor,
+                  );
+                  if (totals && Math.min(...totals) < totals[first]!)
+                    preferred = totals.indexOf(Math.min(...totals));
+                }
+                await send("respond", {
+                  roomId,
+                  round,
+                  version: adjust.version,
+                  choice: null,
+                  ...(preferred >= 0 && preferred !== first
+                    ? { preferred }
+                    : {}),
+                });
+                setAdjust(undefined);
+              })
+            }
+          />
+        );
+      }
       return (
-        <GroupMatch
-          title={data.title}
-          key={result.expires}
-          result={result}
-          dest={dest}
-          back={() => hideResult(result.expires)}
-          retry={plan}
-          review={editable ? startReply : undefined}
-          blocked={pending || !isWebSocketConnected}
-          error={isWebSocketConnected ? error : "Reconnecting…"}
-          readCosts={() =>
-            send("myCosts", { roomId, round, expires: result.expires })
-          }
-        />
+        <>
+          {updates.panel}
+          <GroupMatch
+            title={data.title}
+            key={result.expires + "-" + (data.decision?.current.version ?? 0)}
+            controls={{
+              host: me.role === "host",
+              decision: data.decision,
+              bell: updates.bell,
+              adjust: (index) => {
+                updates.clear();
+                setAdjust({ index, version: decision!.current.version });
+              },
+              act: (op, payload) =>
+                perform(async () => {
+                  await send(op, { roomId, round, ...payload });
+                }),
+            }}
+            result={result}
+            dest={dest}
+            back={() => hideResult(result.expires)}
+            retry={plan}
+            review={editable ? startReply : undefined}
+            blocked={pending || !isWebSocketConnected}
+            error={isWebSocketConnected ? error : "Reconnecting…"}
+            readCosts={() =>
+              send("myCosts", { roomId, round, expires: result.expires })
+            }
+          />
+        </>
       );
     }
     const canExplore = editable && !data.searching && !data.reveal;
@@ -740,8 +872,12 @@ function Room({
         />
       );
     return (
-      <div className="waiting">
+      <div className="waiting decision-room">
+        {updates.panel}
         <WaitingRoom
+          bell={updates.bell}
+          decision={data.decision}
+          remaining={updates.remaining}
           title={data.title}
           date={date}
           name={me.name}
@@ -781,9 +917,35 @@ function Room({
             </button>
           )}
           {error && <p role="alert">{error}</p>}
+          {me.role === "host" && data.frozenCount && !data.decision?.winner && (
+            <button
+              className="secondary"
+              disabled={pending || !isWebSocketConnected}
+              onClick={() => {
+                if (confirm("Open entry and ask everyone to reply again?"))
+                  void perform(async () => {
+                    await send("reopen", {
+                      roomId,
+                      round,
+                      version: data.decision?.current.version ?? 0,
+                    });
+                  });
+              }}
+            >
+              Start a new round
+            </button>
+          )}
           {dest && data.reveal && (
             <button className="primary" onClick={() => hideResult(undefined)}>
-              View search result
+              {data.decision?.winner
+                ? "See group choice"
+                : updates.voting &&
+                    data.decision?.eligible &&
+                    !data.decision.submitted
+                  ? "Vote on the map"
+                  : data.decision
+                    ? "Back to map"
+                    : "View search result"}
             </button>
           )}
         </WaitingRoom>
@@ -853,10 +1015,11 @@ function Room({
           setError("");
           setStep("room");
         }}
-        onSave={(answer) => {
+        onSave={(answer, messages) => {
           if (pending || !editable) return;
           void perform(async () => {
             await send("save", { roomId, round, answer });
+            appendHistory(historyKey, messages);
             setSaved(answer);
             setStep("room");
           });
@@ -942,7 +1105,7 @@ function Room({
         ) : step === "time" ? (
           <>
             <h2>When are you free?</h2>
-            <p>Use Lagos time. You can give a day or a range.</p>
+            <p>Give a day or a time range local to the outing.</p>
             <label>
               Availability
               <input
@@ -950,7 +1113,7 @@ function Room({
                 maxLength={160}
                 required
                 onChange={(e) => setTime(e.target.value)}
-                placeholder="Saturday after 3 pm"
+                placeholder="Saturday after 3 PM"
               />
             </label>
           </>
