@@ -21,6 +21,152 @@ type Props = {
   error: string;
   readCosts: () => Promise<Costs>;
 };
+function money(dest: Destination, minor: number) {
+  return new Intl.NumberFormat("en-NG", {
+    style: "currency",
+    currency: dest.currency,
+    minimumFractionDigits: 0,
+  }).format(minor / 10 ** dest.digits);
+}
+function VisitDetails({
+  visit,
+  dest,
+  date,
+  number,
+}: {
+  visit: NonNullable<Result["options"][number]["onward"]>[number];
+  dest: Destination;
+  date: string;
+  number?: number;
+}) {
+  const f = visit.facts;
+  const price = (minor: number) => money(dest, minor);
+  const fees = [
+    f?.admissionMinor !== undefined && "Admission · " + price(f.admissionMinor),
+    f?.setMealMinor !== undefined &&
+      (f.mealTotal ? "Set meal included · " : "Listed set meal · ") +
+        price(f.setMealMinor),
+    f?.menuMinor !== undefined &&
+      !f.mealTotal &&
+      "Sample menu item · " + price(f.menuMinor),
+  ].filter(Boolean);
+  const access = [
+    f?.wheelchair === true
+      ? "Wheelchair access listed. Verify the route."
+      : f?.wheelchair === false
+        ? "Wheelchair access may be restricted."
+        : "Wheelchair access unconfirmed.",
+    f?.stepFree !== undefined &&
+      (f.stepFree
+        ? "Step-free entrance listed."
+        : "Step-free access restricted."),
+    f?.accessibleToilet !== undefined &&
+      (f.accessibleToilet
+        ? "Accessible toilet listed."
+        : "No accessible toilet listed."),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <article>
+      <div className="source-place">
+        <div>
+          <h3>
+            {number && number + ". "}
+            {visit.name}
+          </h3>
+          <span>
+            {date} · {dest.city}
+          </span>
+        </div>
+        <SolPose pose="exploring" width="70" height="70" />
+      </div>
+      <dl className="facts">
+        <div>
+          <dt>
+            <span>
+              <Icon name="calendar" />
+            </span>
+            Planned visit
+          </dt>
+          <dd>
+            <b>
+              {clock(visit.start)}–{clock(visit.start + visit.duration)} · Local
+              time
+            </b>
+            {f?.lastEntry !== undefined && (
+              <b>Last entry · {clock(f.lastEntry)}</b>
+            )}
+            {f?.siteHours ? "Venue hours checked. " : ""}Check special hours
+            before leaving.
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <span>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 5h16a1 1 0 011 1v4a2 2 0 000 4v4a1 1 0 01-1 1H4a1 1 0 01-1-1v-4a2 2 0 000-4V6a1 1 0 011-1Z" />
+                <path d="M14 5v3m0 2v4m0 2v3" />
+              </svg>
+            </span>
+            Venue costs
+          </dt>
+          <dd>
+            {fees.map((fee, i) => (
+              <b key={i}>{fee}</b>
+            ))}
+            {!fees.length
+              ? "Price unconfirmed."
+              : f?.menuMinor !== undefined && !f.mealTotal
+                ? "Meal total unknown."
+                : "Per person, excluding travel."}
+            {f?.extraCharge &&
+              " Check additional charges" +
+                (f.chargeMinor !== undefined
+                  ? " including " + price(f.chargeMinor)
+                  : "") +
+                "."}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <span>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="4" r="2" />
+                <path d="M4 8q8 3 16 0M12 10v4l-4 7m4-7 4 7" />
+              </svg>
+            </span>
+            Accessibility
+          </dt>
+          <dd>{access}</dd>
+        </div>
+      </dl>
+      <a className="listing" href={visit.url} target="_blank" rel="noreferrer">
+        <Icon name="pin" />
+        View venue listing
+      </a>
+    </article>
+  );
+}
 function PrivateCost({
   option,
   index,
@@ -35,16 +181,14 @@ function PrivateCost({
   const [cost, setCost] = useState<NonNullable<Costs>[number] | null>();
   const [busy, setBusy] = useState(false);
   const amount = (n: number | null) =>
-    n === null
-      ? "Unknown"
-      : dest.currency + " " + (n / 10 ** dest.digits).toFixed(dest.digits);
+    n === null ? "Unknown" : money(dest, n);
   async function read() {
     dialog.current?.showModal();
     setCost(undefined);
     setBusy(true);
     try {
       const prices = await readCosts();
-      setCost(prices?.[index] ?? null);
+      if (dialog.current?.open) setCost(prices?.[index] ?? null);
     } catch {
       setCost(null);
     } finally {
@@ -73,34 +217,36 @@ function PrivateCost({
           <p>Cost details unavailable. Check for a newer plan.</p>
         )}
         {cost && (
-          <p>
-            Only you can see this.
-            <br />
-            {cost.ceiling ? "Maximum travel" : "Travel"} including home ·{" "}
-            {amount(cost.travelMinor)}
-            <br />
-            Meals, entry and activities · {amount(cost.admissionMinor)}
-            <br />
-            {sum !== null && Number.isSafeInteger(sum) ? (
-              <>
+          <div data-arrive="" className="receipt-lines">
+            <div>
+              <span>Meals, entry and activities</span>
+              <b>{amount(cost.admissionMinor)}</b>
+            </div>
+            <div>
+              <span>
+                {cost.ceiling ? "Maximum travel" : "Travel"} including home
+              </span>
+              <b>{amount(cost.travelMinor)}</b>
+            </div>
+            <div>
+              <span>
                 {cost.ceiling
                   ? "Maximum total"
                   : cost.estimated
                     ? "Estimated total"
-                    : "Total"}{" "}
-                · {amount(sum)}
-              </>
-            ) : (
-              "Total unknown"
-            )}
+                    : "Total"}
+              </span>
+              <b>
+                {amount(sum !== null && Number.isSafeInteger(sum) ? sum : null)}
+              </b>
+            </div>
             {cost.estimated && (
-              <>
-                <br />
+              <p>
                 Estimate using your rate. Traffic, tolls and other charges can
                 change it.
-              </>
+              </p>
             )}
-          </p>
+          </div>
         )}
         <button className="primary" onClick={() => dialog.current?.close()}>
           Close
@@ -202,7 +348,7 @@ export function GroupMatch({
             </b>
           </div>
           {option ? (
-            <div key={index}>
+            <div key={index} data-arrive="">
               <div className="place">
                 <img
                   src={
@@ -239,14 +385,7 @@ export function GroupMatch({
               {price !== undefined && visits.length === 1 && (
                 <div className="line price">
                   <span>{facts?.mealTotal ? "Set meal" : "Entry"}</span>
-                  <b>
-                    {new Intl.NumberFormat("en-NG", {
-                      style: "currency",
-                      currency: dest.currency,
-                      minimumFractionDigits: 0,
-                    }).format(price / 10 ** dest.digits)}{" "}
-                    per person
-                  </b>
+                  <b>{money(dest, price)} per person</b>
                 </div>
               )}
               <div className="why">
@@ -285,113 +424,58 @@ export function GroupMatch({
                   </button>
                 ),
               )}
-              <dialog ref={sources} aria-labelledby="sources-title">
-                <h2 id="sources-title">Sources and details</h2>
+              <dialog
+                className="source-sheet"
+                ref={sources}
+                aria-labelledby="sources-title"
+              >
+                <div className="source-head">
+                  <h2 id="sources-title">Sources and details</h2>
+                  <button
+                    aria-label="Close"
+                    onClick={() => sources.current?.close()}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
                 {visits.length < (dest.stops ?? 1) && (
                   <p>
                     Shorter option · {visits.length} of {dest.stops} stops
                   </p>
                 )}
-                {visits.map((visit, index) => (
-                  <p key={visit.url}>
-                    {visits.length > 1 && String(index + 1) + ". "}
-                    <a href={visit.url} target="_blank" rel="noreferrer">
-                      {visit.name}
-                    </a>
-                    <br />
-                    {clock(visit.start)}–{clock(visit.start + visit.duration)} ·{" "}
-                    {dest.zone}
-                    <br />
-                    <small>
-                      {visit.facts?.siteHours
-                        ? "Site hours checked. "
-                        : "Special hours unconfirmed. "}
-                      {visit.facts?.admissionMinor !== undefined && (
-                        <>
-                          General admission · {dest.currency}{" "}
-                          {(
-                            visit.facts.admissionMinor /
-                            10 ** dest.digits
-                          ).toFixed(dest.digits)}
-                          .{" "}
-                        </>
-                      )}
-                      {visit.facts?.menuMinor !== undefined &&
-                        !visit.facts.mealTotal && (
-                          <>
-                            Example menu item · {dest.currency}{" "}
-                            {(
-                              visit.facts.menuMinor /
-                              10 ** dest.digits
-                            ).toFixed(dest.digits)}
-                            . Meal total unknown.{" "}
-                          </>
-                        )}
-                      {visit.facts?.lastEntry !== undefined && (
-                        <>Last entry · {clock(visit.facts.lastEntry)}. </>
-                      )}
-                      {visit.facts?.setMealMinor !== undefined && (
-                        <>
-                          {visit.facts.mealTotal
-                            ? "Plan includes all-in set meal"
-                            : "Listed set meal"}{" "}
-                          · {dest.currency}{" "}
-                          {(
-                            visit.facts.setMealMinor /
-                            10 ** dest.digits
-                          ).toFixed(dest.digits)}
-                          .{" "}
-                        </>
-                      )}
-                      {visit.facts?.extraCharge && (
-                        <>
-                          Check additional charges
-                          {visit.facts.chargeMinor !== undefined && (
-                            <>
-                              {" "}
-                              including {dest.currency}{" "}
-                              {(
-                                visit.facts.chargeMinor /
-                                10 ** dest.digits
-                              ).toFixed(dest.digits)}
-                            </>
-                          )}
-                          .{" "}
-                        </>
-                      )}
-                      {visit.facts?.stepFree !== undefined &&
-                        (visit.facts.stepFree
-                          ? "Step-free entrance listed. "
-                          : "Step-free access restricted. ")}
-                      {visit.facts?.accessibleToilet !== undefined &&
-                        (visit.facts.accessibleToilet
-                          ? "Accessible toilet listed. "
-                          : "No accessible toilet listed. ")}
-                      {visit.facts?.wheelchair === true
-                        ? "Wheelchair access listed. Verify the route."
-                        : visit.facts?.wheelchair === false
-                          ? "Wheelchair access may be restricted."
-                          : "Wheelchair access unconfirmed."}
-                    </small>
-                  </p>
+                {visits.map((visit, i) => (
+                  <VisitDetails
+                    key={visit.url}
+                    visit={visit}
+                    dest={dest}
+                    date={date}
+                    number={visits.length > 1 ? i + 1 : undefined}
+                  />
                 ))}
-                <p>
-                  {option.costIncomplete ? "Some costs are unknown. " : ""}
-                  Check special opening hours before leaving.
-                </p>
-                <small>
-                  Powered by <a href="https://www.geoapify.com/">Geoapify</a> ·{" "}
-                  <a href="https://www.openstreetmap.org/copyright">
+                {option.costIncomplete && <p>Some costs are unknown.</p>}
+                <div className="credits">
+                  <a
+                    href="https://www.geoapify.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Geoapify
+                  </a>
+                  <a
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     © OpenStreetMap contributors
-                  </a>{" "}
-                  · <a href="https://openrouteservice.org/">OpenRouteService</a>
-                </small>
-                <button
-                  className="primary"
-                  onClick={() => sources.current?.close()}
-                >
-                  Close
-                </button>
+                  </a>
+                  <a
+                    href="https://openrouteservice.org/"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    OpenRouteService
+                  </a>
+                </div>
               </dialog>
             </div>
           ) : (

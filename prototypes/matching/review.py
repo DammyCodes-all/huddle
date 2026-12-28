@@ -25,7 +25,7 @@ with sync_playwright() as pw:
             page.evaluate("document.fonts.ready")
             page.evaluate("Promise.all([...document.images].map(img=>img.decode()))")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-            assert "10000.00" not in page.inner_text("main")
+            assert "₦10,000" not in page.inner_text("main")
             if width in (390,1280):
                 page.screenshot(path=out/f"{mode}-{width}.png",full_page=True)
         if mode=="balanced":
@@ -44,6 +44,7 @@ with sync_playwright() as pw:
             continue
         info = page.get_by_role("button",name="Sources and details")
         info.tap()
+        assert page.locator("dialog[open]").evaluate("el=>getComputedStyle(el).animationName")=="none"
         sources = page.get_by_role("dialog",name="Sources and details")
         assert "Palm Sands" in sources.inner_text()
         sources.get_by_role("button",name="Close").click()
@@ -52,7 +53,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Enter")
         dialog=page.get_by_role("dialog")
         dialog.wait_for()
-        assert "10000.00" in dialog.inner_text()
+        assert "₦10,000" in dialog.inner_text()
         page.keyboard.press("Escape")
         assert not dialog.count()
         if mode=="balanced":
@@ -61,6 +62,16 @@ with sync_playwright() as pw:
             assert "Coconut Cove" in sources.inner_text()
             page.keyboard.press("Escape")
             page.get_by_text("See my costs").click()
-            assert "9900.00" in dialog.inner_text()
+            assert "₦9,900" in dialog.inner_text()
             page.keyboard.press("Escape")
+    page.select_option("select","balanced")
+    page.emulate_media(reduced_motion="no-preference")
+    for width in [320,390,1280]:
+        page.set_viewport_size(dict(width=width,height=844))
+        info.tap()
+        assert sources.evaluate("el=>getComputedStyle(el).animationName")=="huddleBubble"
+        assert sources.evaluate("el=>getComputedStyle(el,'::backdrop').animationName")=="huddleDim"
+        assert sources.locator("dt").first.evaluate("el=>getComputedStyle(el.parentElement).animationName")=="huddleSettle"
+        assert sources.evaluate("el=>el.scrollWidth<=el.clientWidth")
+        page.keyboard.press("Escape")
     browser.close()
