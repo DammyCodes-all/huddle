@@ -1,8 +1,9 @@
+import { describeVenue, galleryProfile } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Destination } from "./conversation";
-import { WelcomeIcon as Icon } from "./welcome-icon";
+import { VenueBrowser, PhotoCredit, Directions } from "./venue-browser";
 import { clock } from "./outing";
 import s from "./explore.module.css";
 
@@ -150,224 +151,195 @@ export function Explore({
     item.opens === undefined || item.closes === undefined
       ? "Hours unconfirmed"
       : clock(item.opens) + "–" + clock(item.closes);
+  const [active, setActive] = useState("");
+  const places = list ?? [];
+  const index = Math.max(
+    0,
+    places.findIndex((v) => v.url === active),
+  );
+  const place = places[index];
+  const item = place && lookup(place);
+  const saved = feed?.saved.some((v) => v.url === place?.url);
+  const shared = feed?.shared.some((v) => v.url === place?.url);
+  const checking = !feed || feed.pending || (busy && !current.length);
+  const venues = places.map((v) => ({
+    ...v,
+    point: lookup(v)?.point ?? v.point,
+    meta:
+      (galleryProfile(v)?.area ?? destination.city) +
+      " · " +
+      labels[v.activity],
+  }));
+  function changeTab(t: typeof tab) {
+    setTab(t);
+    setActive("");
+    setNote("");
+  }
   return (
-    <main className={s.page}>
-      <div className={s.wrap}>
-        <header>
-          <img src="/brand/peekaboo.png" alt="Huddle" width="106" />
-          <button onClick={back}>
-            <Icon name="back" />
-            Back to room
-          </button>
-        </header>
-        <section className={s.hero}>
-          <div>
-            <b>{date}</b>
-            <h1>
-              {feed?.proposal ? (
-                <>
-                  Places for <bdi>{feed.proposal}</bdi>
-                </>
-              ) : (
-                "Explore " + destination.city
-              )}
-            </h1>
-            <p>
-              Save a place privately or suggest it to everyone without your
-              name.
-            </p>
-          </div>
-          <img src="/brand/sol-exploring.png" alt="" />
-        </section>
-        <nav aria-label="Explore places">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              aria-pressed={tab === t}
-              onClick={() => {
-                setTab(t);
-                setNote("");
-              }}
-            >
-              {t}
-              {t === "Saved" && feed ? " (" + feed.saved.length + ")" : ""}
-            </button>
-          ))}
-        </nav>
-        {error && (
-          <div role="alert" className={s.box}>
-            {error}
-            <button
-              disabled={busy}
-              onClick={() => void load(feed ? "places" : "browse")}
-            >
-              Refresh places
-            </button>
-          </div>
-        )}
-        <div role="status" className={s.status}>
-          {note ||
-            (!error && (!feed || feed.pending || (busy && !current.length))
-              ? "Checking local listings…"
-              : "")}
-        </div>
-        {tab === "Room" && (
-          <p>Anonymous suggestions appear in batches. These aren’t votes.</p>
-        )}
-        {feed &&
-          !list?.length &&
-          !(tab === "All places" && (feed.pending || busy || error)) && (
-            <div className={s.box}>
-              <h2>
-                {tab === "Saved"
-                  ? "No private saves yet"
-                  : tab === "Room"
-                    ? "No suggestions yet"
-                    : feed.proposal
-                      ? "No verified places for this idea yet"
-                      : "No verified places yet"}
-              </h2>
-              {tab === "All places" ? (
+    <>
+      <VenueBrowser
+        title={feed?.proposal || "Explore " + destination.city}
+        date={date}
+        back={back}
+        tabs={
+          <nav aria-label="Explore places">
+            {tabs.map((t) => (
+              <button
+                key={t}
+                aria-pressed={tab === t}
+                onClick={() => changeTab(t)}
+              >
+                {t === "All places" ? "Explore" : t}
+                {t === "Saved" && feed?.saved.length
+                  ? " (" + feed.saved.length + ")"
+                  : ""}
+              </button>
+            ))}
+          </nav>
+        }
+        venues={venues}
+        index={index}
+        select={(i) => setActive(places[i]!.url)}
+        label={
+          tab === "Saved"
+            ? "Only you"
+            : tab === "Room"
+              ? "In the room"
+              : "While friends reply"
+        }
+        info={() => place && select({ place, share: false })}
+        status={
+          error ? (
+            <div role="alert">
+              {error}
+              <button
+                disabled={busy}
+                onClick={() => void load(feed ? "places" : "browse")}
+              >
+                Refresh places
+              </button>
+            </div>
+          ) : (
+            note || (checking && place ? "Checking local listings…" : null)
+          )
+        }
+        empty={
+          <>
+            <h2>
+              {tab === "Saved"
+                ? "No private saves yet"
+                : tab === "Room"
+                  ? "No suggestions yet"
+                  : error
+                    ? "Places unavailable"
+                    : checking
+                      ? "Checking local listings…"
+                      : feed?.proposal
+                        ? "No verified places for this idea yet"
+                        : "No verified places yet"}
+            </h2>
+            {tab === "All places" ? (
+              !checking &&
+              !error && (
                 <>
                   <p>
                     Listings may be missing or temporarily unavailable. Your
                     plans haven’t changed.
                   </p>
-                  <button
-                    className={s.primary}
-                    onClick={() => void load("browse")}
-                  >
-                    Try again
-                  </button>
+                  <button onClick={() => void load("browse")}>Try again</button>
                 </>
-              ) : (
-                <button onClick={() => setTab("All places")}>
+              )
+            ) : (
+              <>
+                <p>
+                  {tab === "Saved"
+                    ? "Your private saves will appear here."
+                    : "Anonymous suggestions appear in batches. These aren’t votes."}
+                </p>
+                <button onClick={() => changeTab("All places")}>
                   Browse places
                 </button>
-              )}
-            </div>
-          )}
-        <section className={s.grid}>
-          {list?.map((place) => {
-            const item = lookup(place);
-            const saved = feed?.saved.some((x) => x.url === place.url);
-            const shared = feed?.shared.some((x) => x.url === place.url);
-            const art =
-              place.activity === "beach"
-                ? "beach"
-                : place.activity === "cinema"
-                  ? "cinema"
-                  : ["restaurant", "cafe"].includes(place.activity)
-                    ? "dinner"
-                    : ["park", "zoo"].includes(place.activity)
-                      ? "picnic"
-                      : "games";
-            return (
-              <article key={place.url}>
-                <div className={s.top} data-art={art}>
-                  <img
-                    src={
-                      "/brand/activity-" +
-                      art +
-                      (art === "beach" ? ".svg" : ".png")
-                    }
-                    alt=""
-                  />
-                  <b>{labels[place.activity]}</b>
-                  <h2>
-                    <bdi>{place.name}</bdi>
-                  </h2>
-                </div>
-                <strong
-                  className={item?.price === undefined ? s.gap : undefined}
-                >
-                  {item ? price(item) : "Needs a fresh check"}
-                </strong>
-                <div>{item ? hours(item) : "Current details unavailable"}</div>
+              </>
+            )}
+          </>
+        }
+        description={
+          place && (
+            <>
+              {describeVenue(item ?? place)}
+              {!item ? (
+                <small className="cost-note">Details need a fresh check</small>
+              ) : item.price === undefined ? (
+                <small className="cost-note">Price unconfirmed</small>
+              ) : item.price > 0 ? (
+                <small className="cost-note">{price(item)}</small>
+              ) : null}
+            </>
+          )
+        }
+        extra={
+          <>
+            {item && (
+              <b>
+                {price(item)} · {hours(item)}
+              </b>
+            )}
+            {tab === "Room" && (
+              <p>Suggestions are anonymous and aren’t votes.</p>
+            )}
+            <p>
+              Local time · {destination.zone}. Travel there and back still needs
+              checking. Unknown prices can’t confirm a firm budget.
+            </p>
+            {place && <Directions venue={venues[index]!} />}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+            >
+              © OpenStreetMap contributors
+            </a>
+          </>
+        }
+        actions={
+          place && (
+            <>
+              {(item || saved) && (
                 <button
-                  className={s.link}
-                  onClick={() => select({ place, share: false })}
+                  aria-pressed={!!saved}
+                  disabled={busy}
+                  onClick={() =>
+                    void load("placeChange", saved ? "remove" : "save", place)
+                  }
                 >
-                  <Icon name="info" />
-                  Check sources
+                  {saved ? "Unsave" : "Save privately"}
                 </button>
-                <div className={s.row}>
-                  {(item || saved) && (
+              )}
+              {shared
+                ? tab !== "Room" && (
                     <button
-                      aria-pressed={!!saved}
-                      disabled={busy}
-                      onClick={() =>
-                        void load(
-                          "placeChange",
-                          saved ? "remove" : "save",
-                          place,
-                        )
-                      }
-                    >
-                      <svg
-                        aria-hidden="true"
-                        width="18"
-                        height="20"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          fill={saved ? "currentColor" : "none"}
-                          d="M5 3h14v18l-7-5-7 5Z"
-                        />
-                      </svg>
-                      {saved ? "Saved" : "Save"}
-                    </button>
-                  )}
-                  {shared ? (
-                    <button
-                      disabled={tab === "Room"}
-                      onClick={() => setTab("Room")}
+                      onClick={() => {
+                        setTab("Room");
+                        setActive(place.url);
+                      }}
                     >
                       In room
                     </button>
-                  ) : (
-                    item && (
-                      <button
-                        className={s.primary}
-                        disabled={busy}
-                        onClick={() => select({ place, share: true })}
-                      >
-                        <Icon name="idea" />
-                        Suggest
-                      </button>
-                    )
+                  )
+                : item && (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => select({ place, share: true })}
+                    >
+                      Suggest to room
+                    </button>
                   )}
-                </div>
-              </article>
-            );
-          })}
-        </section>
-        {!!list?.length && (
-          <footer>
-            Local time · {destination.zone}. Travel there and back still needs
-            checking. Unknown prices can’t confirm a firm budget.
-            <p>
-              Places by{" "}
-              <a
-                href="https://www.geoapify.com/"
-                rel="noreferrer"
-                target="_blank"
-              >
-                Geoapify
-              </a>{" "}
-              · ©{" "}
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                rel="noreferrer"
-                target="_blank"
-              >
-                OpenStreetMap contributors
-              </a>
-            </p>
-          </footer>
-        )}
+            </>
+          )
+        }
+      />
+      <div className={s.page}>
         <dialog
           ref={dialog}
           aria-labelledby="place-title"
@@ -451,6 +423,7 @@ export function Explore({
                       View OpenStreetMap listing
                     </a>
                   </p>
+                  <PhotoCredit venue={selected.place} />
                   Travel costs are still unknown.
                 </>
               )}
@@ -459,6 +432,6 @@ export function Explore({
           )}
         </dialog>
       </div>
-    </main>
+    </>
   );
 }
