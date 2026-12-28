@@ -76,6 +76,11 @@ export default function MapSample({ view }: { view?: string }) {
   if (screen === "matches" || screen === "stops" || screen === "none") {
     const multi = screen === "stops";
     const visits = places.map(({ name, url, point, activity }, i) => ({
+      // Sample Sol wording only. The playground never calls the model.
+      about:
+        i === 0
+          ? "Which of the Nigerian paintings or textiles would you pick for each other?"
+          : undefined,
       activity,
       name,
       url,
