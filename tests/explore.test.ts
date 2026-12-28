@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { convexTest } from "convex-test";
 import schema from "../convex/schema.ts";
 import { api, internal } from "../convex/_generated/api.js";
+import { describeVenue, listingDescription } from "../src/venue-copy.ts";
 import { browse } from "../src/server/browse.ts";
 import { parseProposal } from "../src/server/proposal.ts";
 const now = Date.parse("2026-12-26T06:00:00Z");
@@ -18,6 +19,7 @@ const destination = {
 };
 afterEach(() => mock.timers.reset());
 const reference = {
+  point: { lat: 6.451, lon: 3.402 },
   name: "Sample Sands",
   activity: "beach" as const,
   url: "https://www.openstreetmap.org/way/457",
@@ -49,8 +51,7 @@ test("browse checks public listings and preserves missing hours without inventin
     const properties = {
       name: reference.name,
       country_code: "ng",
-      lat: 6.45,
-      lon: 3.4,
+      ...reference.point,
       place_id: "abc",
       categories: [url.searchParams.get("categories")],
       datasource: { raw: { osm_id: 457, osm_type: "w" } },
@@ -69,11 +70,20 @@ test("browse checks public listings and preserves missing hours without inventin
     [],
   );
   assert.deepEqual(await browse(destination, undefined, {}, request), []);
+  const sands = await browse(destination, "Beach day", env, async (input) => {
+    const data = await (await request(input)).json();
+    data.features[0].properties.datasource.raw.surface = "sand";
+    return Response.json(data);
+  });
+  assert.match(sands[0]?.about ?? "", /sandy shore/);
   const dinner = await browse(destination, "Dinner", env, async (input) => {
     const result = await (await request(input)).json();
+    result.features[0].properties.datasource.raw.cuisine = "nigerian";
     result.features[0].properties.datasource.raw.opening_hours = "09:00-21:00";
     return Response.json(result);
   });
+  assert.deepEqual(dinner[0]?.point, reference.point);
+  assert.match(dinner[0]?.about ?? "", /Nigerian food/);
   assert.equal(dinner[0]?.opens, 1020);
   assert.equal(dinner[0]?.closes, 1260);
   assert.equal(dinner[0]?.price, undefined);
@@ -155,4 +165,22 @@ test("private saves, scheduled visibility, duplicate protection, closed rounds a
   await t.run((ctx) => ctx.db.patch(roomId, { phase: "confirmed" }));
   await assert.rejects(change(guest, "remove"));
   await assert.rejects(read(host));
+});
+
+test("venue descriptions require matching public details and never repeat unknown tags", () => {
+  const gallery = { name: "Nike Art Gallery", activity: "gallery" as const };
+  assert.match(
+    describeVenue({ ...gallery, point: { lat: 6.4315, lon: 3.4819 } })!,
+    /textiles/,
+  );
+  assert.doesNotMatch(
+    describeVenue({ ...gallery, point: { lat: 6, lon: 4 } })!,
+    /textiles/,
+  );
+  assert.equal(
+    listingDescription("restaurant", { cuisine: "Italian. Free entry today!" }),
+    undefined,
+  );
+  assert.equal(listingDescription("park", { cuisine: "italian" }), undefined);
+  assert.doesNotMatch(describeVenue(reference)!, /sandy|free|open/i);
 });
