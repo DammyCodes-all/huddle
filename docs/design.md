@@ -111,7 +111,11 @@ Give Sol one short entrance, a wave and a blink. Stagger the activity illustrati
 
 [First identity proof and waterfront artwork](../assets/brand/README.md). Use the illustrated lagoon to welcome the group. Transition to real venue coordinates for planning. Keep the list available before loading any tiles.
 
-Proposed for a free prototype — [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) with [OpenFreeMap Liberty](https://openfreemap.org/quick_start/). Keep visible provider and OpenStreetMap attribution. Use numbered Sol pins, synchronized photo cards and directions links. Avoid requests centred on private origins. Tile servers receive network and viewport information. Test Lagos coverage, device performance and service failure before adoption. Verify prices, routes and return fares separately.
+Explore, Saved, Room and matched plans use the [same map and list](../src/app/venue-browser.tsx). Mobile uses a draggable sheet. Desktop keeps the card beside the pins. A guest can save privately or suggest anonymously while friends reply. After matching, show the best plan first with Sol’s angled wink. Review plan reveals ordered stops and a separate private cost check.
+
+[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/) renders [OpenFreeMap Liberty](https://openfreemap.org/quick_start/) with visible attribution. Tile requests expose the public viewport and network information. Never centre requests on a personal origin. Directions links supply only the venue destination. Use the list if coordinates, WebGL or tiles are unavailable. See [browser checks](../scripts/check-map.py).
+
+The [Nike Art Gallery thumbnail](../public/brand/nike-gallery.jpg) comes from [FrankvEck on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lagos_Lekki_Nike_Art_Gallery_Aug_2026_IMG_6951b.jpg) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The square display crop uses the same licence. The name and location must both match. Use Sol exploring when a verified photo is missing or fails to load.
 
 ## Phase 4.4 private replies
 
