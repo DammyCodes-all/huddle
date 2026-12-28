@@ -1,109 +1,23 @@
 .page {
-  margin: -8px;
-  min-height: 100svh;
-  background:
-    radial-gradient(#eddcbf 0.85px, transparent 1px) center/19px 19px,
-    var(--cream);
+  display: contents;
   font: 16px/1.45 var(--body);
   color: var(--ink);
-  padding: 0 5% 42px;
   overflow-wrap: anywhere;
 }
 .page * {
   box-sizing: border-box;
 }
-.wrap {
-  max-width: 1080px;
-  margin: auto;
-}
-.page header,
-.page nav,
-.page button,
-.hero,
-.row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.page header,
-.hero {
-  justify-content: space-between;
-  padding: 18px 0;
-}
 .page button {
   border: var(--edge);
   min-height: 48px;
-  justify-content: center;
   background: white;
   border-radius: 40px;
   padding: 8px 14px;
   color: inherit;
-  font: bold 16px/1.2 var(--body);
+  font: 700 16px var(--body);
   cursor: pointer;
 }
-.page button:hover {
-  background: #fff1b2;
-}
-.page button:active {
-  transform: translateY(2px);
-}
-.page button:disabled {
-  cursor: default;
-  opacity: 0.75;
-}
-.page :focus-visible {
-  outline: var(--focus);
-  outline-offset: 3px;
-}
-.hero {
-  background: var(--brand);
-  color: white;
-  border: var(--edge);
-  border-radius: 28px;
-  box-shadow: var(--lift);
-  padding: clamp(18px, 3vw, 36px);
-  position: relative;
-}
-.hero img {
-  width: clamp(88px, 17vw, 180px);
-  transform: rotate(6deg);
-}
-.hero b {
-  color: var(--sun);
-}
-.page h1,
-.page h2 {
-  font: 700 28px/1.06 var(--display);
-  margin: 6px 0;
-}
-.page h1 {
-  font-size: clamp(34px, 5vw, 58px);
-  letter-spacing: -0.02em;
-}
-.hero p {
-  margin: 10px 0 0;
-  font-size: 17px;
-}
-.page nav {
-  margin: 26px 0 16px;
-  flex-wrap: wrap;
-}
-.page nav button {
-  border-color: transparent;
-  background: transparent;
-}
-.page nav button[aria-pressed="true"] {
-  background: var(--ink);
-  color: white;
-}
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 20px;
-}
-.page article,
-.page dialog,
-.box {
+.page dialog {
   background: white;
   padding: 20px;
   border: var(--edge);
@@ -111,64 +25,13 @@
   box-shadow: var(--lift);
   color: inherit;
 }
-.page article {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.page h2 {
+  font: 700 28px var(--display);
+  margin: 0;
 }
-.top {
-  margin: -20px -20px 18px;
-  padding: 20px;
-  background: #e0e6ff;
-  border-radius: 22px 22px 0 0;
-  min-height: 132px;
-}
-.top[data-art="dinner"] {
-  background: #ffe1cc;
-}
-.top[data-art="beach"] {
-  background: #c8efff;
-}
-.top[data-art="picnic"] {
-  background: #cef1dd;
-}
-.top[data-art="cinema"] {
-  background: #ede1ff;
-}
-.top img {
-  width: 68px;
-  height: 74px;
-  object-fit: contain;
-  float: right;
-  margin: 4px 0 8px 8px;
-  transform: rotate(7deg);
-}
-.top b {
-  font-size: 14px;
-}
-.page strong {
-  font-size: 19px;
-}
-.gap {
-  color: #943c13;
-}
-.page .link {
-  color: var(--brand);
-  border: 0;
-  padding: 0;
-  align-self: start;
-  margin-bottom: 14px;
-}
-.row {
-  margin-top: auto;
-  gap: 10px;
-}
-.row button {
-  flex: 1;
-  padding-inline: 6px;
-}
-.row button[aria-pressed="true"] {
-  background: #def6e8;
+.page button:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 .page .primary {
   background: var(--sun);
@@ -184,8 +47,7 @@
 .page dialog::backdrop {
   background: #10134499;
 }
-.page dialog button,
-.box button {
+.page dialog button {
   margin-top: 12px;
   width: 100%;
 }
@@ -194,56 +56,9 @@
   padding: 16px;
   border-radius: 16px;
 }
-.page footer {
-  font-size: 14px;
-  margin-top: 28px;
-  max-width: 650px;
-}
-.page .status:not(:empty) {
-  position: sticky;
-  top: 8px;
-  z-index: 1;
-  background: var(--ink);
-  color: white;
-  padding: 10px 16px;
-  border-radius: 18px;
-  margin-bottom: 16px;
-}
 
-.box {
-  margin-bottom: 16px;
-}
-@media (max-width: 560px) {
-  .page header img {
-    width: 84px;
-  }
-  .page button {
-    padding-inline: 9px;
-  }
-  .page nav {
-    gap: 0;
-  }
-  .hero img {
-    width: 76px;
-    position: absolute;
-    right: 12px;
-    top: 22px;
-  }
-  .hero b,
-  .hero h1 {
-    display: block;
-    padding-right: 74px;
-  }
-  .hero p {
-    font-size: 16px;
-    margin-top: 18px;
-  }
-  .page article {
-    padding: 16px;
-  }
-  .top {
-    margin: -16px -16px 14px;
-    min-height: 112px;
-    padding: 16px;
+@media (prefers-reduced-motion: no-preference) {
+  .page dialog[open] {
+    animation: huddleBubble 0.32s ease-out;
   }
 }

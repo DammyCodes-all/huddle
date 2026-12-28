@@ -58,7 +58,27 @@ export const reply = v.object({
   trip: v.optional(trip),
 });
 
+// Optional for previously saved places and in-flight rounds. Only a public
+// listing can populate this field, never a guest's travel origin.
+const venuePoint = v.optional(v.object({ lat: v.number(), lon: v.number() }));
+const venueActivity = v.union(
+  activity,
+  v.literal("beach"),
+  v.literal("bowling"),
+  v.literal("arcade"),
+  v.literal("gallery"),
+  v.literal("waterpark"),
+  v.literal("themepark"),
+  v.literal("zoo"),
+  v.literal("aquarium"),
+  v.literal("golf"),
+  v.literal("escape"),
+  v.literal("mall"),
+);
 const stop = {
+  activity: v.optional(venueActivity),
+  about: v.optional(v.string()),
+  point: venuePoint,
   beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
@@ -97,25 +117,14 @@ export const reveal = v.object({
   expires: v.number(),
 });
 const reference = {
+  point: venuePoint,
   name: v.string(),
   url: v.string(),
-  activity: v.union(
-    activity,
-    v.literal("beach"),
-    v.literal("bowling"),
-    v.literal("arcade"),
-    v.literal("gallery"),
-    v.literal("waterpark"),
-    v.literal("themepark"),
-    v.literal("zoo"),
-    v.literal("aquarium"),
-    v.literal("golf"),
-    v.literal("escape"),
-    v.literal("mall"),
-  ),
+  activity: venueActivity,
 };
 export const listing = v.object({
   ...reference,
+  about: v.optional(v.string()),
   checked: v.number(),
   opens: v.optional(v.number()),
   closes: v.optional(v.number()),

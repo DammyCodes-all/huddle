@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     assert result.ok, result.status
     now = int(time.time()*1000)
     items = [dict(name=name, activity="beach", url=f"https://www.openstreetmap.org/way/{10+i}",
-                  checked=now, siteHours=False, meal=False,
+                  point=dict(lat=6.42+i*0.01,lon=3.43+i*0.01), checked=now, siteHours=False, meal=False,
                   **(dict(opens=540, closes=1080, price=800000) if i==0 else {}))
              for i,name in enumerate(["Sample Sands","The Long Name Beach and Conservation Centre","Sample Cove"])]
     with tempfile.NamedTemporaryFile("w",suffix=".json") as rows:
@@ -35,29 +35,29 @@ with sync_playwright() as pw:
     def button(name):
         return page.get_by_role("button",name=name,exact=True).first
     button("Explore places").tap()
-    page.get_by_text("Sample Sands",exact=True).wait_for()
-    assert "Places for Beach day" in page.inner_text("h1")
+    page.locator("#sheet h2",has_text="Sample Sands").wait_for()
+    assert "Beach day" in page.inner_text("h1")
     for width in [320,390,768,1024,1440]:
         page.set_viewport_size(dict(width=width,height=844))
         page.evaluate("document.fonts.ready")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         if width in (390,1440):
             page.screenshot(path=f"/tmp/huddle-{width}.png",full_page=True)
-    button("Check sources").tap()
+    button("Sources and details").tap()
     page.keyboard.press("Escape")
-    button("Save").tap()
+    button("Save privately").tap()
     button("Saved (1)").wait_for()
     button("Room").tap()
     page.get_by_text("No suggestions yet").wait_for()
     button("Saved (1)").tap()
-    button("Suggest").focus()
+    button("Suggest to room").focus()
     page.keyboard.press("Enter")
     page.keyboard.press("Escape")
-    button("Suggest").tap()
+    button("Suggest to room").tap()
     button("Suggest anonymously").tap()
     page.get_by_text("Suggestion received.",exact=False).wait_for()
     button("Room").tap()
-    page.get_by_text("Sample Sands",exact=True).wait_for(timeout=35000)
+    page.locator("#sheet h2",has_text="Sample Sands").wait_for(timeout=35000)
     button("Back to room").tap()
     button("Explore places").tap()
     button("Saved (1)").wait_for()

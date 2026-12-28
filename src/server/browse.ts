@@ -45,6 +45,7 @@ export async function browse(
       if (!remaining) return items;
       remaining--;
       let unverified: string | undefined;
+      let description: string | undefined;
       const item = await inspectListing(
         hit,
         destination,
@@ -52,8 +53,9 @@ export async function browse(
         key,
         request,
         check,
-        (url) => {
+        (url, about) => {
           unverified = url;
+          description = about;
         },
       );
       if (item === "stop") return items;
@@ -62,6 +64,8 @@ export async function browse(
           items.push({
             name: hit.name,
             url: unverified,
+            ...(description ? { about: description } : {}),
+            point: { lat: hit.lat, lon: hit.lon },
             checked: hit.checked,
             activity,
             siteHours: false,
@@ -80,6 +84,8 @@ export async function browse(
       items.push({
         name: item.name,
         url: item.url,
+        ...(item.about ? { about: item.about } : {}),
+        point: { lat: item.lat, lon: item.lon },
         checked: item.checked,
         activity,
         opens,

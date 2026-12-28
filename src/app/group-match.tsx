@@ -1,3 +1,4 @@
+import { describeVenue, galleryProfile } from "../venue-copy";
 import { useState, useEffect, useRef } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
@@ -6,12 +7,14 @@ import { clock } from "./outing";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { SolPose } from "./sol-pose";
 import "./group-match.css";
+import { VenueBrowser, PhotoCredit, Directions } from "./venue-browser";
 
 type Costs = FunctionReturnType<typeof api.planning.mine>;
 type Result = NonNullable<
   NonNullable<FunctionReturnType<typeof api.guests.watch>>["reveal"]
 >;
 type Props = {
+  title: string;
   result: Result;
   dest: Destination;
   back: () => void;
@@ -219,6 +222,7 @@ function PrivateCost({
 }
 
 export function GroupMatch({
+  title,
   dest,
   result,
   back,
@@ -228,6 +232,7 @@ export function GroupMatch({
   blocked,
   error,
 }: Props) {
+  const [stop, setStop] = useState(0);
   const [index, setIndex] = useState(0);
   const option = result.options[index];
   const visits = option ? [option, ...(option.onward ?? [])] : [];
@@ -262,6 +267,202 @@ export function GroupMatch({
         </main>
       </div>
     );
+  if (option) {
+    const itinerary = result.options.some((o) => o.onward?.length);
+    const shown = itinerary ? visits : result.options;
+    const selected = itinerary ? stop : index;
+    const visit = shown[selected]!;
+    const time = (v: typeof visit) =>
+      clock(v.start) + "–" + clock(v.start + v.duration);
+    const choosePlan = (i: number) => {
+      setIndex(i);
+      setStop(0);
+    };
+    const experience = describeVenue(visit);
+    const timing =
+      visit.start === 720
+        ? "Noon"
+        : visit.start < 720
+          ? "A morning visit"
+          : visit.start < 1080
+            ? "An afternoon visit"
+            : "An evening visit";
+    const paid = visit.facts?.mealTotal
+      ? visit.facts.setMealMinor
+      : visit.facts?.admissionMinor;
+    const why =
+      option.comparison === "tradeoff"
+        ? "This shortens the longest round trip, though the average trip is longer."
+        : option.comparison === "shorter"
+          ? "This shortens the longest round trip without increasing average travel time."
+          : option.costIncomplete
+            ? "The schedule leaves time to get there and back."
+            : "The visit fits the listed hours, and the cost check includes travel both ways.";
+    return (
+      <>
+        <VenueBrowser
+          title={title}
+          date={dest.city + " · " + date}
+          back={back}
+          tabs={
+            itinerary &&
+            result.options.length > 1 && (
+              <nav aria-label="Plans">
+                {result.options.map((o, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={index === i}
+                    onClick={() => choosePlan(i)}
+                  >
+                    {i ? "Option " + (i + 1) : "Best match"}
+                  </button>
+                ))}
+              </nav>
+            )
+          }
+          match
+          best={index === 0}
+          label={index ? "Sol’s alternative" : "Sol’s best match"}
+          venues={shown.map((v, i) => ({
+            ...v,
+            meta:
+              (itinerary
+                ? "Stop " + (i + 1)
+                : (galleryProfile(v)?.area ?? dest.city)) +
+              " · " +
+              time(v),
+          }))}
+          index={selected}
+          select={itinerary ? setStop : choosePlan}
+          info={() => sources.current?.showModal()}
+          status={error || null}
+          description={
+            <>
+              {experience}{" "}
+              {itinerary
+                ? "This stop fits the group’s day."
+                : timing + " fits everyone’s schedule."}
+              {paid !== undefined && paid > 0 && (
+                <small className="cost-note">
+                  {money(dest, paid)}{" "}
+                  {visit.facts?.mealTotal ? "set meal" : "entry"}
+                </small>
+              )}
+              {option.costIncomplete && (
+                <small className="cost-note">Some costs are unknown</small>
+              )}
+            </>
+          }
+          actions={<Directions venue={visit} />}
+          extra={
+            <>
+              <b>
+                {date} · {dest.zone}
+              </b>
+              <div>
+                <strong>Why this works</strong>
+                <p>{why}</p>
+              </div>
+              {visits.length < (dest.stops ?? 1) && (
+                <p>
+                  Shorter option · {visits.length} of {dest.stops} stops
+                </p>
+              )}
+              {visits.length > 1 &&
+                visits.map((v, i) => (
+                  <button
+                    className="stop"
+                    key={v.url}
+                    aria-pressed={i === stop}
+                    onClick={() => setStop(i)}
+                  >
+                    {i + 1}. {v.name}
+                    <small>{time(v)}</small>
+                  </button>
+                ))}
+              {price !== undefined && visits.length === 1 && (
+                <p>
+                  {facts?.mealTotal ? "Set meal" : "Entry"} ·{" "}
+                  {money(dest, price)} per person
+                </p>
+              )}
+              <div className="waiting match venue-cost">
+                <PrivateCost
+                  key={index}
+                  option={option}
+                  index={index}
+                  dest={dest}
+                  readCosts={readCosts}
+                  blocked={blocked}
+                />
+              </div>
+            </>
+          }
+        />
+        <div className="waiting match venue-cost">
+          <dialog
+            className="source-sheet"
+            ref={sources}
+            aria-labelledby="sources-title"
+          >
+            <div className="source-head">
+              <h2 id="sources-title">Sources and details</h2>
+              <button
+                aria-label="Close"
+                onClick={() => sources.current?.close()}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            {visits.length < (dest.stops ?? 1) && (
+              <p>
+                Shorter option · {visits.length} of {dest.stops} stops
+              </p>
+            )}
+            {visits.map((visit, i) => (
+              <VisitDetails
+                key={visit.url}
+                visit={visit}
+                dest={dest}
+                date={date}
+                number={visits.length > 1 ? i + 1 : undefined}
+              />
+            ))}
+            {option.costIncomplete && <p>Some costs are unknown.</p>}
+            {visits.map((v) => (
+              <PhotoCredit key={v.url} venue={v} />
+            ))}
+            <details className="source-links">
+              <summary>Data sources</summary>
+              <div className="credits">
+                <a
+                  href="https://www.geoapify.com/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Geoapify
+                </a>
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  © OpenStreetMap contributors
+                </a>
+                <a
+                  href="https://openrouteservice.org/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  OpenRouteService
+                </a>
+              </div>
+            </details>
+          </dialog>
+        </div>
+      </>
+    );
+  }
   return (
     <div className="waiting match">
       <header>
@@ -273,213 +474,56 @@ export function GroupMatch({
       </header>
       <main>
         <aside>
-          <SolPose
-            pose={option ? "celebrating" : "listening"}
-            width="230"
-            height="230"
-          />
-          <h1 ref={heading} tabIndex={-1}>
-            {option ? (
-              <>
-                We found <em>a fit!</em>
-              </>
-            ) : (
-              <>
-                No match <em>yet.</em>
-              </>
-            )}
+          <SolPose pose="listening" width="230" height="230" />
+          <h1 tabIndex={-1} ref={heading}>
+            No match <em>yet.</em>
           </h1>
           <p>
-            {option
-              ? "This plan fits the group’s schedule, including time to get home."
-              : "Sol couldn’t verify a plan that works for the group. Everyone’s limits stay in place."}
+            Sol couldn’t verify a plan that works for the group. Everyone’s
+            limits stay in place.
           </p>
         </aside>
         <section aria-live="polite" data-arrive="">
           <div className="line">
-            <span className="tag">
-              {!option
-                ? "Search complete"
-                : index
-                  ? "Alternative"
-                  : "Best Match"}
-            </span>
+            <span className="tag">Search complete</span>
             <b className="date">
               <Icon name="calendar" />
               {date} · {dest.city}
             </b>
           </div>
-          {option ? (
-            <div key={index} data-arrive="">
-              <div className="place">
-                <img
-                  src={
-                    option.beach
-                      ? "/brand/activity-beach.svg"
-                      : "/brand/pin-sol.png"
-                  }
-                  alt=""
-                />
-                {visits.map((v) => (
-                  <div key={v.url}>
-                    <div className="venue-title">
-                      <h2>{v.name}</h2>
-                      {v === option && (
-                        <button
-                          type="button"
-                          className="info"
-                          aria-label="Sources and details"
-                          title="Sources and details"
-                          aria-haspopup="dialog"
-                          onClick={() => sources.current?.showModal()}
-                        >
-                          <Icon name="info" />
-                        </button>
-                      )}
-                    </div>
-                    <p>
-                      {clock(v.start)}–{clock(v.start + v.duration)} · Local
-                      time
-                    </p>
-                  </div>
-                ))}
-              </div>
-              {price !== undefined && visits.length === 1 && (
-                <div className="line price">
-                  <span>{facts?.mealTotal ? "Set meal" : "Entry"}</span>
-                  <b>{money(dest, price)} per person</b>
-                </div>
-              )}
-              <div className="why">
-                <b>{index ? "Another option" : "Why this works"}</b>
-                <p>
-                  {option.comparison === "tradeoff"
-                    ? "This option shortens the longest round trip, even though the average trip is longer."
-                    : option.comparison === "shorter"
-                      ? "This option shortens the longest round trip without increasing average travel time."
-                      : option.costIncomplete
-                        ? "The visit fits the available time, including travel both ways."
-                        : "The visit fits the listed hours, and the cost check includes travel both ways."}
-                </p>
-                {option.costIncomplete && <b>Some costs are unknown.</b>}
-              </div>
-              <PrivateCost
-                option={option}
-                index={index}
-                dest={dest}
-                readCosts={readCosts}
-                blocked={blocked}
-              />
-              {result.options.map((item, i) =>
-                i === index ? null : (
-                  <button
-                    key={i}
-                    className="secondary"
-                    onClick={() => setIndex(i)}
-                  >
-                    {!i
-                      ? "Back to Best Match"
-                      : result.options.length === 2
-                        ? "See the other option"
-                        : item.name}
-                    <Icon name={i ? "next" : "back"} />
-                  </button>
-                ),
-              )}
-              <dialog
-                className="source-sheet"
-                ref={sources}
-                aria-labelledby="sources-title"
-              >
-                <div className="source-head">
-                  <h2 id="sources-title">Sources and details</h2>
-                  <button
-                    aria-label="Close"
-                    onClick={() => sources.current?.close()}
-                  >
-                    <Icon name="close" />
-                  </button>
-                </div>
-                {visits.length < (dest.stops ?? 1) && (
-                  <p>
-                    Shorter option · {visits.length} of {dest.stops} stops
-                  </p>
-                )}
-                {visits.map((visit, i) => (
-                  <VisitDetails
-                    key={visit.url}
-                    visit={visit}
-                    dest={dest}
-                    date={date}
-                    number={visits.length > 1 ? i + 1 : undefined}
-                  />
-                ))}
-                {option.costIncomplete && <p>Some costs are unknown.</p>}
-                <details className="source-links">
-                  <summary>Data sources</summary>
-                  <div className="credits">
-                    <a
-                      href="https://www.geoapify.com/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Geoapify
-                    </a>
-                    <a
-                      href="https://www.openstreetmap.org/copyright"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      © OpenStreetMap contributors
-                    </a>
-                    <a
-                      href="https://openrouteservice.org/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      OpenRouteService
-                    </a>
-                  </div>
-                </details>
-              </dialog>
-            </div>
-          ) : (
-            <>
-              <h2>Keep the plan open</h2>
+          <h2>Keep the plan open</h2>
+          <p>
+            Prices, opening hours or travel information may be missing.{" "}
+            {retry
+              ? "Try another search or start a new room with a different date or activity."
+              : "The host can try another search."}
+          </p>
+          {review && (
+            <div className="why">
+              <b>Your reply stays private</b>
               <p>
-                Prices, opening hours or travel information may be missing.{" "}
-                {retry
-                  ? "Try another search or start a new room with a different date or activity."
-                  : "The host can try another search."}
+                You can review your own details. You don’t need to change them.
               </p>
-              {review && (
-                <div className="why">
-                  <b>Your reply stays private</b>
-                  <p>
-                    You can review your own details. You don’t need to change
-                    them.
-                  </p>
-                </div>
-              )}
-              {retry && (
-                <button
-                  className="primary"
-                  disabled={blocked || now < retryAt}
-                  onClick={retry}
-                >
-                  {now < retryAt
-                    ? "Try again in " + Math.ceil((retryAt - now) / 1000) + "s"
-                    : "Try again"}
-                </button>
-              )}
-              {review && (
-                <button className="secondary" onClick={review}>
-                  <Icon name="edit" />
-                  Review my reply
-                </button>
-              )}
-            </>
+            </div>
           )}
+          {retry && (
+            <button
+              className="primary"
+              disabled={blocked || now < retryAt}
+              onClick={retry}
+            >
+              {now < retryAt
+                ? "Try again in " + Math.ceil((retryAt - now) / 1000) + "s"
+                : "Try again"}
+            </button>
+          )}
+          {review && (
+            <button className="secondary" onClick={review}>
+              <Icon name="edit" />
+              Review my reply
+            </button>
+          )}
+
           {error && <p role="alert">{error}</p>}
         </section>
       </main>

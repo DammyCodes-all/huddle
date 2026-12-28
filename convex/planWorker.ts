@@ -1,4 +1,5 @@
 "use node";
+import { writeVenueCopy } from "../src/server/solVenue.ts";
 import { browse } from "../src/server/browse.ts";
 import { destination } from "./schema.ts";
 import type { Doc } from "./_generated/dataModel.js";
@@ -34,6 +35,13 @@ export const run = internalAction({
       /* Publish a generic gap without private inputs. */
     }
     const boundary = (Math.floor(Date.now() / 15000) + 1) * 15000;
+    // Keep the existing room publication boundary even when wording is slow.
+    await writeVenueCopy(
+      options.flatMap((o) => [o, ...(o.onward ?? [])]),
+      "match",
+      process.env,
+      boundary - Date.now() - 500,
+    );
     await ctx.scheduler.runAt(boundary, internal.planning.release, {
       ...args,
       options,
@@ -61,6 +69,12 @@ export const explore = internalAction({
     } catch {
       /* Provider gaps are retriable. */
     }
+    await writeVenueCopy(
+      items,
+      "explore",
+      process.env,
+      started + 119000 - Date.now(),
+    );
     await ctx.runMutation(internal.explore.finish, { id, started, items });
     return null;
   },
