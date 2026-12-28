@@ -2,14 +2,14 @@ import type { Category } from "./server/live.ts";
 
 // Keep suggestions about what friends can do distinct from verified amenities.
 const ideas: Record<Category, string> = {
-  restaurant: "Share a meal and give everyone a chance to catch up.",
-  cafe: "Meet for a coffee and a long conversation.",
+  restaurant: "I’d order a few dishes to share so everyone gets a taste.",
+  cafe: "How about catching up over coffee here?",
   museum:
     "Explore the exhibits together and compare the stories that caught your attention.",
-  park: "Take a walk together or find a spot to sit and catch up.",
+  park: "How about a walk in the park and a catch-up along the way?",
   cinema: "Pick a film together and save time to debate the ending.",
-  beach: "Walk along the shore or settle in by the water with friends.",
-  gallery: "Browse the artwork together and pick a favourite piece each.",
+  beach: "How about a walk along the shore and a catch-up by the water?",
+  gallery: "Which artwork would each of you take home if you could?",
   bowling: "Split into teams for a few frames of bowling.",
   zoo: "Explore the animal exhibits together at your own pace.",
   themepark:
@@ -36,14 +36,15 @@ const galleries = [
     lon: 3.4819,
     area: "Lekki",
     about:
-      "Explore Nigerian paintings, textiles and sculptures across several floors.",
+      "I’d start with the Nigerian textiles, then see which paintings catch your eye.",
   },
   {
     name: "Red Door Gallery",
     lat: 6.424313,
     lon: 3.423566,
     area: "Victoria Island",
-    about: "Discover contemporary African art together on Victoria Island.",
+    about:
+      "How about picking a favourite piece of contemporary African art each?",
   },
   {
     name: "Terra Kulture Gallery",
@@ -58,7 +59,7 @@ const galleries = [
     lat: 6.440188,
     lon: 3.434826,
     area: "Victoria Island",
-    about: "Browse the artwork together near Five Cowries Creek.",
+    about: "How about a gallery stop near Five Cowries Creek?",
   },
 ];
 
@@ -75,8 +76,8 @@ export function galleryProfile({ name, point }: Place) {
 export function describeVenue(place: Place) {
   const category = place.activity ?? (place.beach ? "beach" : undefined);
   return (
-    galleryProfile(place)?.about ??
     place.about ??
+    galleryProfile(place)?.about ??
     (category ? ideas[category] : undefined)
   );
 }
