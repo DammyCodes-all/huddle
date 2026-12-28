@@ -9,6 +9,28 @@ function register(
 ) {
   for (const label of labels) activities.set(label, { category, hours });
 }
+register("beach", [
+  "beach",
+  "beach day",
+  "beach outing",
+  "beach trip",
+  "day at the beach",
+  "trip to the beach",
+  "go to the beach",
+  "beach hangout",
+  "beach picnic",
+  "beaches",
+]);
+register("bowling", ["bowling", "go bowling", "bowling night"]);
+register("arcade", ["arcade", "arcade games", "arcade night"]);
+register("gallery", ["art gallery", "gallery", "gallery visit"]);
+register("waterpark", ["water park", "waterpark"]);
+register("themepark", ["theme park", "amusement park"]);
+register("zoo", ["zoo", "zoo visit"]);
+register("aquarium", ["aquarium"]);
+register("golf", ["mini golf", "miniature golf"]);
+register("escape", ["escape room", "escape game"]);
+register("mall", ["mall", "shopping mall", "mall trip"]);
 register("park", ["park", "picnic", "park picnic", "picnic in the park"]);
 register("cinema", ["cinema", "movie", "movies", "film"]);
 register("cinema", ["movie night"], [18 * 60, 24 * 60]);
@@ -29,9 +51,14 @@ function normalize(text: string) {
 export function parseProposal(title?: string) {
   if (title === undefined) return undefined;
   const text = normalize(title);
-  const at = text.indexOf(" at ");
+  const cleanLabel = (value: string) =>
+    value
+      .replace(/^(?:let['’]s |lets )/u, "")
+      .replace(/^(?:a|an) /u, "")
+      .replace(/[!?]+$/u, "");
+  const at = activities.has(cleanLabel(text)) ? -1 : text.indexOf(" at ");
   const label = at < 0 ? text : text.slice(0, at);
-  const activity = activities.get(label.replace(/^(?:a|an) /u, ""));
+  const activity = activities.get(cleanLabel(label));
   const venue = !activity ? text : at < 0 ? undefined : text.slice(at + 4);
   return {
     ...activity,

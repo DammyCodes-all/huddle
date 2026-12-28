@@ -94,7 +94,52 @@ export const reveal = v.object({
   options: v.array(recommendation),
   expires: v.number(),
 });
+const reference = {
+  name: v.string(),
+  url: v.string(),
+  activity: v.union(
+    activity,
+    v.literal("beach"),
+    v.literal("bowling"),
+    v.literal("arcade"),
+    v.literal("gallery"),
+    v.literal("waterpark"),
+    v.literal("themepark"),
+    v.literal("zoo"),
+    v.literal("aquarium"),
+    v.literal("golf"),
+    v.literal("escape"),
+    v.literal("mall"),
+  ),
+};
+export const listing = v.object({
+  ...reference,
+  checked: v.number(),
+  opens: v.optional(v.number()),
+  closes: v.optional(v.number()),
+  siteHours: v.boolean(),
+  price: v.optional(v.number()),
+  meal: v.boolean(),
+});
 export default defineSchema({
+  explorations: defineTable({
+    roomId: v.id("rooms"),
+    round: v.number(),
+    started: v.number(),
+    pending: v.boolean(),
+    items: v.array(listing),
+    shared: v.array(v.object({ ...reference, visibleAt: v.number() })),
+  }).index("by_room", ["roomId"]),
+  bookmarks: defineTable({
+    memberId: v.id("members"),
+    round: v.number(),
+    items: v.array(v.object(reference)),
+  }).index("by_member_round", ["memberId", "round"]),
+  browseUsage: defineTable({
+    day: v.string(),
+    runs: v.number(),
+    last: v.number(),
+  }).index("by_day", ["day"]),
   rooms: defineTable({
     destination: v.optional(destination),
     inviteHash: v.string(),

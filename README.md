@@ -2,7 +2,7 @@
 
 Plan a real day out without asking anyone to justify what they can afford. A group shares a link, answers privately and finds an outing that works, including the ride home.
 
-**Build Break Week 3 · Phase 4.4 integrated locally.** Start with an idea or open discovery, choose a city and local date, then preview and share the room. Guests can type or dictate an editable reply and confirm it from a summary. [Live discovery](docs/discovery.md#dated-rooms) uses the outing city’s time zone and currency. [Voice verification](docs/voice.md) and provider coverage checks are still in progress.
+**Build Break Week 3 · Phase 4.5 integrated locally.** Start with an idea or open discovery, choose a city and local date, then preview and share the room. In the waiting room, choose [Explore places](docs/discovery.md#explore-places) to browse, save privately or suggest a place anonymously. Guests can type or dictate an editable reply and confirm it from a summary. [Live discovery](docs/discovery.md#dated-rooms) uses the outing city’s time zone and currency. [Voice verification](docs/voice.md) and provider coverage checks are still in progress.
 
 The [Mastra runtime check](docs/ai-runtime.md) uses synthetic data on local and development Convex. See the [three-model benchmark setup](docs/ai-runtime.md#set-up-the-three-model-benchmark).
 

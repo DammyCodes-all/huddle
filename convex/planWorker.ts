@@ -1,4 +1,7 @@
 "use node";
+import { browse } from "../src/server/browse.ts";
+import { destination } from "./schema.ts";
+import type { Doc } from "./_generated/dataModel.js";
 import { v } from "convex/values";
 import { internal } from "./_generated/api.js";
 import { internalAction } from "./_generated/server.js";
@@ -36,6 +39,29 @@ export const run = internalAction({
       options,
       ...(options.length ? { costs } : {}),
     });
+    return null;
+  },
+});
+
+export const explore = internalAction({
+  args: {
+    id: v.id("explorations"),
+    started: v.number(),
+    destination,
+    proposal: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (
+    ctx,
+    { id, started, destination, proposal },
+  ): Promise<null> => {
+    let items: Doc<"explorations">["items"] = [];
+    try {
+      items = await browse(destination, proposal, process.env);
+    } catch {
+      /* Provider gaps are retriable. */
+    }
+    await ctx.runMutation(internal.explore.finish, { id, started, items });
     return null;
   },
 });

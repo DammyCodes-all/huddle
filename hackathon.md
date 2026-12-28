@@ -92,7 +92,7 @@ Extended the planner to up to three stops, private return-trip estimates, bounde
 
 Replaced the temporary welcome with mobile-first onboarding, city and currency selection, a destination-local calendar, and accessible touch/keyboard interaction with reduced motion ([#13](https://github.com/DammyCodes-all/huddle/pull/13)). Local Chromium checks intercepted room creation; live Badagry and Ojo lookups returned Africa/Lagos and NGN. No hosted room writes from the onboarding checks, physical-phone end-to-end check, production deployment or event submission (`src/app/welcome.tsx`, `src/app/country-picker.tsx`, `src/app/destination.tsx`, `scripts/check-welcome.py`).
 
-### 2026-12-27 - working tree
+### 2026-12-27 - 89e0322
 
 Merged venue text checks for meal packages and last entry, plus private fare ceilings and wheelchair journey checks ([#15](https://github.com/DammyCodes-all/huddle/pull/15), `src/server/venueText.ts`, `src/server/travel.ts`).
 
@@ -111,3 +111,7 @@ Connected the approved waiting room to live membership, batched counts and perso
 Unified WhatsApp sharing and Copy invite across the creation postcard, solo waiting room and group invitation dialog (`src/app/share-actions.tsx`). Chromium checked matching message text, the full admission link and manual selection when clipboard access fails (`scripts/check-invitation.py`, `scripts/check-entry.py`). The checks used synthetic rooms and inspected the WhatsApp URL without sending a message.
 
 Integrated the approved private conversation for dated rooms (`src/app/conversation.tsx`). Guests can dictate, edit text, add a need conversationally and confirm a separate summary card. Chromium checked synthetic rooms on local Convex with simulated transcription and Sol responses (`scripts/check-conversation.py`, `scripts/check-entry.py`). Live AssemblyAI access and provider settings remain unverified.
+
+### 2026-12-28 - working tree
+
+Connected waiting-room discovery to a Convex job, private bookmarks and anonymous room suggestions (`src/app/explore.tsx`, `convex/explore.ts`, `src/server/browse.ts`). Tested membership, expiry, proposal categories and missing evidence with synthetic data (`tests/explore.test.ts`). Chromium exercised the built app with local Convex and sample beach listings at five viewport widths (`scripts/check-explore.py`). Live provider coverage and physical phones remain unverified.
