@@ -59,7 +59,12 @@ export const read = query({
       saved: mine?.items ?? [],
       shared: (row?.shared ?? [])
         .filter((x) => x.visibleAt <= now)
-        .map(({ name, url, activity }) => ({ name, url, activity }))
+        .map(({ name, url, activity, point }) => ({
+          name,
+          url,
+          activity,
+          ...(point ? { point } : {}),
+        }))
         .sort((a, b) => a.url.localeCompare(b.url)),
     };
   },
@@ -160,8 +165,8 @@ export const change = mutation({
     const item = row?.items.find((x) => x.url === args.url);
     if (!row || !item || row.started + ttl <= Date.now())
       throw new ConvexError("Refresh places");
-    const { name, url, activity } = item;
-    const ref = { name, url, activity };
+    const { name, url, activity, point } = item;
+    const ref = { name, url, activity, ...(point ? { point } : {}) };
     if (args.action === "share") {
       if (row.shared.some((x) => x.url === url)) return null;
       if (row.shared.length >= 48) throw new ConvexError("Room full");
