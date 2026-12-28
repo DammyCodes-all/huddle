@@ -714,6 +714,7 @@ function Room({
       const result = data.reveal;
       return (
         <GroupMatch
+          title={data.title}
           key={result.expires}
           result={result}
           dest={dest}
