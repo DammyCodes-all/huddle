@@ -1,9 +1,11 @@
+import { Plan, CostLabel, Receipt } from "./plan";
+import { useDecision, type Controls } from "./decision";
 import { describeVenue, galleryProfile } from "../venue-copy";
 import { useState, useEffect, useRef } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Destination } from "./conversation";
-import { clock } from "./outing";
+import { clock, clockRange } from "../time";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { SolPose } from "./sol-pose";
 import "./group-match.css";
@@ -13,7 +15,14 @@ type Costs = FunctionReturnType<typeof api.planning.mine>;
 type Result = NonNullable<
   NonNullable<FunctionReturnType<typeof api.guests.watch>>["reveal"]
 >;
+export type Cost = NonNullable<Costs>[number];
+export type Visit = NonNullable<Result["options"][number]["onward"]>[number];
 type Props = {
+  presentation?: Pick<
+    ReturnType<typeof useDecision>,
+    "label" | "message" | "actions" | "status"
+  > & { index: number; setIndex: (i: number) => void; bell: React.ReactNode };
+  controls?: Controls;
   title: string;
   result: Result;
   dest: Destination;
@@ -78,9 +87,7 @@ function VisitDetails({
       <dl className="facts">
         <div>
           <dt>Visit time</dt>
-          <dd>
-            {clock(visit.start)}–{clock(visit.start + visit.duration)}
-          </dd>
+          <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
         </div>
         <div>
           <dt>
@@ -167,11 +174,17 @@ function PrivateCost({
       : null;
   return (
     <>
-      <button className="primary" disabled={busy || blocked} onClick={read}>
-        See my costs
+      <button
+        className="primary"
+        aria-label="See my costs"
+        disabled={busy || blocked}
+        onClick={read}
+      >
+        <CostLabel />
       </button>
       <dialog
         ref={dialog}
+        className="my-receipt"
         aria-label="My private costs"
         onClose={() => setCost(undefined)}
       >
@@ -181,38 +194,7 @@ function PrivateCost({
         {cost === null && (
           <p>Cost details unavailable. Check for a newer plan.</p>
         )}
-        {cost && (
-          <div data-arrive="" className="receipt-lines">
-            <div>
-              <span>Meals, entry and activities</span>
-              <b>{amount(cost.admissionMinor)}</b>
-            </div>
-            <div>
-              <span>
-                {cost.ceiling ? "Maximum travel" : "Travel"} including home
-              </span>
-              <b>{amount(cost.travelMinor)}</b>
-            </div>
-            <div>
-              <span>
-                {cost.ceiling
-                  ? "Maximum total"
-                  : cost.estimated
-                    ? "Estimated total"
-                    : "Total"}
-              </span>
-              <b>
-                {amount(sum !== null && Number.isSafeInteger(sum) ? sum : null)}
-              </b>
-            </div>
-            {cost.estimated && (
-              <p>
-                Estimate using your rate. Traffic, tolls and other charges can
-                change it.
-              </p>
-            )}
-          </div>
-        )}
+        {cost && <Receipt cost={cost} sum={sum} amount={amount} />}
         <button className="primary" onClick={() => dialog.current?.close()}>
           Close
         </button>
@@ -222,6 +204,8 @@ function PrivateCost({
 }
 
 export function GroupMatch({
+  presentation,
+  controls,
   title,
   dest,
   result,
@@ -233,12 +217,30 @@ export function GroupMatch({
   error,
 }: Props) {
   const [stop, setStop] = useState(0);
-  const [index, setIndex] = useState(0);
+  const [localIndex, setLocalIndex] = useState(
+    controls?.decision?.current.choices[0] ?? 0,
+  );
+  const index = presentation?.index ?? localIndex;
+  function selectPlan(i: number) {
+    // Decision shortcuts can jump to a plan with fewer stops.
+    setStop(0);
+    (presentation?.setIndex ?? setLocalIndex)(i);
+  }
   const option = result.options[index];
   const visits = option ? [option, ...(option.onward ?? [])] : [];
   const sources = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(Date.now);
+  const live = useDecision(
+    controls,
+    result,
+    index,
+    selectPlan,
+    blocked,
+    now,
+    back,
+  );
+  const view = presentation ?? live;
   const retryAt = result.expires - 13 * 60_000;
   useEffect(() => {
     heading.current?.focus();
@@ -252,8 +254,6 @@ export function GroupMatch({
     month: "short",
     timeZone: "UTC",
   }).format(new Date(dest.day));
-  const facts = option?.facts;
-  const price = facts?.mealTotal ? facts.setMealMinor : facts?.admissionMinor;
   if (now >= result.expires)
     return (
       <div className="waiting match">
@@ -272,11 +272,10 @@ export function GroupMatch({
     const shown = itinerary ? visits : result.options;
     const selected = itinerary ? stop : index;
     const visit = shown[selected]!;
-    const time = (v: typeof visit) =>
-      clock(v.start) + "–" + clock(v.start + v.duration);
+    const time = (v: typeof visit) => clockRange(v.start, v.start + v.duration);
     const choosePlan = (i: number) => {
-      setIndex(i);
-      setStop(0);
+      live.reset();
+      selectPlan(i);
     };
     const experience = describeVenue(visit);
     const timing =
@@ -302,7 +301,8 @@ export function GroupMatch({
       <>
         <VenueBrowser
           title={title}
-          date={dest.city + " · " + date}
+          bell={presentation?.bell ?? controls?.bell}
+          date={view.status ?? dest.city + " · " + date}
           back={back}
           tabs={
             itinerary &&
@@ -322,7 +322,7 @@ export function GroupMatch({
           }
           match
           best={index === 0}
-          label={index ? "Sol’s alternative" : "Sol’s best match"}
+          label={view.label}
           venues={shown.map((v, i) => ({
             ...v,
             meta:
@@ -337,32 +337,32 @@ export function GroupMatch({
           info={() => sources.current?.showModal()}
           status={error || null}
           description={
+            view.message ?? (
+              <>
+                {experience}{" "}
+                {itinerary
+                  ? "This stop fits the group’s day."
+                  : timing + " fits everyone’s schedule."}
+                {paid !== undefined && paid > 0 && (
+                  <small className="cost-note">
+                    {money(dest, paid)}{" "}
+                    {visit.facts?.mealTotal ? "set meal" : "entry"}
+                  </small>
+                )}
+                {option.costIncomplete && (
+                  <small className="cost-note">Some costs are unknown</small>
+                )}
+              </>
+            )
+          }
+          actions={
             <>
-              {experience}{" "}
-              {itinerary
-                ? "This stop fits the group’s day."
-                : timing + " fits everyone’s schedule."}
-              {paid !== undefined && paid > 0 && (
-                <small className="cost-note">
-                  {money(dest, paid)}{" "}
-                  {visit.facts?.mealTotal ? "set meal" : "entry"}
-                </small>
-              )}
-              {option.costIncomplete && (
-                <small className="cost-note">Some costs are unknown</small>
-              )}
+              {view.actions}
+              <Directions venue={visit} />
             </>
           }
-          actions={<Directions venue={visit} />}
           extra={
             <>
-              <b>
-                {date} · {dest.zone}
-              </b>
-              <div>
-                <strong>Why this works</strong>
-                <p>{why}</p>
-              </div>
               {visits.length < (dest.stops ?? 1) && (
                 <p>
                   Shorter option · {visits.length} of {dest.stops} stops
@@ -380,22 +380,40 @@ export function GroupMatch({
                     <small>{time(v)}</small>
                   </button>
                 ))}
-              {price !== undefined && visits.length === 1 && (
-                <p>
-                  {facts?.mealTotal ? "Set meal" : "Entry"} ·{" "}
-                  {money(dest, price)} per person
-                </p>
-              )}
-              <div className="waiting match venue-cost">
-                <PrivateCost
-                  key={index}
-                  option={option}
-                  index={index}
-                  dest={dest}
-                  readCosts={readCosts}
-                  blocked={blocked}
-                />
-              </div>
+              <Plan
+                key={visit.url}
+                visit={visit}
+                date={date}
+                city={dest.city}
+                price={paid}
+                format={(n) => money(dest, n)}
+                notice={
+                  view.message ??
+                  (visit.activity === "gallery" &&
+                  visit.duration === 60 &&
+                  !itinerary &&
+                  !option.comparison
+                    ? undefined
+                    : why)
+                }
+                step={(d) => {
+                  const i = (selected + d + shown.length) % shown.length;
+                  if (itinerary) setStop(i);
+                  else choosePlan(i);
+                }}
+              >
+                {" "}
+                <div className="waiting match venue-cost">
+                  <PrivateCost
+                    key={index}
+                    option={option}
+                    index={index}
+                    dest={dest}
+                    readCosts={readCosts}
+                    blocked={blocked}
+                  />
+                </div>
+              </Plan>
             </>
           }
         />
@@ -429,10 +447,7 @@ export function GroupMatch({
               />
             ))}
             {option.costIncomplete && <p>Some costs are unknown.</p>}
-            {visits.map((v) => (
-              <PhotoCredit key={v.url} venue={v} />
-            ))}
-            <details className="source-links">
+            <details key={option.url} className="source-links">
               <summary>Data sources</summary>
               <div className="credits">
                 <a
@@ -457,6 +472,9 @@ export function GroupMatch({
                   OpenRouteService
                 </a>
               </div>
+              {visits.map((v) => (
+                <PhotoCredit key={v.url} venue={v} />
+              ))}
             </details>
           </dialog>
         </div>

@@ -206,17 +206,8 @@ type Props = {
   update?: (p: Profile) => void;
   failure?: "full" | "closed" | "invalid";
 };
-export function deadlineText(value: number, zone: string) {
-  return (
-    new Intl.DateTimeFormat("en-GB", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: zone,
-    }).format(value) +
-    " · " +
-    zone
-  );
-}
+import { datedTime as deadlineText } from "../time";
+export { deadlineText };
 function localInput(ms: number, zone: string) {
   return new Intl.DateTimeFormat("sv-SE", {
     dateStyle: "short",
@@ -644,10 +635,10 @@ export function CheckIn({
           }}
         >
           <h2>Reply deadline</h2>
-          <p>Pick a future time before the outing on {dest?.day}.</p>
-          <label htmlFor="time">
-            {dest?.city} time ({zone})
-          </label>
+          <p>
+            Pick a time before {dest?.day}, local to {dest?.city}.
+          </p>
+          <label htmlFor="time">Time</label>
           <input
             type="datetime-local"
             id="time"

@@ -52,6 +52,7 @@ async function ready(isIdea = false, partial = false) {
     "./batches.ts": () => import("../convex/batches.ts"),
     "./guests.ts": () => import("../convex/guests.ts"),
     "./planning.ts": () => import("../convex/planning.ts"),
+    "./decisions.ts": () => import("../convex/decisions.ts"),
     "./planWorker.ts": () => import("../convex/planWorker.ts"),
   });
   const { roomId, session, invite } = await t.mutation(api.guests.create, {
@@ -741,4 +742,182 @@ test("rough targets and needs stay private and cannot coexist with a numeric cap
   assert.deepEqual((await resume(guest)).answer, changed);
   for (const payload of [await resume(host), await read()])
     assert.doesNotMatch(JSON.stringify(payload), /Quiet table|targetMinor/);
+});
+
+async function deciding(partial = false, count = 3) {
+  const { t, args, host, guest, third, read } = await ready(false, partial);
+  const options = Array.from({ length: count }, (_, i) => ({
+    ...option,
+    name: "Park " + i,
+    start: 630 + i * 15,
+  }));
+  assert.ok(await t.mutation(internal.planning.release, { ...args, options }));
+  const expires = (await read()).reveal!.expires;
+  const start = { minutes: 2, expires };
+  await assert.rejects(t.mutation(api.decisions.start, { ...guest, ...start }));
+  await t.mutation(api.decisions.start, { ...host, ...start });
+  async function view({ roomId, session } = host) {
+    const { viewer } = await t.mutation(api.guests.connect, {
+      roomId,
+      session,
+    });
+    return (await t.query(api.guests.watch, { roomId, viewer }))!;
+  }
+  async function tick(ms = 15000) {
+    mock.timers.tick(ms);
+    await t.finishInProgressScheduledFunctions();
+  }
+  const respond = (who: typeof guest, version: number, choice: number | null) =>
+    t.mutation(api.decisions.respond, { ...who, choice, version });
+  async function pair(v: number, a: number | null, b: number | null) {
+    await respond(partial ? third : host, v, a);
+    await respond(guest, v, b);
+    await tick();
+  }
+  async function ballot() {
+    for (let i = 0; i < count; i++) {
+      const current = (await view()).decision!.current;
+      assert.equal(current.stage, "review");
+      assert.deepEqual(current.choices, [i]);
+      await pair(i + 1, i, null);
+    }
+    assert.equal((await view()).decision?.current.stage, "vote");
+  }
+  return { t, host, guest, third, view, tick, respond, pair, ballot };
+}
+test("D01 D10 only explicit unanimity among frozen respondents confirms", async () => {
+  const { view, respond, t, host, third, guest, tick } = await deciding(true);
+  await assert.rejects(respond(host, 1, 0));
+  await assert.rejects(t.mutation(api.guests.save, { ...host, answer }));
+  await respond(third, 1, 0);
+  await tick();
+  assert.equal((await view()).phase, "planning");
+  await respond(guest, 1, 0);
+  await assert.rejects(
+    t.mutation(api.decisions.reopen, { ...host, version: 1 }),
+  );
+  await tick();
+  assert.equal((await view()).decision?.winner?.name, "Park 0");
+  await assert.rejects(
+    t.mutation(api.decisions.reopen, { ...host, version: 2 }),
+  );
+});
+test("D03 hidden votes, stale versions, duplicate votes and abstention", async () => {
+  const { view, respond, host, guest, tick, ballot, t } = await deciding();
+  await ballot();
+  await assert.rejects(respond(guest, 3, 2));
+  await assert.rejects(respond(guest, 4, 3));
+  const before = await view(host);
+  await respond(guest, 4, 2);
+  assert.deepEqual(await view(host), before);
+  const own = await view(guest);
+  assert.equal(own.decision?.submitted, true);
+  assert.deepEqual(Object.keys(own.decision!).sort(), [
+    "current",
+    "eligible",
+    "submitted",
+  ]);
+  assert.equal(
+    await t.query(api.guests.watch, {
+      roomId: host.roomId,
+      viewer: "0".repeat(64),
+    }),
+    null,
+  );
+  await assert.rejects(respond(guest, 4, 0));
+  await respond(host, 4, null);
+  await tick();
+  assert.equal((await view()).decision?.winner?.name, "Park 2");
+});
+for (const consent of [false, true])
+  test(
+    "D11 tied leaders only, second tie and wheel consent " + consent,
+    async () => {
+      const { view, respond, host, ballot, pair } = await deciding();
+      await ballot();
+      await pair(4, 0, 2);
+      assert.deepEqual((await view()).decision?.current.choices, [0, 2]);
+      await assert.rejects(respond(host, 5, 1));
+      await pair(5, 2, 0);
+      assert.equal((await view()).decision?.current.stage, "wheel");
+      await pair(6, 1, consent ? 1 : null);
+      if (consent)
+        assert.match((await view()).decision!.winner!.name, /^Park [02]$/);
+      else assert.equal((await view()).round, 2);
+    },
+  );
+test("D11 zero votes reopen suggestions", async () => {
+  const { view, pair, ballot } = await deciding();
+  await ballot();
+  await pair(4, null, null);
+  assert.equal((await view()).round, 2);
+});
+test("D03 deadline closes with only votes cast", async () => {
+  const { view, host, respond, ballot, tick } = await deciding();
+  await ballot();
+  await respond(host, 4, 1);
+  await tick(120000);
+  assert.equal((await view()).decision?.winner?.name, "Park 1");
+});
+test("D09 membership change invalidates an unconfirmed decision", async () => {
+  const { view, host, respond, t, tick, guest } = await deciding();
+  await respond(host, 1, 0);
+  await respond(guest, 1, 0);
+  await t.run(async (ctx) => {
+    const m = (await ctx.db.query("members").collect()).find(
+      (m) => m.role === "guest",
+    )!;
+    await ctx.db.patch(m._id, { active: false });
+  });
+  await tick();
+  assert.equal((await view()).round, 2);
+});
+test("D01 host reopening clears choices, rejects old responses and starts a new round", async () => {
+  const { view, host, guest, t, respond } = await deciding();
+  await assert.rejects(
+    t.mutation(api.decisions.reopen, { ...guest, version: 1 }),
+  );
+  await t.mutation(api.decisions.reopen, { ...host, version: 1 });
+  await assert.rejects(respond(guest, 1, 0));
+  assert.equal((await view()).round, 2);
+  assert.equal((await view()).reveal, undefined);
+});
+test("D10 no feasible alternative reopens suggestions", async () => {
+  const { view, pair } = await deciding(false, 1);
+  await pair(1, 0, null);
+  assert.equal((await view()).round, 2);
+});
+test("Private suggestions reorder verified alternatives once without counting as approval", async () => {
+  const { t, host, guest, view, tick, respond, pair } = await deciding();
+  const adjust = (preferred: number) =>
+    t.mutation(api.decisions.respond, {
+      ...guest,
+      version: 1,
+      choice: null,
+      preferred,
+    });
+  await assert.rejects(adjust(0));
+  await assert.rejects(adjust(12));
+  await adjust(2);
+  await respond(host, 1, 0);
+  await tick();
+  assert.deepEqual((await view()).decision?.current.choices, [2]);
+  await pair(2, 2, null);
+  assert.deepEqual((await view()).decision?.current.choices, [1]);
+  await pair(3, 1, null);
+  assert.equal((await view()).decision?.current.stage, "vote");
+});
+test("Only eligible reviewers may dictate a private adjustment before responding", async () => {
+  const { t, host, guest, respond } = await deciding(true);
+  const begin = (who: typeof guest) =>
+    t.mutation(internal.guests.beginTurn, { ...who, voice: true });
+  await assert.rejects(begin(host));
+  await assert.rejects(t.mutation(internal.guests.beginTurn, guest));
+  const id = await begin(guest);
+  assert.ok(id);
+  assert.ok(
+    await t.mutation(internal.guests.finishTurn, { ...guest, id, voice: true }),
+  );
+  await respond(guest, 1, null);
+  await assert.rejects(begin(guest));
 });

@@ -14,7 +14,9 @@ type Props = {
 };
 
 function frame(map: MapInstance, pins: Pin[], active: number, focus: boolean) {
-  const root = map.getContainer().closest("main")!;
+  const root = map.getContainer().closest("main");
+  // A queued resize may arrive after the room replaces the map.
+  if (!root) return;
   const top = root.querySelector("header")!.getBoundingClientRect().bottom;
   const sheet = root.querySelector("#sheet")!.getBoundingClientRect();
   const desktop = matchMedia("(min-width:1001px)").matches;

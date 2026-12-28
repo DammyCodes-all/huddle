@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-28T10:26:12Z
+- **Last updated:** 2026-12-28T13:18:18Z
 
 ## Partner evidence
 
@@ -119,3 +119,7 @@ Connected waiting-room discovery to a Convex job, private bookmarks and anonymou
 Connected the group result and recovery views to the existing batched Convex snapshot (`src/app/group-match.tsx`, `src/app/room.tsx`). Added bounded travel comparisons to the ranked pair (`src/server/discovery.ts`, `src/server/itineraries.ts`). A local two-session Chromium check reached the empty result, checked host-only retry and opened a private reply. The [matching harness](prototypes/matching/) exercised ranked synthetic results, alternatives and separate cost dialogs with simulated cost responses. Live matching and physical devices remain unverified.
 
 Integrated the venue map in Explore and group matches (`src/app/venue-browser.tsx`, `src/app/venue-map.tsx`). Convex retains public venue points on saves, batched suggestions and itinerary stops. Local Chromium checks used synthetic listings and a sample match to verify private saves, list fallback and separate cost lookups (`scripts/check-explore.py`, `scripts/check-map.py`). Live discovery and routing were not exercised in this pass.
+
+Added private adjustments and anonymous voting to the match view (`src/app/decision.tsx`, `convex/decisions.ts`). Two local Chromium sessions used synthetic matches on the list fallback, reviewed two alternatives and confirmed the same result after a vote and an abstention. A throttled 320 px viewport exercised the initial decision. Convex tests covered frozen eligibility, rejected duplicates, runoff, wheel consent and reopening (`tests/planning.test.ts`). No physical devices or live matching providers were used.
+
+Integrated the reviewed map actions, private cost ticket, Sol adjustment thread and illustrated room updates (`src/app/group-match.tsx`, `src/app/plan.tsx`, `src/app/room-updates.tsx`). In two local Chromium sessions using synthetic London matches, the host used the map and the guest used the fallback. Each saw their own estimate. A named suggestion reordered the alternatives. Both saw voting open and the same outcome after a vote and an abstention. Checked keyboard, touch, reduced motion, map failure and throttled loading with `scripts/check-map.py`. Entry and conversation checks passed with simulated transcription and suggestions. Live audio providers and physical phones remain unverified.

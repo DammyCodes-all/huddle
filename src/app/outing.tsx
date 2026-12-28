@@ -130,8 +130,3 @@ export function toMinutes(value: string) {
   const [h, m] = value.split(":").map(Number);
   return h! * 60 + m!;
 }
-export function clock(minutes: number) {
-  return [Math.floor(minutes / 60), minutes % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-}

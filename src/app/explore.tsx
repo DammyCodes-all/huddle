@@ -4,7 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Destination } from "./conversation";
 import { VenueBrowser, PhotoCredit, Directions } from "./venue-browser";
-import { clock } from "./outing";
+import { clockRange, datedTime } from "../time";
 import s from "./explore.module.css";
 
 type Feed = FunctionReturnType<typeof api.explore.read>;
@@ -150,7 +150,7 @@ export function Explore({
   const hours = (item: Listing) =>
     item.opens === undefined || item.closes === undefined
       ? "Hours unconfirmed"
-      : clock(item.opens) + "–" + clock(item.closes);
+      : clockRange(item.opens, item.closes);
   const [active, setActive] = useState("");
   const places = list ?? [];
   const index = Math.max(
@@ -288,7 +288,7 @@ export function Explore({
               <p>Suggestions are anonymous and aren’t votes.</p>
             )}
             <p>
-              Local time · {destination.zone}. Travel there and back still needs
+              Hours are local to the venue. Travel there and back still needs
               checking. Unknown prices can’t confirm a firm budget.
             </p>
             {place && <Directions venue={venues[index]!} />}
@@ -382,11 +382,7 @@ export function Explore({
                   {details ? (
                     <>
                       <p>
-                        Checked{" "}
-                        {new Date(details.checked).toLocaleString("en-GB", {
-                          timeZone: destination.zone,
-                        })}{" "}
-                        · {destination.zone}
+                        Checked {datedTime(details.checked, destination.zone)}
                       </p>
                       <div className={s.preview}>
                         <b>{hours(details)}</b>
@@ -423,7 +419,13 @@ export function Explore({
                       View OpenStreetMap listing
                     </a>
                   </p>
-                  <PhotoCredit venue={selected.place} />
+                  {galleryProfile(selected.place)?.name ===
+                    "Nike Art Gallery" && (
+                    <details className="source-links">
+                      <summary>Data sources</summary>
+                      <PhotoCredit venue={selected.place} />
+                    </details>
+                  )}
                   Travel costs are still unknown.
                 </>
               )}

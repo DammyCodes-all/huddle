@@ -232,6 +232,39 @@ export async function POST(request: NextRequest) {
           headers,
         });
       }
+      case "startDecision":
+        if (![round, data.expires, data.minutes].every(Number.isSafeInteger))
+          return fail(400);
+        await db.mutation(api.decisions.start, {
+          ...auth,
+          round,
+          expires: data.expires,
+          minutes: data.minutes,
+        });
+        break;
+      case "respond":
+      case "reopen":
+        if (![round, data.version].every(Number.isSafeInteger))
+          return fail(400);
+        if (op === "respond") {
+          if (data.choice !== null && !Number.isSafeInteger(data.choice))
+            return fail(400);
+          await db.mutation(api.decisions.respond, {
+            ...auth,
+            round,
+            version: data.version,
+            ...(Number.isSafeInteger(data.preferred)
+              ? { preferred: data.preferred }
+              : {}),
+            choice: data.choice,
+          });
+        } else
+          await db.mutation(api.decisions.reopen, {
+            ...auth,
+            round,
+            version: data.version,
+          });
+        break;
       case "plan":
         if (!Number.isSafeInteger(round)) return fail(400);
         await db.mutation(api.planning.request, { ...auth, round });
@@ -316,6 +349,11 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ ok: true }, { headers });
   } catch (error) {
+    if (
+      error instanceof ConvexError &&
+      error.data === "This decision is unavailable. Check the room."
+    )
+      return fail(412);
     if (error instanceof ConvexError && error.data === "Entry closed")
       return fail(410);
     if (error instanceof ConvexError && error.data === "Room full")

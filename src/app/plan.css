@@ -1,0 +1,280 @@
+.venue-browser[data-level="high"] #sheet.matched {
+  background: #fffbf2;
+}
+.venue-browser[data-level="high"]
+  .matched
+  #summary
+  :is(#visual, .title, #subtitle) {
+  display: none;
+}
+.venue-browser[data-level="high"] .matched #extra {
+  display: block;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.day-ticket {
+  position: relative;
+  border: var(--edge);
+  border-radius: 21px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 3px var(--ink);
+  touch-action: pan-y;
+}
+.ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 17px;
+  background: var(--brand);
+  color: white;
+  position: relative;
+  isolation: isolate;
+}
+.ticket-top:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(
+    circle at 98% 140%,
+    transparent 0 13px,
+    #ffffff1f 14px 15px,
+    transparent 16px 23px
+  );
+  mask-image: linear-gradient(to right, transparent 34%, black);
+}
+.venue-browser .ticket-top h2 {
+  color: white;
+  font: 700 clamp(25px, 7.1vw, 27px)/1.03 var(--display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.02em;
+}
+.area {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  color: #fff;
+}
+.area svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  flex: none;
+  color: var(--sun);
+}
+.print {
+  position: relative;
+  flex: none;
+  width: 28%;
+  max-width: 98px;
+  padding: 4px 4px 9px;
+  background: #fffef8;
+  border-radius: 6px;
+  transform: rotate(6deg);
+  box-shadow: 0 2px 5px #10134477;
+}
+.print:after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  width: 45%;
+  height: 12px;
+  left: 28%;
+  background: #ffdb43ee;
+  transform: rotate(-13deg);
+}
+.print img,
+.gallery-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.21;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.day-ticket dl {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 0.72fr;
+  padding: 14px 0;
+  margin: 0;
+  border-top: 2px dashed #bbc6ee;
+}
+.day-ticket dl > div {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+.day-ticket dl > div + div {
+  border-left: 1px dashed #a4aac2;
+}
+.day-ticket dt {
+  font: 400 13px/1.25 var(--body);
+  color: #555c7c;
+}
+.day-ticket dd {
+  margin: 0;
+  font: 700 16px/1.35 var(--body);
+  text-wrap: balance;
+}
+.day-ticket dd:last-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.guide {
+  margin: 18px 2px 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #373b60;
+}
+.venue-browser #extra .private-row .venue-cost > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 57px;
+  padding: 7px 14px;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 2px dashed #9acbbf;
+  background: #daf7eb;
+  color: var(--ink);
+  box-shadow: none;
+  font: 700 18px var(--display);
+}
+.venue-browser #extra .private-row .venue-cost > button:hover {
+  background: #bdf3da;
+}
+.venue-browser #extra .private-row .venue-cost > button:focus-visible {
+  outline-offset: -4px;
+}
+.private-row .wallet {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.private-row button small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: #165a50;
+  font: 700 13px var(--body);
+}
+.private-row small svg {
+  width: 16px;
+  height: 16px;
+}
+.private-row button > svg:last-child {
+  width: 18px;
+  height: 18px;
+}
+.venue-browser .private-row dialog.my-receipt {
+  width: min(390px, 92vw);
+  margin: auto;
+  padding: 22px;
+  color: var(--ink);
+  background: #fffbf2;
+}
+.venue-browser .private-row .my-receipt h2 {
+  margin: 10px 0 16px;
+  font: 700 27px var(--display);
+}
+.my-receipt .total {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  background: #daf7eb;
+  border-radius: 16px;
+}
+.my-receipt .total .wallet {
+  width: 52px;
+  height: 52px;
+}
+.my-receipt .total span {
+  font-size: 14px;
+  color: #165a50;
+  font-weight: 700;
+}
+.my-receipt .total strong {
+  display: block;
+  font:
+    700 31px/1.1 Naira,
+    var(--display);
+}
+.my-receipt .receipt-body dl {
+  display: block;
+  padding: 0;
+  border: 0;
+  margin: 12px 0;
+}
+.my-receipt .receipt-body dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-left: 0;
+  border-bottom: 1px dashed #10134440;
+  padding: 12px 0;
+}
+.my-receipt .receipt-body dt {
+  font: 16px var(--body);
+  color: var(--ink);
+  text-align: left;
+}
+.my-receipt .receipt-body dd {
+  font:
+    700 16px Naira,
+    var(--body);
+}
+.my-receipt .receipt-body p {
+  font-size: 14px;
+  color: #51536c;
+  margin: 14px 0 18px;
+}
+.venue-browser #extra .private-row dialog.my-receipt button {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 365px), (max-height: 750px) {
+  .ticket-top {
+    padding: 12px 14px;
+  }
+  .print {
+    max-width: 74px;
+  }
+  .venue-browser .ticket-top h2 {
+    font-size: 24px;
+  }
+  .day-ticket dl {
+    padding: 9px 0;
+  }
+  .day-ticket dd {
+    font-size: 14px;
+  }
+  .area {
+    font-size: 13px;
+    margin: 0 0 3px;
+  }
+  .guide {
+    margin: 14px 1px;
+    font-size: 14px;
+  }
+  .venue-browser #extra .private-row .venue-cost > button {
+    gap: 7px;
+    padding: 5px 10px;
+    min-height: 49px;
+    font-size: 16px;
+  }
+  .private-row .wallet {
+    width: 30px;
+    height: 30px;
+  }
+}

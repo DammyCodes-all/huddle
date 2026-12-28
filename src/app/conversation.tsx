@@ -11,7 +11,7 @@ import type { Preferences } from "../server/preferences";
 import type { Identity } from "./room";
 import { parseBudget, timeRange } from "../conversation";
 import { categories, questions, type Details, type Category } from "../details";
-import { clock } from "./outing";
+import { inputClock, clockRange } from "../time";
 import {
   ConversationSol,
   stickers,
@@ -35,7 +35,7 @@ type Props = {
   editable: boolean;
   error: string;
   onBack: () => void;
-  onSave: (answer: Answer) => void;
+  onSave: (answer: Answer, messages: Message[]) => void;
   suggest: (message: string) => Promise<Preferences | null>;
   transcribe: (audio: string) => Promise<string | null>;
 };
@@ -85,7 +85,7 @@ export function Conversation({
     day: "numeric",
     month: "short",
   }).format(new Date(dest.day));
-  const when = "When are you free on " + day + ", " + dest.city + " time?";
+  const when = "When are you free on " + day + " in " + dest.city + "?";
   const howMuch = "How much would you like to spend, including your ride home?";
   const what = "What sounds fun?";
   const need = "Anything I should plan around?";
@@ -137,7 +137,7 @@ export function Conversation({
       minimumFractionDigits: 0,
       maximumFractionDigits: dest.digits,
     }).format(n / 10 ** dest.digits);
-  const period = range ? clock(range.from) + "–" + clock(range.until) : "";
+  const period = range ? clockRange(range.from, range.until) : "";
   const budgetLabel =
     budget?.targetMinor !== undefined
       ? price(budget.targetMinor) + " · Rough target"
@@ -247,7 +247,7 @@ export function Conversation({
         "time",
         "What time can you leave and when do you need to be back, in " +
           dest.city +
-          " time?",
+          "?",
       );
       return;
     }
@@ -285,8 +285,8 @@ export function Conversation({
   function answerTime(value: string) {
     const interval = timeRange(value);
     if (!interval)
-      return setProblem("Use a range like 5–9 pm or pick both times below.");
-    respond(value, () => {
+      return setProblem("Use a range like 5–9 PM or pick both times below.");
+    respond(clockRange(interval.from, interval.until), () => {
       setRange(interval);
       if (editing) review("I’ve updated your times.");
       else askBudget(proposal);
@@ -366,11 +366,20 @@ export function Conversation({
   }
   function confirm() {
     if (!range || !budget || !editable || pending) return;
-    onSave({
-      availability: dest.day + " · " + period + " " + dest.zone,
-      details,
-      trip: { ...range, ...budget, currency: dest.currency, interest, travel },
-    });
+    onSave(
+      {
+        availability: dest.day + " · " + period + " " + dest.zone,
+        details,
+        trip: {
+          ...range,
+          ...budget,
+          currency: dest.currency,
+          interest,
+          travel,
+        },
+      },
+      messages,
+    );
   }
   function choice(label: string, click: () => void) {
     return (
@@ -400,7 +409,7 @@ export function Conversation({
       </button>
     );
   }
-  const times = ["All day", "12–5 pm", "5–9 pm"];
+  const times = ["All day", "12–5 PM", "5–9 PM"];
   const hint =
     step === "time"
       ? "Or type a time range"
@@ -429,7 +438,7 @@ export function Conversation({
                 name="from"
                 type="time"
                 required
-                defaultValue={range ? clock(range.from) : ""}
+                defaultValue={range ? inputClock(range.from) : ""}
               />
             </label>
             <label>
@@ -439,7 +448,7 @@ export function Conversation({
                 type="time"
                 required
                 defaultValue={
-                  range && range.until < 1440 ? clock(range.until) : ""
+                  range && range.until < 1440 ? inputClock(range.until) : ""
                 }
               />
             </label>
@@ -556,11 +565,8 @@ export function Conversation({
                   aria-label="Your reply"
                 >
                   <h1>Your {day.split(" ")[0]}</h1>
-                  {row(
-                    day + " · " + dest.city + " time",
-                    period,
-                    "availability",
-                    () => change("time", when, period),
+                  {row(day + " · " + dest.city, period, "availability", () =>
+                    change("time", when, period),
                   )}
                   {row(
                     "Budget including your ride home",

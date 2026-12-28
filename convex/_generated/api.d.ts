@@ -10,6 +10,7 @@
 
 import type * as batches from "../batches.js";
 import type * as benchmark from "../benchmark.js";
+import type * as decisions from "../decisions.js";
 import type * as details from "../details.js";
 import type * as discovery from "../discovery.js";
 import type * as explore from "../explore.js";
@@ -29,6 +30,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   batches: typeof batches;
   benchmark: typeof benchmark;
+  decisions: typeof decisions;
   details: typeof details;
   discovery: typeof discovery;
   explore: typeof explore;

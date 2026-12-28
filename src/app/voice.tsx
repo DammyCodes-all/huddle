@@ -4,6 +4,7 @@ import { sendIcon } from "./conversation-art";
 import s from "./room.module.css";
 
 export function Voice({
+  onClip,
   compact = false,
   onActive,
   prompt,
@@ -12,6 +13,7 @@ export function Voice({
   limit,
   disabled,
 }: {
+  onClip?: (clip: Blob) => void;
   compact?: boolean;
   onActive: (active: boolean) => void;
   prompt: string;
@@ -142,7 +144,7 @@ export function Voice({
         if (id !== generation.current) return;
         clearTimeout(timer.current);
         r.stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunks);
+        const blob = new Blob(chunks, { type: r.mimeType });
         if (!blob.size || blob.size > 512000) {
           reset("Try a shorter recording or type instead.");
           return;
@@ -180,6 +182,7 @@ export function Voice({
       if (id !== generation.current) return;
       if (!result) throw new Error();
       if (compact) {
+        onClip?.(audio);
         apply(result);
         reset();
         return;
