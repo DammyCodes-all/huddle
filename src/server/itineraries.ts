@@ -1,3 +1,4 @@
+import { listingDescription } from "../venue-copy.ts";
 import { parseProposal } from "./proposal.ts";
 import { researchAgent, type Coverage, type Choice } from "./researchAgent.ts";
 import { regularHours } from "./hours.ts";
@@ -52,6 +53,9 @@ type PublicFacts = {
   accessibleToilet?: boolean;
 };
 type Visit = {
+  activity: Category;
+  about?: string;
+  point: { lat: number; lon: number };
   beach?: boolean;
   facts?: PublicFacts;
   name: string;
@@ -65,6 +69,7 @@ export type Suggestion = Visit & {
   comparison?: "tradeoff" | "shorter";
 };
 type Listing = {
+  about?: string;
   facts?: PublicFacts;
   paidMinor?: number;
   name: string;
@@ -93,6 +98,10 @@ const details = z.object({
             raw: z.object({
               osm_id: z.union([z.string(), z.number()]),
               osm_type: z.string(),
+              cuisine: z.unknown().optional(),
+              museum: z.unknown().optional(),
+              outdoor_seating: z.unknown().optional(),
+              surface: z.unknown().optional(),
               website: z.unknown().optional(),
               wheelchair: z.unknown().optional(),
               opening_hours: z.string().optional(),
@@ -119,7 +128,7 @@ export async function inspectListing(
   key: string,
   request: typeof fetch,
   checkSite: ReturnType<typeof siteReader>,
-  missingHours?: (url: string) => void,
+  missingHours?: (url: string, about?: string) => void,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
   const url = new URL("https://api.geoapify.com/v2/place-details");
@@ -162,6 +171,7 @@ export async function inspectListing(
     (raw.access && !["yes", "public", "permissive"].includes(raw.access))
   )
     return null;
+  const about = listingDescription(activity, raw);
   const rules = raw.opening_hours ?? props.opening_hours;
   const mapped = rules ? regularHours(rules, destination.day) : null;
   if (rules && !mapped) return null;
@@ -186,6 +196,7 @@ export async function inspectListing(
     if (!rules)
       missingHours?.(
         "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
+        about,
       );
     return null;
   }
@@ -244,6 +255,7 @@ export async function inspectListing(
   if (meal !== undefined) facts.mealTotal = true;
   const paidMinor = meal ?? admission;
   return {
+    ...(about ? { about } : {}),
     ...(Object.keys(facts).length ? { facts } : {}),
     ...(paidMinor !== undefined ? { paidMinor } : {}),
     name: hit.name,
@@ -839,6 +851,9 @@ export async function evaluateListings(
         });
         stops.push({ venue, start, duration });
         visits.push({
+          activity: item.activity,
+          ...(item.about ? { about: item.about } : {}),
+          point: { lat: item.lat, lon: item.lon },
           ...(item.activity === "beach" ? { beach: true } : {}),
           ...(item.facts ? { facts: item.facts } : {}),
           name: item.name,
