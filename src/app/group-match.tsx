@@ -41,15 +41,9 @@ function VisitDetails({
 }) {
   const f = visit.facts;
   const price = (minor: number) => money(dest, minor);
-  const fees = [
-    f?.admissionMinor !== undefined && "Admission · " + price(f.admissionMinor),
-    f?.setMealMinor !== undefined &&
-      (f.mealTotal ? "Set meal included · " : "Listed set meal · ") +
-        price(f.setMealMinor),
-    f?.menuMinor !== undefined &&
-      !f.mealTotal &&
-      "Sample menu item · " + price(f.menuMinor),
-  ].filter(Boolean);
+  const admission = f?.admissionMinor;
+  const meal = f?.setMealMinor;
+  const mainPrice = admission ?? (f?.mealTotal ? meal : undefined);
   const access = [
     f?.wheelchair === true
       ? "Wheelchair access listed. Verify the route."
@@ -70,98 +64,67 @@ function VisitDetails({
   return (
     <article>
       <div className="source-place">
-        <div>
-          <h3>
-            {number && number + ". "}
-            {visit.name}
-          </h3>
-          <span>
-            {date} · {dest.city}
-          </span>
-        </div>
-        <SolPose pose="exploring" width="70" height="70" />
+        <h3>
+          {number && number + ". "}
+          {visit.name}
+        </h3>
+        <span>
+          {date} · {dest.city}
+        </span>
       </div>
       <dl className="facts">
         <div>
-          <dt>
-            <span>
-              <Icon name="calendar" />
-            </span>
-            Planned visit
-          </dt>
+          <dt>Visit time</dt>
           <dd>
-            <b>
-              {clock(visit.start)}–{clock(visit.start + visit.duration)} · Local
-              time
-            </b>
-            {f?.lastEntry !== undefined && (
-              <b>Last entry · {clock(f.lastEntry)}</b>
-            )}
-            {f?.siteHours ? "Venue hours checked. " : ""}Check special hours
-            before leaving.
+            {clock(visit.start)}–{clock(visit.start + visit.duration)}
           </dd>
         </div>
         <div>
           <dt>
-            <span>
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 5h16a1 1 0 011 1v4a2 2 0 000 4v4a1 1 0 01-1 1H4a1 1 0 01-1-1v-4a2 2 0 000-4V6a1 1 0 011-1Z" />
-                <path d="M14 5v3m0 2v4m0 2v3" />
-              </svg>
-            </span>
-            Venue costs
+            {admission !== undefined
+              ? "Entry per person"
+              : f?.mealTotal
+                ? "Set meal"
+                : "Venue cost"}
           </dt>
           <dd>
-            {fees.map((fee, i) => (
-              <b key={i}>{fee}</b>
-            ))}
-            {!fees.length
-              ? "Price unconfirmed."
-              : f?.menuMinor !== undefined && !f.mealTotal
-                ? "Meal total unknown."
-                : "Per person, excluding travel."}
-            {f?.extraCharge &&
-              " Check additional charges" +
-                (f.chargeMinor !== undefined
-                  ? " including " + price(f.chargeMinor)
-                  : "") +
-                "."}
+            {mainPrice === undefined
+              ? "Unknown"
+              : mainPrice === 0
+                ? "Free"
+                : price(mainPrice)}
           </dd>
-        </div>
-        <div>
-          <dt>
-            <span>
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <circle cx="12" cy="4" r="2" />
-                <path d="M4 8q8 3 16 0M12 10v4l-4 7m4-7 4 7" />
-              </svg>
-            </span>
-            Accessibility
-          </dt>
-          <dd>{access}</dd>
         </div>
       </dl>
+      <div className="notes">
+        <h4>Before you go</h4>
+        <p>
+          {f?.siteHours ? "Venue hours checked. " : ""}Times are local. Confirm
+          special hours before leaving.
+          {f?.lastEntry !== undefined &&
+            " Last entry is at " + clock(f.lastEntry) + "."}
+        </p>
+        {meal !== undefined && (!f?.mealTotal || admission !== undefined) && (
+          <p>
+            {f?.mealTotal ? "Set meal included" : "Listed set meal"} ·{" "}
+            {price(meal)}
+          </p>
+        )}
+        {f?.menuMinor !== undefined && !f.mealTotal && (
+          <p>Sample menu item · {price(f.menuMinor)}. Meal total unknown.</p>
+        )}
+        {f?.extraCharge && (
+          <p>
+            Check additional charges
+            {f.chargeMinor !== undefined &&
+              " including " + price(f.chargeMinor)}
+            .
+          </p>
+        )}
+        <h4>Accessibility</h4>
+        <p>{access}</p>
+      </div>
       <a className="listing" href={visit.url} target="_blank" rel="noreferrer">
-        <Icon name="pin" />
         View venue listing
       </a>
     </article>
@@ -202,7 +165,6 @@ function PrivateCost({
   return (
     <>
       <button className="primary" disabled={busy || blocked} onClick={read}>
-        <Icon name="info" />
         See my costs
       </button>
       <dialog
@@ -453,29 +415,32 @@ export function GroupMatch({
                   />
                 ))}
                 {option.costIncomplete && <p>Some costs are unknown.</p>}
-                <div className="credits">
-                  <a
-                    href="https://www.geoapify.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Geoapify
-                  </a>
-                  <a
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    © OpenStreetMap contributors
-                  </a>
-                  <a
-                    href="https://openrouteservice.org/"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    OpenRouteService
-                  </a>
-                </div>
+                <details className="source-links">
+                  <summary>Data sources</summary>
+                  <div className="credits">
+                    <a
+                      href="https://www.geoapify.com/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Geoapify
+                    </a>
+                    <a
+                      href="https://www.openstreetmap.org/copyright"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      © OpenStreetMap contributors
+                    </a>
+                    <a
+                      href="https://openrouteservice.org/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      OpenRouteService
+                    </a>
+                  </div>
+                </details>
               </dialog>
             </div>
           ) : (

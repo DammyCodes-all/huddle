@@ -130,86 +130,100 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #fffdf7;
-  padding: 8px 10px 8px 20px;
+  background: var(--brand);
+  padding: 6px 8px 0 22px;
 }
-.source-head h2 {
-  font-size: clamp(21px, 5vw, 26px);
+.waiting.match .source-head h2 {
+  font: 700 15px var(--body);
+  letter-spacing: 0;
   margin: 0;
+  color: var(--sun);
 }
 .waiting .source-head button {
   border: none;
+  background: transparent;
+  color: white;
   width: 48px;
   flex: none;
   padding: 0;
 }
-.source-sheet article,
+.waiting .source-head button:hover {
+  background: #ffffff28;
+}
+.waiting .source-head button:focus-visible {
+  outline-color: white;
+  outline-offset: -6px;
+}
 .waiting .source-sheet > p {
-  padding: 0 20px 14px;
+  padding: 0 22px;
+}
+.source-sheet article {
+  padding-bottom: 8px;
+}
+.source-sheet article + article {
+  margin-top: 20px;
 }
 .source-place {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  padding: 14px 16px;
-  background: #dceaff;
-  border-radius: 18px;
+  padding: 0 22px 22px;
+  background: var(--brand);
+  color: white;
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 16px;
+}
+.source-sheet article + article .source-place {
+  padding-top: 20px;
 }
 .source-place h3 {
-  font: 700 26px/1.08 var(--display);
-  margin: 0 0 4px;
-  color: var(--brand);
-}
-.source-place img {
-  object-fit: contain;
+  font: 700 clamp(32px, 8vw, 38px)/1.08 var(--display);
+  margin: 0 0 6px;
 }
 .facts {
-  margin: 4px 0;
+  margin: 0 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid #10134433;
 }
 .facts > div {
-  position: relative;
-  padding: 13px 0 13px 51px;
-}
-.facts > div + div {
-  border-top: 1px dashed #cbc9c2;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .facts dt {
-  font-weight: 700;
-  font-size: 17px;
-}
-.facts dt span {
-  position: absolute;
-  left: 0;
-  top: 15px;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #ffebaa;
-}
-.facts > div:nth-child(2) span {
-  background: #c8efdb;
-}
-.facts > div:nth-child(3) span {
-  background: #e9dfff;
+  color: #4e5072;
+  font-size: 15px;
 }
 .facts dd {
-  margin: 1px 0 0;
-  font-size: 15px;
-  line-height: 1.4;
-  color: #434568;
+  margin: 2px 0 0;
+  font: bold 21px/1.25 var(--body);
+  overflow-wrap: anywhere;
 }
-.facts b {
-  display: block;
-  color: var(--ink);
+.notes {
+  margin: 0 22px 22px;
+}
+.notes h4 {
+  font: 700 18px var(--body);
+  margin: 16px 0 3px;
+}
+.waiting .notes p {
+  font-size: 16px;
+  color: #454765;
+  margin: 0;
+}
+.match .source-sheet .listing {
+  margin: 0 22px;
+}
+.source-links summary {
+  text-align: center;
+  color: var(--brand);
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 15px;
+  padding: 14px 0;
+  min-height: 48px;
 }
 .match .listing {
   display: flex;
@@ -263,14 +277,13 @@
   padding: 14px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .source-sheet[open] .source-place,
   .source-sheet[open] .facts > div {
     animation: huddleSettle 240ms 80ms ease-out backwards;
   }
   .source-sheet[open] .facts > div:nth-child(2) {
     animation-delay: 115ms;
   }
-  .source-sheet[open] .facts > div:nth-child(3) {
+  .source-sheet[open] .notes {
     animation-delay: 150ms;
   }
 }
