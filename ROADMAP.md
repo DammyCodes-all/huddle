@@ -154,8 +154,8 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
   - [x] Connect [voice, typing, adaptive controls and review](src/app/conversation.tsx). [Browser checks](scripts/check-conversation.py) use simulated transcription. Live verification remains in 3.3.
 - [x] **4.5 · Venue discovery**
   - [x] Connect [Explore places](src/app/explore.tsx) from the waiting room with [private saves and batched anonymous suggestions](convex/explore.ts), [source checks and coverage gaps](src/server/browse.ts). [Automated checks](tests/explore.test.ts) and a [local browser walkthrough](scripts/check-explore.py) use synthetic data. Live provider verification remains in 3.2.
-- [ ] **4.6 · Group matching**
-  - [ ] Rank feasible plans, publish safe explanations in batches and handle no viable result.
+- [x] **4.6 · Group matching**
+  - [x] [Rank feasible plans](src/server/itineraries.ts), publish [safe comparisons](src/server/discovery.ts) in the [existing batch](convex/planWorker.ts) and handle [no verified result](src/app/group-match.tsx). [Ranking tests](tests/discovery.test.ts) and [browser checks](prototypes/matching/) use synthetic data.
 - [ ] **4.7 · Map and recommendations**
   - [ ] Show Best Match first and only useful alternatives. Verify equivalent map and list choices without personal routes.
 - [ ] **4.8 · Adjustments and voting**

@@ -59,6 +59,7 @@ export const reply = v.object({
 });
 
 const stop = {
+  beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
       admissionMinor: v.optional(v.number()),
@@ -81,6 +82,7 @@ const stop = {
 };
 export const recommendation = v.object({
   ...stop,
+  comparison: v.optional(v.union(v.literal("tradeoff"), v.literal("shorter"))),
   onward: v.optional(v.array(v.object(stop))),
   costIncomplete: v.boolean(),
 });

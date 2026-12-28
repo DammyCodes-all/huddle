@@ -29,7 +29,8 @@ import { RoomPreview } from "./room-preview";
 import { Welcome, type WelcomeArt, type Entry } from "./welcome";
 import w from "./welcome.module.css";
 import { Voice } from "./voice";
-import { FindArea, clock } from "./outing";
+import { GroupMatch } from "./group-match";
+import { FindArea } from "./outing";
 import type { Location } from "../server/location";
 import { Conversation } from "./conversation";
 import s from "./room.module.css";
@@ -477,91 +478,6 @@ function CreatedRoom({ me, enter }: { me: Identity; enter: () => void }) {
   );
 }
 
-function PrivateCost({
-  roomId,
-  round,
-  expires,
-  index,
-  dest,
-}: {
-  roomId: Id<"rooms">;
-  round: number;
-  expires: number;
-  index: number;
-  dest: { currency: string; digits: number };
-}) {
-  type Response = FunctionReturnType<typeof api.planning.mine>;
-  const [cost, setCost] = useState<NonNullable<Response>[number] | null>();
-  const [busy, setBusy] = useState(false);
-  const amount = (n: number | null) =>
-    n === null
-      ? "Unknown"
-      : dest.currency + " " + (n / 10 ** dest.digits).toFixed(dest.digits);
-  async function read() {
-    if (cost) {
-      setCost(undefined);
-      return;
-    }
-    setBusy(true);
-    try {
-      const prices = await send<Response>("myCosts", {
-        roomId,
-        round,
-        expires,
-      });
-      setCost(prices?.[index] ?? null);
-    } catch {
-      setCost(null);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const sum =
-    cost && cost.travelMinor !== null && cost.admissionMinor !== null
-      ? cost.travelMinor + cost.admissionMinor
-      : null;
-  return (
-    <>
-      <button className={s.text} disabled={busy} onClick={read}>
-        {cost ? "Hide my costs" : "View my private costs"}
-      </button>
-      {cost === null && (
-        <p>Cost details unavailable. Check for a newer plan.</p>
-      )}
-      {cost && (
-        <p>
-          Only you can see this.
-          <br />
-          {cost.ceiling ? "Maximum travel" : "Travel"} including home ·{" "}
-          {amount(cost.travelMinor)}
-          <br />
-          Meals, entry and activities · {amount(cost.admissionMinor)}
-          <br />
-          {sum !== null && Number.isSafeInteger(sum) ? (
-            <>
-              {cost.ceiling
-                ? "Maximum total"
-                : cost.estimated
-                  ? "Estimated total"
-                  : "Total"}{" "}
-              · {amount(sum)}
-            </>
-          ) : (
-            "Total unknown"
-          )}
-          {cost.estimated && (
-            <>
-              <br />
-              Estimate using your rate. Traffic, tolls and other charges can
-              change it.
-            </>
-          )}
-        </p>
-      )}
-    </>
-  );
-}
-
 function Room({
   me,
   open,
@@ -575,6 +491,7 @@ function Room({
   const data = useQuery(api.guests.watch, { roomId, viewer });
   const { isWebSocketConnected } = useConvexConnectionState();
   const [expired, setExpired] = useState(false);
+  const [hiddenResult, hideResult] = useState<number>();
   const [exploring, setExploring] = useState(false);
   const [step, setStep] = useState<
     "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
@@ -781,6 +698,36 @@ function Room({
         dest.city
       : undefined;
     const host = me.role === "host" && collecting;
+    const plan =
+      dest && host
+        ? () =>
+            perform(async () => {
+              await send("plan", { roomId, round });
+            })
+        : undefined;
+    if (
+      dest &&
+      collecting &&
+      data.reveal &&
+      data.reveal.expires !== hiddenResult
+    ) {
+      const result = data.reveal;
+      return (
+        <GroupMatch
+          key={result.expires}
+          result={result}
+          dest={dest}
+          back={() => hideResult(result.expires)}
+          retry={plan}
+          review={editable ? startReply : undefined}
+          blocked={pending || !isWebSocketConnected}
+          error={isWebSocketConnected ? error : "Reconnecting…"}
+          readCosts={() =>
+            send("myCosts", { roomId, round, expires: result.expires })
+          }
+        />
+      );
+    }
     const canExplore = editable && !data.searching && !data.reveal;
     if (exploring && canExplore && dest)
       return (
@@ -820,14 +767,7 @@ function Room({
           onProfile={() => show("profile")}
           onControls={() => open("host")}
           onClose={() => show("close")}
-          onPlan={
-            dest && host
-              ? () =>
-                  perform(async () => {
-                    await send("plan", { roomId, round });
-                  })
-              : undefined
-          }
+          onPlan={data.reveal ? undefined : plan}
         >
           {canExplore && dest && (
             <button
@@ -841,145 +781,9 @@ function Room({
           )}
           {error && <p role="alert">{error}</p>}
           {dest && data.reveal && (
-            <div data-arrive="" className="results" aria-live="polite">
-              {data.reveal.options.length ? (
-                <>
-                  <h3>Best Match</h3>
-                  {data.reveal.options.map((option, i) => {
-                    const visits = [option, ...(option.onward ?? [])];
-                    return (
-                      <div key={JSON.stringify(visits.map((x) => x.url))}>
-                        {i > 0 && <strong>Alternative</strong>}
-                        {visits.length < (dest.stops ?? 1) && (
-                          <p>
-                            Shorter option · {visits.length} of {dest.stops}{" "}
-                            stops
-                          </p>
-                        )}
-                        {visits.map((visit, index) => (
-                          <p key={visit.url}>
-                            {visits.length > 1 && String(index + 1) + ". "}
-                            <a
-                              href={visit.url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {visit.name}
-                            </a>
-                            <br />
-                            {clock(visit.start)}–
-                            {clock(visit.start + visit.duration)} · {dest.zone}
-                            <br />
-                            <small>
-                              {visit.facts?.siteHours
-                                ? "Site hours checked. "
-                                : "Special hours unconfirmed. "}
-                              {visit.facts?.admissionMinor !== undefined && (
-                                <>
-                                  General admission · {dest.currency}{" "}
-                                  {(
-                                    visit.facts.admissionMinor /
-                                    10 ** dest.digits
-                                  ).toFixed(dest.digits)}
-                                  .{" "}
-                                </>
-                              )}
-                              {visit.facts?.menuMinor !== undefined &&
-                                !visit.facts.mealTotal && (
-                                  <>
-                                    Example menu item · {dest.currency}{" "}
-                                    {(
-                                      visit.facts.menuMinor /
-                                      10 ** dest.digits
-                                    ).toFixed(dest.digits)}
-                                    . Meal total unknown.{" "}
-                                  </>
-                                )}
-                              {visit.facts?.lastEntry !== undefined && (
-                                <>
-                                  Last entry · {clock(visit.facts.lastEntry)}
-                                  .{" "}
-                                </>
-                              )}
-                              {visit.facts?.setMealMinor !== undefined && (
-                                <>
-                                  {visit.facts.mealTotal
-                                    ? "Plan includes all-in set meal"
-                                    : "Listed set meal"}{" "}
-                                  · {dest.currency}{" "}
-                                  {(
-                                    visit.facts.setMealMinor /
-                                    10 ** dest.digits
-                                  ).toFixed(dest.digits)}
-                                  .{" "}
-                                </>
-                              )}
-                              {visit.facts?.extraCharge && (
-                                <>
-                                  Check additional charges
-                                  {visit.facts.chargeMinor !== undefined && (
-                                    <>
-                                      {" "}
-                                      including {dest.currency}{" "}
-                                      {(
-                                        visit.facts.chargeMinor /
-                                        10 ** dest.digits
-                                      ).toFixed(dest.digits)}
-                                    </>
-                                  )}
-                                  .{" "}
-                                </>
-                              )}
-                              {visit.facts?.stepFree !== undefined &&
-                                (visit.facts.stepFree
-                                  ? "Step-free entrance listed. "
-                                  : "Step-free access restricted. ")}
-                              {visit.facts?.accessibleToilet !== undefined &&
-                                (visit.facts.accessibleToilet
-                                  ? "Accessible toilet listed. "
-                                  : "No accessible toilet listed. ")}
-                              {visit.facts?.wheelchair === true
-                                ? "Wheelchair access listed. Verify the route."
-                                : visit.facts?.wheelchair === false
-                                  ? "Wheelchair access may be restricted."
-                                  : "Wheelchair access unconfirmed."}
-                            </small>
-                          </p>
-                        ))}
-                        <p>
-                          {option.costIncomplete
-                            ? "Some costs are unknown. "
-                            : ""}
-                          Check special opening hours before leaving.
-                        </p>
-                        <PrivateCost
-                          key={data.reveal!.expires}
-                          roomId={roomId}
-                          round={round}
-                          expires={data.reveal!.expires}
-                          index={i}
-                          dest={dest}
-                        />
-                      </div>
-                    );
-                  })}
-                  <small>
-                    Powered by <a href="https://www.geoapify.com/">Geoapify</a>{" "}
-                    ·{" "}
-                    <a href="https://www.openstreetmap.org/copyright">
-                      © OpenStreetMap contributors
-                    </a>{" "}
-                    ·{" "}
-                    <a href="https://openrouteservice.org/">OpenRouteService</a>
-                  </small>
-                </>
-              ) : (
-                <p>
-                  We couldn’t verify a plan for this group. Try another date or
-                  activity.
-                </p>
-              )}
-            </div>
+            <button className="primary" onClick={() => hideResult(undefined)}>
+              View search result
+            </button>
           )}
         </WaitingRoom>
         <dialog ref={sheet} aria-labelledby="room-action">

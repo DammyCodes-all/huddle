@@ -3,7 +3,13 @@ import { researchAgent, type Coverage, type Choice } from "./researchAgent.ts";
 import { regularHours } from "./hours.ts";
 import { Temporal } from "@js-temporal/polyfill";
 import { z } from "zod";
-import { type Group, type Plan, type Venue, shortlist } from "./discovery.ts";
+import {
+  type Group,
+  type Plan,
+  type Venue,
+  shortlist,
+  travelComparison,
+} from "./discovery.ts";
 import { point, location, localDay, elapsed } from "./location.ts";
 import {
   distanceMeters,
@@ -46,13 +52,18 @@ type PublicFacts = {
   accessibleToilet?: boolean;
 };
 type Visit = {
+  beach?: boolean;
   facts?: PublicFacts;
   name: string;
   url: string;
   start: number;
   duration: number;
 };
-export type Suggestion = Visit & { onward?: Visit[]; costIncomplete: boolean };
+export type Suggestion = Visit & {
+  onward?: Visit[];
+  costIncomplete: boolean;
+  comparison?: "tradeoff" | "shorter";
+};
 type Listing = {
   facts?: PublicFacts;
   paidMinor?: number;
@@ -665,18 +676,31 @@ export async function evaluateListings(
   const best = () => {
     if (costs) costs.length = 0;
     const seen = new Set<string>();
-    return shortlist(room, evidence, now, plans).flatMap(
-      ({ id, costIncomplete }) => {
-        const option = options.get(id)!;
-        const key = JSON.stringify(
-          [option, ...(option.onward ?? [])].map((s) => s.url).sort(),
-        );
-        if (seen.has(key)) return [];
-        seen.add(key);
-        costs?.push(quotes.get(id)!);
-        return [{ ...option, costIncomplete }];
-      },
-    );
+    const selected: Plan[] = [];
+    const approved: Suggestion[] = shortlist(
+      room,
+      evidence,
+      now,
+      plans,
+    ).flatMap(({ id, costIncomplete }) => {
+      const option = options.get(id)!;
+      const key = JSON.stringify(
+        [option, ...(option.onward ?? [])].map((s) => s.url).sort(),
+      );
+      if (seen.has(key)) return [];
+      seen.add(key);
+      selected.push(plans.find((p) => p.id === id)!);
+      costs?.push(quotes.get(id)!);
+      return [{ ...option, costIncomplete }];
+    });
+    if (
+      approved.length === 2 &&
+      approved[0]!.costIncomplete === approved[1]!.costIncomplete
+    ) {
+      const comparison = travelComparison(selected[0]!, selected[1]!);
+      if (comparison) approved[0]!.comparison = comparison;
+    }
+    return approved;
   };
   const today = localDay(zone, now);
   // Same-day runs must leave time to depart after publication. Reject local
@@ -815,6 +839,7 @@ export async function evaluateListings(
         });
         stops.push({ venue, start, duration });
         visits.push({
+          ...(item.activity === "beach" ? { beach: true } : {}),
           ...(item.facts ? { facts: item.facts } : {}),
           name: item.name,
           url: item.url,

@@ -1,0 +1,115 @@
+.match header .tag {
+  background: #fffdf7;
+  color: var(--ink);
+  border: var(--edge);
+}
+.match .place {
+  margin: 18px 0 12px;
+  border-radius: 18px;
+  background: #ccefff;
+  padding: 18px;
+  min-height: 112px;
+}
+.match .place img {
+  float: right;
+  width: clamp(56px, 16vw, 82px);
+  margin-left: 5px;
+}
+.match .place h2 {
+  margin: 0 0 6px;
+}
+.match .price {
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.match .why {
+  background: #fff1cc;
+  border-radius: 16px;
+  padding: 16px;
+  margin-top: 16px;
+}
+.match .why b {
+  color: var(--brand);
+}
+.match .why p {
+  margin-top: 4px;
+}
+.match .line,
+.match footer {
+  flex-wrap: wrap;
+}
+.match .date {
+  white-space: nowrap;
+}
+.match dialog .tag {
+  display: inline-block;
+}
+.match footer {
+  padding-block: 18px;
+}
+.match button,
+.match select {
+  min-height: 48px;
+}
+.match .secondary {
+  margin-bottom: 0;
+}
+@media (max-width: 500px) {
+  .match .place {
+    padding: 14px;
+    min-height: 92px;
+  }
+  .match .place h2 {
+    font-size: 26px;
+  }
+  .match .place p,
+  .match .price,
+  .match .why {
+    font-size: 16px;
+  }
+  .match .why {
+    padding: 13px;
+  }
+  .match .place img {
+    width: 53px;
+  }
+  .match .tag {
+    font-size: 14px;
+  }
+  .match .date {
+    font-size: 14px;
+  }
+  .match section {
+    padding: 16px;
+  }
+}
+.waiting.match .date {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.waiting.match .date svg {
+  flex: none;
+}
+.match summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding: 14px 0 6px;
+  color: var(--brand);
+  font-weight: 700;
+}
+.match details p,
+.match dialog p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.match header img {
+  max-width: 32%;
+}
+.match button {
+  overflow-wrap: anywhere;
+}
+.match :disabled {
+  cursor: default;
+  opacity: 0.65;
+}
