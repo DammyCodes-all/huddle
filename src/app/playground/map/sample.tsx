@@ -79,7 +79,7 @@ export default function MapSample({ view }: { view?: string }) {
       // Sample Sol wording only. The playground never calls the model.
       about:
         i === 0
-          ? "Which of the Nigerian paintings or textiles would you pick for each other?"
+          ? "Here you can explore several floors of Nigerian paintings, textiles and sculptures."
           : undefined,
       activity,
       name,
