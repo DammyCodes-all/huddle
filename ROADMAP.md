@@ -163,10 +163,10 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
   - [x] Keep late replies out of a [frozen decision](convex/decisions.ts). Start a new round if reopened before confirmation.
   - [x] Test explicit unanimity, two [private adjustment rounds](src/app/decision.tsx), membership changes and anonymous ballots.
   - [x] Test abstention, hidden totals, duplicate votes, runoff, unanimous wheel consent and zero votes. See [regression tests](tests/planning.test.ts) and [timing rules](docs/phase-4-journeys.md#phase-48-implementation).
-- [ ] **4.9 · Reveal and invitation**
-  - [ ] Keep link previews generic and verify room access before showing exact meeting details.
-  - [ ] Share the current itinerary, directions and calendar action through one stable link.
-  - [ ] Verify separate private RSVP, reconfirmation after changes and late arrival without rewriting the plan.
+- [x] **4.9 · Reveal and invitation**
+  - [x] Keep [link previews](scripts/check-social.py) generic and verify room access before showing exact meeting details.
+  - [x] Share the [current plan](src/app/confirmed-plan.tsx), directions and [calendar action](src/calendar.ts) through one stable link.
+  - [x] Verify [separate private RSVP](tests/planning.test.ts), reconfirmation after changes and late arrival without rewriting the plan.
 
 ## Phase 5
 

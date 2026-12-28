@@ -60,7 +60,9 @@ export function useUpdates(
     if (!expires && !reopened && !decision) return;
     const id = reopened
       ? "empty"
-      : String(expires) + "-" + (current?.version ?? 1);
+      : stage === "confirmed"
+        ? "confirmed"
+        : String(expires) + "-" + (current?.version ?? 1);
     if (last.current !== id) {
       const initial = !last.current;
       last.current = id;

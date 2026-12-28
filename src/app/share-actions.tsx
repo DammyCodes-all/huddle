@@ -95,7 +95,7 @@ export function ShareActions({
     </>
   );
 }
-function Whatsapp() {
+export function Whatsapp() {
   return (
     <svg
       width="23"

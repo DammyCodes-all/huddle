@@ -37,7 +37,7 @@ function hex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function digest(
-  type: "session" | "invite" | "recovery" | "viewer" | "grant",
+  type: "session" | "invite" | "recovery" | "viewer" | "grant" | "admission",
   token: string,
 ) {
   if (!/^[0-9a-f]{64}$/.test(token)) deny();
@@ -269,6 +269,15 @@ export const watch = query({
       ...sharedFields,
       title: v.string(),
       names: v.array(v.string()),
+      requests: v.optional(
+        v.array(
+          v.object({
+            id: v.id("admissions"),
+            name: v.string(),
+            code: v.string(),
+          }),
+        ),
+      ),
       avatars: v.array(v.number()),
       deadline: v.optional(v.number()),
       frozenCount: v.optional(v.number()),
@@ -325,6 +334,17 @@ export const watch = query({
                 ? { winner: vote.options[vote.current.choices[0]!]! }
                 : {}),
             },
+          }
+        : {}),
+      ...(member.role === "host" && room.phase === "confirmed"
+        ? {
+            requests: (await pending(ctx, room))
+              .filter((r) => !r.approved)
+              .map((r) => ({
+                id: r._id,
+                name: r.name,
+                code: r.hash.slice(0, 6),
+              })),
           }
         : {}),
       names: roster.map((m) => m.name),
@@ -674,5 +694,85 @@ export const signOut = mutation({
     const { credential } = await verify(ctx, args);
     await ctx.db.delete(credential._id);
     return null;
+  },
+});
+
+// A forwarded plan link only identifies a room. Admission requires both the
+// host's approval and the original requester's one-use browser secret.
+async function pending(ctx: QueryCtx, room: Doc<"rooms">) {
+  const rows = await ctx.db
+    .query("admissions")
+    .withIndex("by_room", (q) => q.eq("roomId", room._id))
+    .take(12);
+  return rows.filter((r) => r.round === room.round && r.expires > Date.now());
+}
+export const requestEntry = mutation({
+  args: { roomId: v.id("rooms"), name: v.string() },
+  returns: v.object({ token: v.string(), code: v.string() }),
+  handler: async (ctx, { roomId, name }) => {
+    const room = await ctx.db.get(roomId);
+    if (room?.phase !== "confirmed") deny();
+    const rows = await ctx.db
+      .query("admissions")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(12);
+    let count = 0;
+    for (const r of rows)
+      if (r.round !== room.round || r.expires <= Date.now())
+        await ctx.db.delete(r._id);
+      else count++;
+    if (count >= 12) deny();
+    const token = mint(),
+      hash = await digest("admission", token);
+    await ctx.db.insert("admissions", {
+      roomId,
+      name: clean(name, 40),
+      round: room.round,
+      hash,
+      expires: Date.now() + 600000,
+      approved: false,
+    });
+    return { token, code: hash.slice(0, 6) };
+  },
+});
+export const admit = mutation({
+  args: { ...auth, id: v.id("admissions"), allow: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    if (member.role !== "host" || room.phase !== "confirmed") deny();
+    const row = (await pending(ctx, room)).find((r) => r._id === args.id);
+    if (!row || row.approved) deny();
+    if (args.allow) await ctx.db.patch(row._id, { approved: true });
+    else await ctx.db.delete(row._id);
+    return null;
+  },
+});
+export const claimEntry = mutation({
+  args: { roomId: v.id("rooms"), token: v.string() },
+  returns: v.union(v.null(), sessionResult),
+  handler: async (ctx, { roomId, token }) => {
+    const hash = await digest("admission", token);
+    const row = await ctx.db
+      .query("admissions")
+      .withIndex("by_hash", (q) => q.eq("hash", hash))
+      .unique();
+    const room = await ctx.db.get(roomId);
+    if (
+      !row ||
+      row.roomId !== roomId ||
+      room?.phase !== "confirmed" ||
+      row.round !== room.round ||
+      row.expires <= Date.now()
+    )
+      deny();
+    if (!row.approved) return null;
+    const members = await ctx.db
+      .query("members")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .take(12);
+    if (members.length >= 12) throw new ConvexError("Room full");
+    await ctx.db.delete(row._id);
+    return addMember(ctx, room, row.name, "guest");
   },
 });

@@ -1,3 +1,5 @@
+import { attendance, privateCost } from "./schema.ts";
+import { query, type QueryCtx } from "./_generated/server.js";
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api.js";
 import {
@@ -29,7 +31,7 @@ async function roster(ctx: MutationCtx, roomId: Id<"rooms">) {
     .filter((m) => m.active)
     .map((m) => m._id);
 }
-async function lookup(ctx: MutationCtx, room: Doc<"rooms">) {
+async function lookup(ctx: QueryCtx, room: Doc<"rooms">) {
   return ctx.db
     .query("decisions")
     .withIndex("by_room_round", (q) =>
@@ -234,8 +236,32 @@ export const advance = internalMutation({
           stage === "review" ? [...(d!.reviewed ?? []), ...choices] : undefined,
         counts: d!.counts.map(() => 0),
       });
-      if (confirmed) await ctx.db.patch(d!.roomId, { phase: "confirmed" });
-      else
+      if (confirmed) {
+        // Freeze only the winner's estimate, using the same member ordering as planning.mine.
+        const run = await ctx.db
+          .query("searches")
+          .withIndex("by_room", (q) => q.eq("roomId", d!.roomId))
+          .unique();
+        const costs = run?.costs?.[options[0]!];
+        if (
+          run &&
+          costs &&
+          run.round === d!.round &&
+          run.revision ===
+            (await participants(ctx, d!.roomId, d!.round, true))?.revision
+        ) {
+          const members = d!.roster.filter((id) =>
+            room!.respondents!.includes(id),
+          );
+          for (const [i, memberId] of members.entries())
+            await ctx.db.insert("planReplies", {
+              memberId,
+              round: d!.round,
+              cost: costs[i],
+            });
+        }
+        await ctx.db.patch(d!.roomId, { phase: "confirmed" });
+      } else
         await ctx.scheduler.runAt(deadline, internal.decisions.advance, {
           id,
           version: version + 1,
@@ -268,6 +294,65 @@ export const advance = internalMutation({
       else if (leaders.length === 1) await move("confirmed", leaders);
       else await move(stage === "vote" ? "runoff" : "wheel", leaders);
     }
+    return null;
+  },
+});
+
+async function confirmedPlan(
+  ctx: QueryCtx,
+  args: { roomId: Id<"rooms">; session: string; round: number },
+) {
+  const { member, room } = await verify(ctx, {
+    roomId: args.roomId,
+    session: args.session,
+  });
+  if (room.phase !== "confirmed" || room.round !== args.round) stale();
+  const decision = await lookup(ctx, room);
+  if (decision?.current.stage !== "confirmed") stale();
+  const own = await ctx.db
+    .query("planReplies")
+    .withIndex("by_member_round", (q) =>
+      q.eq("memberId", member._id).eq("round", room.round),
+    )
+    .unique();
+  return { own, member, room, decision };
+}
+export const myPlan = query({
+  args: access,
+  returns: v.object({
+    reply: v.optional(attendance),
+    cost: v.optional(privateCost),
+  }),
+  handler: async (ctx, args) => {
+    const { own } = await confirmedPlan(ctx, args);
+    return {
+      ...(own?.reply ? { reply: own.reply } : {}),
+      ...(own?.cost ? { cost: own.cost } : {}),
+    };
+  },
+});
+export const rsvp = mutation({
+  args: { ...access, reply: attendance },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { own, member } = await confirmedPlan(ctx, args);
+    if (own) await ctx.db.patch(own._id, { reply: args.reply });
+    else
+      await ctx.db.insert("planReplies", {
+        memberId: member._id,
+        round: args.round,
+        reply: args.reply,
+      });
+    return null;
+  },
+});
+export const revise = mutation({
+  args: access,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { room, decision, member } = await confirmedPlan(ctx, args);
+    if (member.role !== "host") stale();
+    await reset(ctx, room, decision);
     return null;
   },
 });

@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import Huddle from "./room";
 
+import { socialMetadata } from "./social-metadata";
+export function generateMetadata() {
+  return socialMetadata("home");
+}
+
 // Embed the small, above-the-fold illustrations at static render time. No
 // client fetch or hydration is required to start Sol's greeting.
 function artwork(name: string) {

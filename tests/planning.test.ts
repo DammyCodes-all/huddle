@@ -751,7 +751,19 @@ async function deciding(partial = false, count = 3) {
     name: "Park " + i,
     start: 630 + i * 15,
   }));
-  assert.ok(await t.mutation(internal.planning.release, { ...args, options }));
+  assert.ok(
+    await t.mutation(internal.planning.release, {
+      ...args,
+      options,
+      costs: options.map((_, i) =>
+        [100, 200].map((n) => ({
+          travelMinor: n + i,
+          admissionMinor: 0,
+          estimated: true,
+        })),
+      ),
+    }),
+  );
   const expires = (await read()).reveal!.expires;
   const start = { minutes: 2, expires };
   await assert.rejects(t.mutation(api.decisions.start, { ...guest, ...start }));
@@ -920,4 +932,68 @@ test("Only eligible reviewers may dictate a private adjustment before responding
   );
   await respond(guest, 1, null);
   await assert.rejects(begin(guest));
+});
+
+test("D14 private RSVP and winning estimate survive offer expiry, but never a new round", async () => {
+  const { t, host, guest, view, pair, tick } = await deciding();
+  const reply = { ...guest, reply: "Going" as const };
+  await assert.rejects(t.mutation(api.decisions.rsvp, reply));
+  await pair(1, 0, null);
+  await pair(2, 1, 1);
+  await tick(901000);
+  const before = await view(host);
+  assert.equal(before.decision?.winner?.name, "Park 1");
+  assert.equal(before.reveal, undefined);
+  assert.equal(
+    (await t.query(api.decisions.myPlan, guest)).cost?.travelMinor,
+    201,
+  );
+  assert.equal(
+    (await t.query(api.decisions.myPlan, host)).cost?.travelMinor,
+    101,
+  );
+  await t.mutation(api.decisions.rsvp, reply);
+  await t.mutation(api.decisions.rsvp, { ...reply, reply: "Maybe" });
+  assert.equal((await t.query(api.decisions.myPlan, guest)).reply, "Maybe");
+  assert.equal((await t.query(api.decisions.myPlan, host)).reply, undefined);
+  assert.deepEqual(await view(host), before);
+  await assert.rejects(
+    t.query(api.decisions.myPlan, { ...guest, session: "f".repeat(64) }),
+  );
+  await assert.rejects(t.mutation(api.decisions.revise, guest));
+  await t.mutation(api.decisions.revise, host);
+  assert.equal((await view()).round, 2);
+  assert.equal((await view()).decision, undefined);
+  await assert.rejects(t.query(api.decisions.myPlan, guest));
+  await assert.rejects(t.mutation(api.decisions.rsvp, reply));
+});
+test("D14 late admission requires host approval and single use proof, preserves the outcome", async () => {
+  const { t, view, host, guest, pair } = await deciding();
+  const { roomId } = host;
+  const request = { roomId, name: "Late friend" };
+  await assert.rejects(t.mutation(api.guests.requestEntry, request));
+  await pair(1, 0, 0);
+  const winner = (await view()).decision;
+  const { token, code } = await t.mutation(api.guests.requestEntry, request);
+  const claim = { roomId, token };
+  assert.equal(await t.mutation(api.guests.claimEntry, claim), null);
+  assert.equal((await view(guest)).requests, undefined);
+  const row = (await view()).requests![0]!;
+  assert.equal(row.code, code);
+  const approve = { roomId, id: row.id, allow: true };
+  await assert.rejects(
+    t.mutation(api.guests.admit, { ...approve, session: guest.session }),
+  );
+  await t.mutation(api.guests.admit, { ...approve, session: host.session });
+  await assert.rejects(
+    t.mutation(api.guests.claimEntry, { roomId, token: "b".repeat(64) }),
+  );
+  const late = await t.mutation(api.guests.claimEntry, claim);
+  assert.ok(late);
+  await assert.rejects(t.mutation(api.guests.claimEntry, claim));
+  const auth = { roomId, session: late.session, round: 1 };
+  assert.deepEqual(await t.query(api.decisions.myPlan, auth), {});
+  await t.mutation(api.decisions.rsvp, { ...auth, reply: "Can’t make it" });
+  assert.deepEqual((await view()).decision, winner);
+  assert.equal((await view(auth)).decision?.eligible, false);
 });

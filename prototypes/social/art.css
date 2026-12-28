@@ -1,0 +1,333 @@
+@import "/tokens.css";
+body {
+  margin: 0;
+}
+.poster {
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg);
+  color: var(--fg);
+  isolation: isolate;
+}
+.poster * {
+  position: absolute;
+  box-sizing: border-box;
+}
+.wash {
+  background: radial-gradient(var(--fg) 2px, transparent 2.3px) 0 0/19px 19px;
+  opacity: 0.12;
+  inset: 0;
+  mask-image: linear-gradient(
+    110deg,
+    black,
+    transparent 22%,
+    transparent 61%,
+    black
+  );
+}
+.copy {
+  left: 81px;
+  top: 81px;
+  width: 620px;
+  height: 480px;
+}
+.copy img {
+  width: 218px;
+}
+.copy h1 {
+  font: 700 129px/0.94 var(--display);
+  margin: 0;
+  top: 124px;
+  letter-spacing: -4px;
+  white-space: nowrap;
+}
+.copy h1 * {
+  position: static;
+}
+.copy em {
+  color: var(--accent);
+  font-style: normal;
+}
+.copy > svg {
+  top: 390px;
+  width: 392px;
+  transform: rotate(-2deg);
+}
+.home .copy > svg {
+  width: 465px;
+}
+.room .copy h1,
+.vote .copy h1 {
+  font-size: 112px;
+  line-height: 1.02;
+}
+.room .copy > svg {
+  width: 278px;
+  top: 363px;
+}
+.plan .copy > svg {
+  width: 261px;
+  top: 388px;
+}
+.vote .copy > svg,
+.album .copy > svg {
+  width: 231px;
+  top: 366px;
+}
+.album .copy > svg {
+  top: 388px;
+}
+.object {
+  width: 600px;
+  height: 600px;
+  right: 10px;
+  top: 15px;
+}
+.object svg:not(.sprinkles) {
+  stroke: #101344;
+  stroke-width: 12;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.sprinkles {
+  inset: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.mail,
+.talk,
+.ballot {
+  width: 474px;
+  left: 63px;
+  top: 32px;
+  rotate: -9deg;
+  filter: drop-shadow(0 12px #101344);
+}
+.mail svg {
+  width: 100%;
+}
+.talk {
+  rotate: 7deg;
+  top: 25px;
+}
+.ballot {
+  rotate: -6deg;
+  top: 50px;
+}
+.horizon {
+  inset: 65px 54px 50px;
+  background: linear-gradient(#98dbff 67%, #8be4a5 67%);
+  border-radius: 50%;
+  overflow: hidden;
+  border: 10px solid #101344;
+  box-shadow: 0 11px #101344;
+}
+.horizon:before,
+.horizon:after {
+  content: "";
+  position: absolute;
+  background: #fff;
+  width: 192px;
+  height: 46px;
+  border-radius: 45px;
+  left: -27px;
+  top: 145px;
+  box-shadow:
+    44px -28px #fff,
+    380px 42px white,
+    350px 80px white;
+}
+.horizon:after {
+  background: #54c780;
+  top: 385px;
+  width: 555px;
+  rotate: 10deg;
+  box-shadow: none;
+}
+.walk,
+.wave,
+.explorer {
+  width: 462px;
+  top: 70px;
+  left: 70px;
+}
+.pop,
+.game,
+.littlepin {
+  width: 118px;
+  filter: drop-shadow(0 7px #101344);
+}
+.pop {
+  top: 57px;
+  left: 81px;
+  rotate: -18deg;
+}
+.game {
+  right: 30px;
+  bottom: 75px;
+  rotate: 23deg;
+  width: 149px;
+}
+.maplines {
+  inset: 85px 47px;
+  border: 10px solid #101344;
+  border-radius: 52px;
+  background:
+    linear-gradient(
+      55deg,
+      transparent 21%,
+      white 21% 24%,
+      transparent 24% 70%,
+      white 70% 73%,
+      transparent 73%
+    ),
+    linear-gradient(
+      -28deg,
+      #8fd1ff 20%,
+      white 20% 23%,
+      transparent 23% 65%,
+      white 65% 69%,
+      transparent 69%
+    ),
+    #ffe4a8;
+  rotate: 9deg;
+  box-shadow: 0 10px #101344;
+}
+.littlepin {
+  right: 14px;
+  top: 280px;
+  rotate: 12deg;
+}
+.cal {
+  width: 431px;
+  height: 424px;
+  left: 83px;
+  top: 106px;
+  border-radius: 46px;
+  background: #fffaf0;
+  border: 11px solid #101344;
+  rotate: 8deg;
+  box-shadow: 0 13px #101344;
+}
+.binding {
+  background: #ff5940;
+  border-radius: 34px 34px 0 0;
+  border-bottom: 10px solid #101344;
+  width: 100%;
+  height: 93px;
+}
+.binding:before,
+.binding:after {
+  content: "";
+  position: absolute;
+  background: #ffd514;
+  border: 10px solid #101344;
+  width: 32px;
+  height: 83px;
+  border-radius: 30px;
+  top: -55px;
+  left: 60px;
+}
+.binding:after {
+  left: auto;
+  right: 60px;
+}
+.cal img {
+  width: 327px;
+  left: 41px;
+  top: 84px;
+}
+.rsvp .object:before {
+  content: "";
+  position: absolute;
+  inset: 65px;
+  background: #ffb7c5;
+  border-radius: 50%;
+  border: 10px solid #101344;
+  box-shadow: 0 9px #101344;
+}
+.yes,
+.heart {
+  display: grid;
+  place-items: center;
+  right: 42px;
+  bottom: 73px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: #80eac7;
+  border: 10px solid #101344;
+  box-shadow: 0 8px #101344;
+  font: bold 106px/1 sans-serif;
+  rotate: 11deg;
+  color: #101344;
+}
+.photo {
+  background: #fff9ef;
+  border: 10px solid #101344;
+  border-radius: 22px;
+  box-shadow: 0 10px #101344;
+  width: 367px;
+  height: 413px;
+  top: 71px;
+  left: 53px;
+  rotate: -14deg;
+}
+.photo div,
+.back img {
+  inset: 18px;
+  width: 311px;
+  height: 311px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #ffc4cf;
+  overflow: hidden;
+}
+.front {
+  rotate: 12deg;
+  left: 188px;
+  top: 113px;
+}
+.front img {
+  width: 303px;
+  left: 4px;
+  top: 22px;
+}
+.tape {
+  width: 156px;
+  height: 55px;
+  background: #83eac8;
+  top: 88px;
+  left: 302px;
+  rotate: 9deg;
+  opacity: 0.9;
+}
+.heart {
+  background: #ffd514;
+  color: #f23824;
+  left: 117px;
+  bottom: 56px;
+  rotate: -16deg;
+}
+.square {
+  width: 630px;
+}
+.square .copy {
+  display: none;
+}
+.square .object {
+  right: 15px;
+}
+.home .sprinkles path:nth-child(1),
+.home .sprinkles path:nth-child(6),
+.album .sprinkles path:nth-child(7),
+.album .sprinkles path:nth-child(1),
+.plan .sprinkles path:nth-child(1),
+.plan .sprinkles path:nth-child(7),
+.explore .sprinkles path:nth-child(4),
+.explore .sprinkles path:nth-child(6) {
+  display: none;
+}
