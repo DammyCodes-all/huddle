@@ -1,8 +1,3 @@
-.match header .tag {
-  background: #fffdf7;
-  color: var(--ink);
-  border: var(--edge);
-}
 .match .place {
   margin: 18px 0 12px;
   border-radius: 18px;
@@ -34,8 +29,7 @@
 .match .why p {
   margin-top: 4px;
 }
-.match .line,
-.match footer {
+.match .line {
   flex-wrap: wrap;
 }
 .match .date {
@@ -43,9 +37,6 @@
 }
 .match dialog .tag {
   display: inline-block;
-}
-.match footer {
-  padding-block: 18px;
 }
 .match button,
 .match select {
@@ -91,14 +82,30 @@
 .waiting.match .date svg {
   flex: none;
 }
-.match summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 14px 0 6px;
-  color: var(--brand);
-  font-weight: 700;
+.match .venue-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-top: -6px;
 }
-.match details p,
+.match .venue-title h2 {
+  min-width: 0;
+  margin: 0;
+}
+.match .info {
+  color: var(--brand);
+  padding: 0;
+  flex: 0 0 48px;
+  background: transparent;
+  border: none;
+}
+.match .info:hover {
+  background: #fff;
+}
+.match dialog {
+  max-height: 88svh;
+  overflow: auto;
+}
 .match dialog p {
   margin: 10px 0;
   overflow-wrap: anywhere;

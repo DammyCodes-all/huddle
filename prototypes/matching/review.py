@@ -42,6 +42,12 @@ with sync_playwright() as pw:
             page.select_option("select","guest")
             assert not page.get_by_text("Try again").count()
             continue
+        info = page.get_by_role("button",name="Sources and details")
+        info.tap()
+        sources = page.get_by_role("dialog",name="Sources and details")
+        assert "Palm Sands" in sources.inner_text()
+        sources.get_by_role("button",name="Close").click()
+        assert info.evaluate("el=>el===document.activeElement")
         page.get_by_text("See my costs").focus()
         page.keyboard.press("Enter")
         dialog=page.get_by_role("dialog")
@@ -51,6 +57,9 @@ with sync_playwright() as pw:
         assert not dialog.count()
         if mode=="balanced":
             page.get_by_text("See the other option").click()
+            info.press("Enter")
+            assert "Coconut Cove" in sources.inner_text()
+            page.keyboard.press("Escape")
             page.get_by_text("See my costs").click()
             assert "9900.00" in dialog.inner_text()
             page.keyboard.press("Escape")

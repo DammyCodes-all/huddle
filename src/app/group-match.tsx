@@ -123,6 +123,7 @@ export function GroupMatch({
   const [index, setIndex] = useState(0);
   const option = result.options[index];
   const visits = option ? [option, ...(option.onward ?? [])] : [];
+  const sources = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [now, setNow] = useState(Date.now);
   const retryAt = result.expires - 13 * 60_000;
@@ -213,7 +214,21 @@ export function GroupMatch({
                 />
                 {visits.map((v) => (
                   <div key={v.url}>
-                    <h2>{v.name}</h2>
+                    <div className="venue-title">
+                      <h2>{v.name}</h2>
+                      {v === option && (
+                        <button
+                          type="button"
+                          className="info"
+                          aria-label="Sources and details"
+                          title="Sources and details"
+                          aria-haspopup="dialog"
+                          onClick={() => sources.current?.showModal()}
+                        >
+                          <Icon name="info" />
+                        </button>
+                      )}
+                    </div>
                     <p>
                       {clock(v.start)}–{clock(v.start + v.duration)} · Local
                       time
@@ -270,8 +285,8 @@ export function GroupMatch({
                   </button>
                 ),
               )}
-              <details>
-                <summary>Sources and details</summary>
+              <dialog ref={sources} aria-labelledby="sources-title">
+                <h2 id="sources-title">Sources and details</h2>
                 {visits.length < (dest.stops ?? 1) && (
                   <p>
                     Shorter option · {visits.length} of {dest.stops} stops
@@ -371,7 +386,13 @@ export function GroupMatch({
                   </a>{" "}
                   · <a href="https://openrouteservice.org/">OpenRouteService</a>
                 </small>
-              </details>
+                <button
+                  className="primary"
+                  onClick={() => sources.current?.close()}
+                >
+                  Close
+                </button>
+              </dialog>
             </div>
           ) : (
             <>
