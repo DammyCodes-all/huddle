@@ -1,0 +1,146 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import { Explore } from "../../explore";
+import { GroupMatch } from "../../group-match";
+import "../../waiting-room.css";
+
+const destination = {
+  city: "Lagos",
+  country: "NG",
+  zone: "Africa/Lagos",
+  digits: 2,
+  currency: "NGN",
+  lat: 6.45,
+  lon: 3.4,
+  day: "2027-01-02",
+};
+const gallery = (name: string, lat: number, lon: number) => ({
+  name,
+  point: { lat, lon },
+  activity: "gallery" as const,
+  url: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`,
+});
+const places = [
+  gallery("Nike Art Gallery", 6.4315, 3.4819),
+  gallery("Red Door Gallery", 6.424313, 3.423566),
+  gallery("TCA Gallery", 6.440188, 3.434826),
+];
+export default function MapSample({ view }: { view?: string }) {
+  const [screen, setScreen] = useState(view);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    setNow(Date.now());
+  }, []);
+  const saved = useRef(new Set<string>()),
+    shared = useRef(new Set<string>());
+  const back = () => setScreen(undefined);
+  if (!now) return null;
+  const expires = now + 900000;
+  if (screen === "explore")
+    return (
+      <Explore
+        back={back}
+        destination={destination}
+        date="Sat, 2 Jan · Sample room"
+        request={async (op, data) => {
+          if (
+            op === "placeChange" &&
+            data &&
+            "url" in data &&
+            typeof data.url === "string" &&
+            "action" in data
+          ) {
+            if (data.action === "share") shared.current.add(data.url);
+            if (data.action === "save") saved.current.add(data.url);
+            if (data.action === "remove") saved.current.delete(data.url);
+          }
+          return {
+            proposal: "Gallery day",
+            expires,
+            pending: false,
+            saved: places.filter((p) => saved.current.has(p.url)),
+            shared: places.filter((p) => shared.current.has(p.url)),
+            items: places.map((v, i) => ({
+              ...v,
+              checked: now,
+              meal: false,
+              siteHours: false,
+              opens: 600,
+              closes: 1020,
+              price: i === 0 ? 0 : undefined,
+            })),
+          };
+        }}
+      />
+    );
+  if (screen === "matches" || screen === "stops" || screen === "none") {
+    const multi = screen === "stops";
+    const visits = places.map(({ name, url, point, activity }, i) => ({
+      activity,
+      name,
+      url,
+      point,
+      start: 720 + i * 90,
+      duration: 60,
+      facts: { admissionMinor: 0 },
+    }));
+    const options =
+      screen === "none"
+        ? []
+        : multi
+          ? [
+              { ...visits[0]!, costIncomplete: false, onward: visits.slice(1) },
+              { ...visits[1]!, costIncomplete: true },
+            ]
+          : visits.map((v, i) => ({ ...v, costIncomplete: i !== 0 }));
+    return (
+      <GroupMatch
+        title="Gallery day · Sample"
+        dest={{ ...destination, stops: multi ? 3 : 1 }}
+        back={back}
+        result={{ expires, options }}
+        readCosts={async () =>
+          options.map((_, i) => ({
+            travelMinor: 100000 * (i + 1),
+            admissionMinor: 0,
+            estimated: true,
+          }))
+        }
+        blocked={false}
+        error=""
+      />
+    );
+  }
+  return (
+    <div className="waiting">
+      <main>
+        <aside>
+          <h1>Gallery day</h1>
+          <p>Development sample · Lagos</p>
+        </aside>
+        <section>
+          <h2>Preview the room</h2>
+          <p>
+            Prices, timings, matches and saves are examples. No invitations or
+            suggestions are sent. Reload to reset.
+          </p>
+          {Object.entries({
+            explore: "Explore places",
+            matches: "Sol’s matches",
+            stops: "Three stops",
+            none: "No match yet",
+          }).map(([id, label]) => (
+            <button
+              key={id}
+              className="secondary"
+              onClick={() => setScreen(id)}
+            >
+              {label}
+            </button>
+          ))}
+          <a href="/">Back to Huddle</a>
+        </section>
+      </main>
+    </div>
+  );
+}
