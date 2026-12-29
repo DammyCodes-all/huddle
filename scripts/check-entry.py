@@ -127,7 +127,7 @@ with sync_playwright() as pw:
     assert moved.evaluate("document.documentElement.scrollWidth<=innerWidth")
     press(moved, "+ Add travel estimates")
     press(moved, "Start at Lagos centre")
-    moved.get_by_role("checkbox").check()
+    moved.get_by_role("dialog").get_by_role("checkbox").check()
     press(moved, "Use travel settings")
     summary.get_by_text("Sharing enabled",exact=False).wait_for()
     def reject_save(route):
@@ -137,7 +137,7 @@ with sync_playwright() as pw:
             route.continue_()
     moved.route("**/api/guest", reject_save)
     press(moved, "Confirm reply")
-    moved.locator('main [role="alert"]').wait_for()
+    moved.locator('.summary [role="alert"]').wait_for()
     assert "Somewhere quiet" in summary.inner_text()
     moved.unroute("**/api/guest", reject_save)
     press(moved, "Confirm reply")

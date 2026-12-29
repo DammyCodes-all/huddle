@@ -36,8 +36,9 @@ with sync_playwright() as pw:
             messages.append(message)
             if message==long_message.strip():
                 return (long_reply,["Review reply"])
-            if message=="5–9 PM and I can stretch":
+            if message=="5–9 PM, dinner sounds good":
                 draft["time"]={"from":1020,"until":1260}
+                draft["interest"]="restaurant"
                 return ("Got it — 5 to 9 PM. What budget feels comfortable, including your ride home?",
                         ["12k firm maximum","I’m flexible"])
             if message=="12k firm maximum":
@@ -46,10 +47,10 @@ with sync_playwright() as pw:
                         ["No nuts","Skip"])
             if message=="No nuts":
                 draft["details"]["dietary"]={"text":"No nuts","firm":True}
-                return ("Noted: no nuts. Anything else I should plan around?",
+                return ("Noted: no nuts. Your reply is ready to review.",
                         ["Skip","Review reply"])
             if message=="One more thing":
-                return ("What’s on your mind?", ["Review reply"])
+                return ("What’s on your mind?", ["Another idea"])
             if message=="Skip":
                 return ("Okay. Take a look at your reply before you confirm.",
                         ["Review reply","Change budget"])
@@ -58,17 +59,17 @@ with sync_playwright() as pw:
                         ["I’m flexible","Make it rough at 15k"])
             if message in ("Actually make the budget flexible","I’m flexible"):
                 draft["budget"]={"kind":"flexible","amountMinor":None}
-                return ("Updated to flexible. Anything else you want to change?",
+                return ("Updated to flexible.",
                         ["Make it rough at 15k","Review reply"])
             if message=="Make it rough at 15k":
                 draft["budget"]={"kind":"rough","amountMinor":1500000}
-                return ("Updated to a rough ₦15,000 target. Anything else?",
+                return ("Updated to a rough ₦15,000 target.",
                         ["Review reply","Change time"])
             if message=="Make it firm at 12k":
                 draft["budget"]={"kind":"firm","amountMinor":1200000}
-                return ("Updated to a firm ₦12,000 maximum. Anything else?",
+                return ("Updated to a firm ₦12,000 maximum.",
                         ["Review reply","Change time"])
-            if message=="Review reply":
+            if message=="Another idea":
                 return ("Okay. Take a look at your reply before you confirm.",
                         ["Change budget","Change time"])
             return ("Okay. What else would you like to change?",["Review reply"])
@@ -100,13 +101,13 @@ with sync_playwright() as pw:
             if data["message"] is None:
                 assert not recent and "summary" not in data
             if data["message"]=="One more thing":
-                assert recent[0]["message"]=="5–9 PM and I can stretch"
+                assert recent[0]["message"]=="5–9 PM, dinner sounds good"
                 assert data["summary"]=="Older outing context"
-            if data["message"]=="Review reply":
+            if data["message"]=="Another idea":
                 assert len(recent)==8 and recent[-2]["message"]==long_message.strip()
                 assert data["summary"]=="Updated outing context"
                 assert recent[0]["message"]=="12k firm maximum"
-            if data["message"]=="5–9 PM and I can stretch":
+            if data["message"]=="5–9 PM, dinner sounds good":
                 assert len(recent)==1 and "When are you free" in recent[0]["reply"]
                 assert recent[0]["message"] is None
             if data["message"]=="No nuts":
@@ -121,7 +122,7 @@ with sync_playwright() as pw:
             response=dict(reply=reply,draft=draft,chips=chips)
             if len(recent)==8:
                 response["summary"]="Updated outing context" if data["message"]=="One more thing" else "Older outing context"
-            if data["message"]=="5–9 PM and I can stretch":
+            if data["message"]=="5–9 PM, dinner sounds good":
                 held.append((route,response))
                 return
             route.fulfill(json=response)
@@ -185,7 +186,7 @@ with sync_playwright() as pw:
         tap("Send audio to AssemblyAI")
         page.wait_for_function("document.querySelector('textarea')?.value==='Dinner after five'")
         assert events==["voice"]
-        field.fill("5–9 PM and I can stretch")
+        field.fill("5–9 PM, dinner sounds good")
         tap("Send reply")
         signal=page.locator('.signal[data-state="thinking"]')
         signal.wait_for()
@@ -211,20 +212,27 @@ with sync_playwright() as pw:
         route.fulfill(json=response)
         page.get_by_text("What budget feels comfortable",exact=False).wait_for()
         assert events==["voice","converse"]
-        assert messages[-1]=="5–9 PM and I can stretch"
+        assert messages[-1]=="5–9 PM, dinner sounds good"
         assert signal.count()==0
         assert field.input_value()=="12k firm maximum"
         assert field.evaluate("el=>document.activeElement===el")
         field.press("Enter")
         page.get_by_text("Any dietary needs?",exact=False).wait_for()
+        assert not page.locator(".summary").is_visible()
+        assert page.locator(".thread").bounding_box()["height"] > 0.60*844
+        assert page.locator(".summary").count()==0
+        assert page.get_by_role("button",name="Confirm reply").count()==0
+        tap("No nuts")
+        page.get_by_text("Noted: no nuts",exact=False).wait_for()
+        assert page.locator(".thread .summary").is_visible()
+        assert page.get_by_role("dialog").count()==0
         summary=page.locator(".sol-reply .summary")
         summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
         assert "5:00–9:00 PM" in summary.inner_text()
-        tap("No nuts")
-        page.get_by_text("Noted: no nuts",exact=False).wait_for()
         summary.get_by_text("No nuts · Firm",exact=False).wait_for()
         field.fill("Try a park")
         assert page.get_by_role("button",name="Confirm reply").is_disabled()
+        assert field.input_value()=="Try a park"
         field.press("Enter")
         tap("Keep my draft")
         summary.get_by_text("No nuts · Firm",exact=False).wait_for()
@@ -254,7 +262,7 @@ with sync_playwright() as pw:
         field.fill("One more thing")
         field.press("Enter")
         page.get_by_text("What’s on your mind?",exact=True).wait_for()
-        tap("Review reply")
+        tap("Another idea")
         tap("Confirm reply")
         tap("Edit my reply")
         page.get_by_text("Here’s your reply. What would you like to change?",exact=False).wait_for()

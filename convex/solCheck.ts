@@ -27,6 +27,7 @@ const draft = v.object({
       amountMinor: v.union(v.null(), v.number()),
     }),
   ),
+  needsSkipped: v.optional(v.boolean()),
   interest: v.union(v.null(), ...activities.map((value) => v.literal(value))),
   details: v.object({
     needs: v.optional(detail),

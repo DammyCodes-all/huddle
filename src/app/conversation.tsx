@@ -11,6 +11,7 @@ import { exchangeLimit, messageLimit } from "../solLimits";
 import type { Identity } from "./room";
 import {
   mutableDetails,
+  readyForReview,
   type ConversationDraft,
   type ConversationInput,
   type Focus,
@@ -117,6 +118,10 @@ export function Conversation({
             : { kind: "flexible", amountMinor: null }
           : { kind: "firm", amountMinor: previous.budgetMinor }
         : null,
+      ...(previous &&
+      !mutableDetails.some((key) => key !== "interests" && details[key])
+        ? { needsSkipped: true }
+        : {}),
       interest: previous?.interest ?? null,
       details,
     };
@@ -159,6 +164,8 @@ export function Conversation({
   const [voice, setVoice] = useState(false);
   const [travelOpen, setTravelOpen] = useState(false);
   const [failed, setFailed] = useState<Turn | null>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const travelDialog = useRef<HTMLDialogElement>(null);
   const thread = useRef<HTMLElement>(null);
   const recent = useRef<NonNullable<Turn["previous"]>>([
     { message: null, ...first },
@@ -177,7 +184,8 @@ export function Conversation({
   const period = draft.time
     ? clockRange(draft.time.from, draft.time.until)
     : "";
-  const complete = !!draft.time && !!draft.budget;
+  const [clarifying, setClarifying] = useState(false);
+  const complete = readyForReview(draft) && (mode === "form" || !clarifying);
   const price = (n: number) =>
     new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -242,13 +250,30 @@ export function Conversation({
       alive.current = false;
     };
   }, []);
+  // Let messages scroll behind the floating controls, with enough clearance
+  // to read the last bubble even as the composer grows or chips wrap.
+  useLayoutEffect(() => {
+    const el = thread.current,
+      footer = controls.current;
+    if (!el || !footer) return;
+    const measure = () => {
+      const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 4;
+      el.style.setProperty("--bottom-space", footer.offsetHeight + "px");
+      if (atEnd && mode === "ai") el.scrollTop = el.scrollHeight;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [mode, editable]);
+  useLayoutEffect(() => {
+    if (travelOpen) travelDialog.current?.showModal();
+  }, [travelOpen]);
   useLayoutEffect(() => {
     const el = thread.current;
     if (!el) return;
     if (mode === "form") {
-      document
-        .getElementById("simple-form")
-        ?.scrollIntoView({ block: "start", behavior: "instant" });
+      el.scrollTop = 0;
       return;
     }
     const latest = el.querySelector(":scope > p:last-of-type");
@@ -256,10 +281,10 @@ export function Conversation({
       ? el.scrollTop +
         latest.getBoundingClientRect().top -
         el.getBoundingClientRect().top -
-        12
+        parseFloat(getComputedStyle(el).paddingTop)
       : el.scrollHeight;
     el.scrollTo({ top, behavior: reduced() ? "instant" : "smooth" });
-  }, [messages, mode, voice, problem, proposal]);
+  }, [messages, mode, voice, problem, proposal, complete]);
   useLayoutEffect(() => {
     if (input.current) {
       input.current.style.height = "auto";
@@ -333,6 +358,7 @@ export function Conversation({
     ].slice(-exchangeLimit);
     summaryRef.current = result.summary;
     setProposal(null);
+    setClarifying(result.reply.includes("?"));
     applyDraft(result.draft);
     setMessages((history) => [...history, { text: result.reply }]);
     setChips(result.chips);
@@ -362,7 +388,8 @@ export function Conversation({
     void runTurn(value, focus, true);
   }
   function confirm() {
-    if (!draft.time || !draft.budget || busy || text.trim()) return;
+    if (!complete || !draft.time || !draft.budget || busy || text.trim())
+      return;
     const budget =
       draft.budget.kind === "rough"
         ? {
@@ -489,12 +516,34 @@ export function Conversation({
           + Add travel estimates
         </button>
       )}
+      <div className="review-footer">
+        {error && (
+          <div role="alert" className="note">
+            {error}
+          </div>
+        )}
+        <div className="note">
+          {text.trim()
+            ? "Send or clear your unsent message before confirming."
+            : !travel
+              ? "A group plan needs travel permission from everyone. You can add it later."
+              : "Tap an answer to change it before you confirm."}
+        </div>
+        <button
+          type="button"
+          disabled={busy || !!text.trim()}
+          className="cta"
+          onClick={confirm}
+        >
+          {pending ? "Saving…" : "Confirm reply"}
+        </button>
+      </div>
     </section>
   ) : null;
 
   return (
-    <main className="sol-reply">
-      <div className="chat">
+    <main className="sol-reply private-reply">
+      <div className="chat" data-active={complete || messages.length > 1}>
         <div className="context">
           <button className="back" onClick={onBack} disabled={pending}>
             Back to room
@@ -518,16 +567,6 @@ export function Conversation({
           <p role="status">
             Replies are locked. Return to the room for the latest update.
           </p>
-        ) : travelOpen ? (
-          <TravelSettings
-            dest={dest}
-            travel={travel}
-            cancel={() => setTravelOpen(false)}
-            apply={(value) => {
-              setTravel(value);
-              setTravelOpen(false);
-            }}
-          />
         ) : (
           <>
             <section
@@ -558,6 +597,9 @@ export function Conversation({
                     draft={draft}
                     details={details}
                     disabled={disabled}
+                    skipNeeds={() =>
+                      setDraft((old) => ({ ...old, needsSkipped: true }))
+                    }
                     setTime={(time) => setDraft((old) => ({ ...old, time }))}
                     setBudget={(budget) =>
                       setDraft((old) => ({ ...old, budget }))
@@ -576,7 +618,13 @@ export function Conversation({
                           if (value) nextDetails[mutable] = value;
                           else delete nextDetails[mutable];
                         }
-                        return { ...old, details: nextDetails };
+                        return {
+                          ...old,
+                          ...(key !== "interests"
+                            ? { needsSkipped: false }
+                            : {}),
+                          details: nextDetails,
+                        };
                       });
                       setDetails((old) => {
                         const next = { ...old };
@@ -620,9 +668,27 @@ export function Conversation({
                   </button>
                 </section>
               )}
-              {summary}
+              {!thinking && !proposal && summary}
             </section>
-            <div className="controls">
+            {travelOpen && (
+              <dialog
+                ref={travelDialog}
+                className="travel-dialog"
+                aria-label="Travel estimates"
+                onClose={() => setTravelOpen(false)}
+              >
+                <TravelSettings
+                  dest={dest}
+                  travel={travel}
+                  cancel={() => setTravelOpen(false)}
+                  apply={(value) => {
+                    setTravel(value);
+                    setTravelOpen(false);
+                  }}
+                />
+              </dialog>
+            )}
+            <div className="controls" ref={controls}>
               {mode === "form" && (
                 <>
                   {failed ? (
@@ -642,49 +708,22 @@ export function Conversation({
                       Start with Sol
                     </button>
                   )}
-                  {complete && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy || !!text.trim()}
-                        className="cta"
-                        onClick={confirm}
-                      >
-                        {pending ? "Saving…" : "Confirm reply"}
-                      </button>
-                      <div className="note">
-                        {!travel
-                          ? "A group plan needs travel permission from everyone. You can add it later."
-                          : "Review each answer above before you confirm."}
-                      </div>
-                    </>
-                  )}
                 </>
               )}
               {mode === "ai" && !proposal && (
                 <>
-                  {complete && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={busy || !!text.trim()}
-                        className="cta"
-                        onClick={confirm}
-                      >
-                        {pending ? "Saving…" : "Confirm reply"}
-                      </button>
-                      <div className="note">
-                        {!travel
-                          ? "A group plan needs travel permission from everyone. You can add it later."
-                          : "Tap an answer to change it before you confirm."}
-                      </div>
-                    </>
-                  )}
                   {!thinking && !voice && !text.trim() && chips.length > 0 && (
                     <div className="choices">
-                      {chips.map((label) =>
-                        choice(label, () => void runTurn(label, focus, true)),
-                      )}
+                      {chips
+                        .filter(
+                          (label) =>
+                            !/^(?:review|confirm)(?: my| your)?(?: reply| answers)?$/i.test(
+                              label,
+                            ),
+                        )
+                        .map((label) =>
+                          choice(label, () => void runTurn(label, focus, true)),
+                        )}
                     </div>
                   )}
                   <form
@@ -753,11 +792,13 @@ export function Conversation({
                   </form>
                 </>
               )}
-              {(problem || error || text.length > messageLimit) && (
+              {(problem ||
+                (!complete && error) ||
+                text.length > messageLimit) && (
                 <div role="alert" className="note">
                   {text.length > messageLimit
                     ? `Shorten your reply to ${messageLimit} characters.`
-                    : error || problem}
+                    : (!complete && error) || problem}
                 </div>
               )}
             </div>
