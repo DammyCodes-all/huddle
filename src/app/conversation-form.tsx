@@ -120,7 +120,9 @@ export function ConversationForm({
     setInterest(interest === "none" ? null : (interest as Draft["interest"]));
     setDetail(
       "interests",
-      other.trim() ? { text: other.trim(), firm: false } : null,
+      other.trim()
+        ? { text: other.trim(), firm: details.interests?.firm ?? false }
+        : null,
     );
     setError("");
     setSaved("Interests updated.");
@@ -129,12 +131,7 @@ export function ConversationForm({
     e.preventDefault();
     const text = need.trim();
     if (!text) {
-      if (details[category]) {
-        setDetail(category, null);
-        setNeed("");
-        setError("");
-        setSaved("Need removed.");
-      } else setError("Write a need first, or clear an existing one.");
+      setError("Write a need first, or use Remove below.");
       return;
     }
     setDetail(category, {

@@ -43,6 +43,8 @@ with sync_playwright() as pw:
                 draft["details"]["dietary"]={"text":"No nuts","firm":True}
                 return ("Noted: no nuts. Anything else I should plan around?",
                         ["Skip","Review reply"])
+            if message=="Try a park":
+                return ("Any other ideas?", ["Skip"])
             if message=="Skip":
                 return ("Okay. Take a look at your reply before you confirm.",
                         ["Review reply","Change budget"])
@@ -85,6 +87,14 @@ with sync_playwright() as pw:
                 route.fulfill(status=503,body="{}")
                 return
             assert data["draft"]==draft, (data["draft"], draft)
+            if data["message"]=="No nuts":
+                assert "dietary" in data["previous"]["reply"]
+                assert data["previous"]["chips"]==["No nuts","Skip"]
+                assert data["previous"]["message"]=="12k firm maximum"
+            if data["message"]=="Try a park":
+                route.fulfill(json=dict(reply="How about a park?",chips=["Skip"],
+                                        draft={**draft,"details":{}}))
+                return
             reply,chips=update(data["message"],data["focus"])
             route.fulfill(json=dict(reply=reply,draft=draft,chips=chips))
 
@@ -107,7 +117,7 @@ with sync_playwright() as pw:
             page.get_by_label("Activity").select_option("park")
             tap("Use activity")
             page.get_by_label("Type").select_option("dietary")
-            page.get_by_label("Need").fill("No nuts")
+            page.get_by_role("textbox", name="Need", exact=True).fill("No nuts")
             tap("Save need")
             summary=page.locator(".sol-reply .summary")
             summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
@@ -151,11 +161,18 @@ with sync_playwright() as pw:
         tap("No nuts")
         page.get_by_text("Noted: no nuts",exact=False).wait_for()
         summary.get_by_text("No nuts · Firm",exact=False).wait_for()
-        tap("Skip")
+        field.fill("Try a park")
+        assert page.get_by_role("button",name="Confirm reply").is_disabled()
+        field.press("Enter")
+        tap("Keep my draft")
+        summary.get_by_text("No nuts · Firm",exact=False).wait_for()
+        field.fill("Skip")
+        field.press("Enter")
         page.get_by_text("Take a look at your reply",exact=False).wait_for()
         tap("Change budget")
         page.get_by_text("What would you like to change about your budget?",exact=False).wait_for()
         tap("I’m flexible")
+        tap("Apply changes")
         summary.get_by_text("I’m flexible",exact=True).wait_for()
         text=summary.inner_text()
         assert "5:00–9:00 PM" in text and "No nuts · Firm" in text

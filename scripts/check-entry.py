@@ -117,7 +117,7 @@ with sync_playwright() as pw:
     press(moved, "Use budget")
     moved.get_by_label("Activity").select_option("cinema")
     press(moved, "Use activity")
-    moved.get_by_label("Need").fill("Somewhere quiet")
+    moved.get_by_role("textbox", name="Need", exact=True).fill("Somewhere quiet")
     press(moved, "Save need")
     summary=moved.locator(".summary")
     summary.get_by_text("Cinema",exact=True).wait_for()

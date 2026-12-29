@@ -94,8 +94,8 @@ export const guarded = internalAction({
   },
 });
 
-// One consented private turn. The provider receives only the current message,
-// the participant's own draft and public outing context, never names or IDs.
+// Automatic openings withhold draft values from the provider. Follow-ups include
+// the latest exchange and personal draft, without membership identifiers.
 // Only the participant can confirm and save via guests.save.
 export const converse = action({
   args: {
@@ -103,6 +103,13 @@ export const converse = action({
     session: v.string(),
     round: v.number(),
     message: v.union(v.null(), v.string()),
+    previous: v.optional(
+      v.object({
+        message: v.union(v.null(), v.string()),
+        reply: v.string(),
+        chips: v.array(v.string()),
+      }),
+    ),
     focus: v.union(v.null(), ...focuses.map((value) => v.literal(value))),
     draft,
     consent: v.literal(true),
@@ -110,7 +117,7 @@ export const converse = action({
   returns: v.union(v.null(), turnResult),
   handler: async (
     ctx,
-    { message, focus, draft, consent, ...auth },
+    { message, focus, draft, previous, consent, ...auth },
   ): Promise<{
     reply: string;
     draft: ConversationDraft;
@@ -124,6 +131,7 @@ export const converse = action({
     const input = conversationInput.safeParse({
       mode: message === null ? "open" : "message",
       focus,
+      previous,
       message: message === null ? null : message.trim(),
       draft,
       destination,

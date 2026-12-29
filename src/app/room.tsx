@@ -997,12 +997,13 @@ function Room({
         pending={pending}
         editable={editable}
         error={error}
-        converse={({ message, focus, draft }) =>
+        converse={({ message, focus, draft, previous }) =>
           send("converse", {
             roomId,
             round,
             message,
             focus,
+            previous,
             draft,
             consent: true,
           })

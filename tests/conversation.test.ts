@@ -204,3 +204,44 @@ test("provider payload carries only the current turn, own draft and public outin
   assert.equal(JSON.stringify(sent).includes("origin"), false);
   assert.equal(JSON.stringify(sent).includes("transport"), false);
 });
+
+test("opening with saved answers hides them from the provider and preserves them locally", () => {
+  const draft = {
+    ...emptyDraft(),
+    details: { dietary: { text: "Private allergy", firm: true } },
+  };
+  const open = input({ mode: "open", message: null, focus: "review", draft });
+  assert.doesNotMatch(
+    JSON.stringify(providerMessages(open)),
+    /Private allergy/,
+  );
+  assert.deepEqual(applyTurn(open, turn({}))?.draft, draft);
+});
+test("short answers can refer to the last exchange without accepting arbitrary history", () => {
+  const previous = {
+    message: "After lunch",
+    reply: "Would 2 to 5 PM work?",
+    chips: ["Yes", "No"],
+  };
+  const next = input({ message: "Yes", previous });
+  assert.deepEqual(
+    JSON.parse(providerMessages(next)[1]!.content).previous,
+    previous,
+  );
+  assert.equal(
+    conversationInput.safeParse({
+      ...next,
+      previous: { ...previous, history: [] },
+    }).success,
+    false,
+  );
+  assert.equal(
+    conversationInput.safeParse({
+      ...next,
+      previous: { ...previous, reply: "x".repeat(241) },
+    }).success,
+    false,
+  );
+  for (const label of ["Confirmed", "Stretch my budget", "https://example.org"])
+    assert.equal(applyTurn(next, turn({}, { chips: [label] })), undefined);
+});

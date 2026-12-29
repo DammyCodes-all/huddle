@@ -203,6 +203,7 @@ export async function POST(request: NextRequest) {
           ...auth,
           round,
           message: data.message as string | null,
+          ...(data.previous !== undefined ? { previous: data.previous } : {}),
           focus: data.focus as (typeof focuses)[number] | null,
           draft: data.draft,
           consent: true,

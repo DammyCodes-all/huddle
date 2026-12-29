@@ -11,6 +11,7 @@ import type { Identity } from "./room";
 import {
   mutableDetails,
   type ConversationDraft,
+  type ConversationInput,
   type Focus,
 } from "../server/solConversation";
 import { categories, questions, type Details, type Category } from "../details";
@@ -34,6 +35,7 @@ type Turn = {
   message: string | null;
   focus: Focus | null;
   draft: ConversationDraft;
+  previous?: ConversationInput["previous"];
 };
 type Props = {
   dest: Destination;
@@ -135,7 +137,9 @@ export function Conversation({
   const [travelOpen, setTravelOpen] = useState(false);
   const [failed, setFailed] = useState<Turn | null>(null);
   const thread = useRef<HTMLElement>(null);
-  const recap = useRef<HTMLElement>(null);
+  const lastExchange = useRef<Turn["previous"]>(undefined);
+  const [proposal, setProposal] =
+    useState<Awaited<ReturnType<Props["converse"]>>>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
   const opened = useRef(false);
@@ -159,11 +163,49 @@ export function Conversation({
       : draft.budget.kind === "rough"
         ? price(draft.budget.amountMinor!) + " · Rough target"
         : price(draft.budget.amountMinor!) + " · Firm maximum";
-  const interestValue = details.interests
-    ? details.interests.text + (details.interests.firm ? " · Firm" : "")
-    : draft.interest && draft.interest !== "any"
+  const interestValue = [
+    draft.interest && draft.interest !== "any"
       ? activities[draft.interest]
-      : "";
+      : "",
+    details.interests
+      ? details.interests.text + (details.interests.firm ? " · Firm" : "")
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const busy = disabled || thinking || voice || !!proposal;
+  function firmChanges(next: ConversationDraft) {
+    const changes: string[] = [];
+    if (
+      draft.budget?.kind === "firm" &&
+      (next.budget?.kind !== "firm" ||
+        next.budget.amountMinor! > draft.budget.amountMinor!)
+    ) {
+      const budget = next.budget;
+      const value = !budget
+        ? "Remove maximum"
+        : budget.kind === "flexible"
+          ? "Flexible"
+          : price(budget.amountMinor!) +
+            (budget.kind === "firm" ? " maximum" : " rough target");
+      changes.push(budgetLabel + " → " + value);
+    }
+    for (const key of mutableDetails) {
+      const before = draft.details[key],
+        after = next.details[key];
+      if (before?.firm && (!after?.firm || after.text !== before.text))
+        changes.push(
+          questions[key][0] +
+            " · " +
+            before.text +
+            " → " +
+            (after
+              ? after.text + (after.firm ? " (firm)" : " (flexible)")
+              : "Remove"),
+        );
+    }
+    return changes;
+  }
 
   useEffect(() => {
     alive.current = true;
@@ -180,17 +222,20 @@ export function Conversation({
     const el = thread.current;
     if (!el) return;
     if (mode === "form") {
-      el.scrollTo({ top: 0, behavior: "instant" });
+      document
+        .getElementById("simple-form")
+        ?.scrollIntoView({ block: "start", behavior: "instant" });
       return;
     }
-    const top = recap.current
+    const latest = el.querySelector(":scope > p:last-of-type");
+    const top = latest
       ? el.scrollTop +
-        recap.current.getBoundingClientRect().top -
+        latest.getBoundingClientRect().top -
         el.getBoundingClientRect().top -
         12
       : el.scrollHeight;
     el.scrollTo({ top, behavior: reduced() ? "instant" : "smooth" });
-  }, [messages, mode, complete, voice, problem]);
+  }, [messages, mode, voice, problem, proposal]);
   useLayoutEffect(() => {
     if (input.current) {
       input.current.style.height = "auto";
@@ -225,7 +270,12 @@ export function Conversation({
     setProblem("");
     let result: Awaited<ReturnType<Props["converse"]>> = null;
     try {
-      result = await converse({ message, focus: nextFocus, draft });
+      result = await converse({
+        message,
+        focus: nextFocus,
+        draft,
+        previous: message === null ? undefined : lastExchange.current,
+      });
     } catch {
       result = null;
     }
@@ -241,6 +291,19 @@ export function Conversation({
     }
     setMode("ai");
     setFailed(null);
+    lastExchange.current = {
+      message,
+      reply: result.reply,
+      chips: result.chips,
+    };
+    if (firmChanges(result.draft).length) {
+      setProposal(result);
+      return;
+    }
+    acceptTurn(result);
+  }
+  function acceptTurn(result: NonNullable<typeof proposal>) {
+    setProposal(null);
     applyDraft(result.draft);
     setMessages((history) => [...history, { text: result.reply }]);
     setChips(result.chips);
@@ -258,7 +321,10 @@ export function Conversation({
     if (!failed || thinking || disabled || voice) return;
     setMode("ai");
     setProblem("");
-    void runTurn(failed.message, failed.focus, false);
+    if (draft !== failed.draft) {
+      lastExchange.current = undefined;
+      void runTurn(null, "review", false);
+    } else void runTurn(failed.message, failed.focus, false);
   }
   function submit() {
     const value = text.trim();
@@ -266,7 +332,7 @@ export function Conversation({
     void runTurn(value, focus, true);
   }
   function confirm() {
-    if (!draft.time || !draft.budget || !editable || pending) return;
+    if (!draft.time || !draft.budget || busy || text.trim()) return;
     const budget =
       draft.budget.kind === "rough"
         ? {
@@ -336,12 +402,7 @@ export function Conversation({
     );
   }
   const summary: ReactNode = complete ? (
-    <section
-      className="summary"
-      inert={pending}
-      ref={recap}
-      aria-label="Your reply"
-    >
+    <section className="summary" inert={busy} aria-label="Your reply">
       <h1>Your {day.split(" ")[0]}</h1>
       {row(day + " · " + dest.city, period, "availability", () => edit("time"))}
       {row("Budget including your ride home", budgetLabel, "budget", () =>
@@ -488,6 +549,37 @@ export function Conversation({
                   />
                 </div>
               )}
+              {proposal && (
+                <section role="group" aria-label="Review firm limits">
+                  <h2>Change your firm limits?</h2>
+                  {firmChanges(proposal.draft).map((change) => (
+                    <p key={change}>{change}</p>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => acceptTurn(proposal)}
+                  >
+                    Apply changes
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      setProposal(null);
+                      lastExchange.current = undefined;
+                      setMessages((old) => [
+                        ...old,
+                        {
+                          text: "Your draft is unchanged. What would you like to do next?",
+                        },
+                      ]);
+                    }}
+                  >
+                    Keep my draft
+                  </button>
+                </section>
+              )}
               {summary}
             </section>
             <div className="controls">
@@ -514,7 +606,7 @@ export function Conversation({
                     <>
                       <button
                         type="button"
-                        disabled={pending}
+                        disabled={busy || !!text.trim()}
                         className="cta"
                         onClick={confirm}
                       >
@@ -529,13 +621,13 @@ export function Conversation({
                   )}
                 </>
               )}
-              {mode === "ai" && (
+              {mode === "ai" && !proposal && (
                 <>
                   {complete && (
                     <>
                       <button
                         type="button"
-                        disabled={pending}
+                        disabled={busy || !!text.trim()}
                         className="cta"
                         onClick={confirm}
                       >
@@ -550,7 +642,7 @@ export function Conversation({
                   )}
                   {!thinking && (
                     <>
-                      {!voice && chips.length > 0 && (
+                      {!voice && !text.trim() && chips.length > 0 && (
                         <div className="choices">
                           {chips.map((label) =>
                             choice(
@@ -631,7 +723,7 @@ export function Conversation({
                 <div role="alert" className="note">
                   {text.length > 160
                     ? "Shorten your reply to 160 characters."
-                    : problem || error}
+                    : error || problem}
                 </div>
               )}
             </div>

@@ -228,6 +228,7 @@ export default defineSchema({
     // Private sequencing only. Recovery replaces this credential and cancels pending work.
     lastVoice: v.optional(v.number()),
     lastInference: v.optional(v.number()),
+    inferenceTokens: v.optional(v.number()),
     turnVersion: v.optional(v.number()),
     pendingTurn: v.optional(
       v.object({

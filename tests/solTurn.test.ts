@@ -499,3 +499,38 @@ test("quota exhaustion falls back cleanly, keeps provider payload minimal and is
   assert.deepEqual((await resume(auth)).answer, answer);
   assert.equal((await resume(other)).answer, null);
 });
+
+test("an abandoned turn expires and its late result cannot replace a retry", async () => {
+  const { t, auth } = await setup();
+  const start = () => t.mutation(internal.guests.beginTurn, auth);
+  const first = await start();
+  assert.ok(first);
+  assert.equal(
+    await t.mutation(internal.guests.beginTurn, { ...auth, voice: true }),
+    null,
+  );
+  mock.timers.tick(35100);
+  const retry = await start();
+  assert.ok(retry);
+  assert.equal(
+    await t.mutation(internal.guests.finishTurn, { ...auth, id: first }),
+    false,
+  );
+  assert.equal(
+    await t.mutation(internal.guests.finishTurn, { ...auth, id: retry }),
+    true,
+  );
+});
+
+test("bursts are limited per guest and refill after ten seconds", async () => {
+  const { t, auth, other } = await setup();
+  for (let i = 0; i < 12; i++) {
+    const id = await t.mutation(internal.guests.beginTurn, auth);
+    assert.ok(id);
+    assert.ok(await t.mutation(internal.guests.finishTurn, { ...auth, id }));
+  }
+  assert.equal(await t.mutation(internal.guests.beginTurn, auth), null);
+  assert.ok(await t.mutation(internal.guests.beginTurn, other));
+  mock.timers.tick(10100);
+  assert.ok(await t.mutation(internal.guests.beginTurn, auth));
+});

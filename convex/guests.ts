@@ -434,21 +434,28 @@ export const beginTurn = internalMutation({
       return null;
     const version = credential.turnVersion ?? 0;
     if (args.version !== undefined && version !== args.version) return null;
-    // Sequential conversation turns are allowed immediately after the previous
-    // turn finishes, but the same credential cannot start a second one in flight.
+    // Recover abandoned requests after both 12s provider deadlines plus overhead.
+    const now = Date.now();
+    const elapsed = Math.max(0, now - (credential.lastInference ?? 0));
     if (
-      !args.voice &&
-      args.version === undefined &&
-      credential.pendingTurn?.kind === "converse"
+      credential.pendingTurn?.kind === "converse" &&
+      credential.pendingTurn.round === args.round &&
+      elapsed < 35000
     )
       return null;
+    // Allow short bursts while retaining the old sustained rate of six per minute.
+    const tokens = Math.min(
+      12,
+      (credential.inferenceTokens ?? 12) + elapsed / 10000,
+    );
+    if (!args.voice && args.version === undefined && tokens < 1) return null;
     const id = mint();
     await ctx.db.patch(credential._id, {
       turnVersion: version + 1,
       ...(args.voice
         ? { lastVoice: Date.now() }
         : args.version === undefined
-          ? { lastInference: Date.now() }
+          ? { lastInference: now, inferenceTokens: tokens - 1 }
           : {}),
       pendingTurn: {
         round: args.round,
