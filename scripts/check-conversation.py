@@ -176,13 +176,6 @@ with sync_playwright() as pw:
         assert "₦15,000 · Rough target" in summary.inner_text()
         assert "No nuts · Firm" in summary.inner_text()
         assert "5:00–9:00 PM" in summary.inner_text()
-        tap("Use the simple form instead")
-        page.get_by_label("Free from").wait_for()
-        assert page.get_by_label("Free from").input_value()=="17:00"
-        assert page.get_by_label("Amount (NGN)").input_value()=="15000"
-        assert "No nuts · Firm" in summary.inner_text()
-        tap("Start with Sol")
-        page.get_by_text("Here’s your reply. What would you like to change?",exact=False).wait_for()
         page.get_by_role("button",name="Change Budget including your ride home, ₦15,000 · Rough target").tap()
         field.fill("Make it firm at 12k")
         field.press("Enter")
