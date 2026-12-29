@@ -1,10 +1,44 @@
 "use node";
-import type { Preferences } from "../src/server/preferences.ts";
-import { details } from "./details.ts";
 import { action, internalAction } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
 import { v } from "convex/values";
-import { interpret, runTurn } from "../src/server/solTurn.ts";
+import { converseTurn, runTurn } from "../src/server/solTurn.ts";
+import {
+  activities,
+  conversationInput,
+  focuses,
+  type ConversationDraft,
+} from "../src/server/solConversation.ts";
+import { transcribe, validClip, voiceEnabled } from "../src/server/voice.ts";
+
+const detail = v.object({ text: v.string(), firm: v.boolean() });
+const draft = v.object({
+  time: v.union(v.null(), v.object({ from: v.number(), until: v.number() })),
+  budget: v.union(
+    v.null(),
+    v.object({
+      kind: v.union(
+        v.literal("firm"),
+        v.literal("rough"),
+        v.literal("flexible"),
+      ),
+      amountMinor: v.union(v.null(), v.number()),
+    }),
+  ),
+  interest: v.union(v.null(), ...activities.map((value) => v.literal(value))),
+  details: v.object({
+    needs: v.optional(detail),
+    dietary: v.optional(detail),
+    accessibility: v.optional(detail),
+    dealBreakers: v.optional(detail),
+    interests: v.optional(detail),
+  }),
+});
+const turnResult = v.object({
+  reply: v.string(),
+  draft,
+  chips: v.array(v.string()),
+});
 
 // Internal, fixed examples only. No client-supplied text or membership identifiers.
 const samples = {
@@ -16,22 +50,15 @@ const samples = {
   ),
 };
 const output = v.union(
-  v.object({ status: v.literal("typed"), attempts: v.number() }),
   v.object({
-    status: v.literal("draft"),
-    attempts: v.number(),
+    status: v.literal("ok"),
     model: v.string(),
-    ask: v.string(),
+    attempts: v.number(),
     reply: v.string(),
-    wording: v.string(),
-    draft: v.object({
-      day: v.string(),
-      period: v.string(),
-      amount: v.union(v.null(), v.number()),
-      limit: v.string(),
-      transportIncluded: v.union(v.null(), v.boolean()),
-    }),
+    draft,
+    chips: v.array(v.string()),
   }),
+  v.object({ status: v.literal("unavailable"), attempts: v.number() }),
 );
 export const check = internalAction({
   args: samples,
@@ -67,51 +94,65 @@ export const guarded = internalAction({
   },
 });
 
-// One consented message per request. No shared history, name, or prior answer
-// is passed to the provider. Only the participant can confirm via guests.save.
-export const suggest = action({
+// One consented private turn. The provider receives only the current message,
+// the participant's own draft and public outing context, never names or IDs.
+// Only the participant can confirm and save via guests.save.
+export const converse = action({
   args: {
     roomId: v.id("rooms"),
     session: v.string(),
     round: v.number(),
-    message: v.string(),
+    message: v.union(v.null(), v.string()),
+    focus: v.union(v.null(), ...focuses.map((value) => v.literal(value))),
+    draft,
     consent: v.literal(true),
   },
-  returns: v.union(
-    v.null(),
-    v.object({
-      details: v.optional(details),
-      availability: v.union(v.null(), v.string()),
-      amount: v.union(v.null(), v.number()),
-      limit: v.union(
-        v.literal("firm"),
-        v.literal("approximate"),
-        v.literal("flexible"),
-        v.literal("unknown"),
-      ),
-      transportIncluded: v.union(v.null(), v.boolean()),
-    }),
-  ),
+  returns: v.union(v.null(), turnResult),
   handler: async (
     ctx,
-    { message, consent, ...auth },
-  ): Promise<Preferences | null> => {
-    if (!consent || !message.trim() || message.length > 480) return null;
+    { message, focus, draft, consent, ...auth },
+  ): Promise<{
+    reply: string;
+    draft: ConversationDraft;
+    chips: string[];
+  } | null> => {
+    if (!consent) return null;
+    if (message !== null && (!message.trim() || message.length > 480))
+      return null;
+    const destination = await ctx.runQuery(internal.guests.turnContext, auth);
+    if (!destination) return null;
+    const input = conversationInput.safeParse({
+      mode: message === null ? "open" : "message",
+      focus,
+      message: message === null ? null : message.trim(),
+      draft,
+      destination,
+    });
+    if (!input.success) return null;
     const id: string | null = await ctx.runMutation(
       internal.guests.beginTurn,
       auth,
     );
     if (!id) return null;
-    const draft = await interpret(message, process.env).catch(() => null);
+    let result: Awaited<ReturnType<typeof converseTurn>> | null = null;
+    try {
+      result = await converseTurn(input.data, process.env);
+    } catch {
+      result = null;
+    }
     const accepted: boolean = await ctx.runMutation(
       internal.guests.finishTurn,
       { ...auth, id },
     );
-    return accepted ? draft : null;
+    return accepted && result?.status === "ok"
+      ? {
+          reply: result.reply,
+          draft: result.draft,
+          chips: result.chips,
+        }
+      : null;
   },
 });
-
-import { transcribe, validClip, voiceEnabled } from "../src/server/voice.ts";
 
 export const voice = action({
   args: {
