@@ -936,13 +936,6 @@
   }
 }
 
-.sol-reply .ai-privacy {
-  margin: 10px 4px 0;
-  font-size: 12.5px;
-  line-height: 1.35;
-  color: #56546a;
-  text-align: center;
-}
 .sol-reply .fallback-form {
   display: grid;
   gap: 14px;
@@ -1037,21 +1030,4 @@
   .sol-reply .budget-fields > * {
     flex: 1 1 100%;
   }
-}
-.sol-reply .form-link {
-  display: block;
-  margin: 4px auto 0;
-  min-height: 40px;
-  padding: 6px 10px;
-  border: none;
-  background: none;
-  color: #4a4a68;
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.sol-reply .form-link:hover {
-  color: #101344;
 }
