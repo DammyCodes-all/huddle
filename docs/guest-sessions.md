@@ -25,7 +25,7 @@ Send an `op` to `POST /api/guest`. Supply `roomId` after creation. Session cooki
 | join | name, invite, optional avatar index (0–11) | New membership and cookie |
 | connect | — | Read-only room viewer key and expiry |
 | resume | — | Own name, optional avatar, role, phase, round and private answer |
-| suggest | round, message, consent set to true | Private draft or null to use the form. Nothing is confirmed. |
+| converse | round, message or null for an opening turn, optional focus, own draft, consent set to true | `{reply, draft, chips}` from AI or null to use the form. Nothing is confirmed. |
 | save | round, answer | Own availability, budget in whole naira or “flexible” and optional details |
 | shared | — | Phase, round, entry status and the last published progress, initially null |
 | profile | round, name, avatar | Change the caller’s display identity |
