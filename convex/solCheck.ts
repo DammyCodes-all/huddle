@@ -6,6 +6,7 @@ import { v } from "convex/values";
 import { converseTurn, runTurn } from "../src/server/solTurn.ts";
 import {
   activities,
+  emptyDraft,
   conversationInput,
   focuses,
   type ConversationDraft,
@@ -94,6 +95,37 @@ export const guarded = internalAction({
       { ...auth, id },
     );
     return accepted ? result : null;
+  },
+});
+
+// One room-wide greeting, independent of any participant or private turn.
+export const prepareOpening = internalAction({
+  args: {
+    roomId: v.id("rooms"),
+    city: v.string(),
+    day: v.string(),
+    currency: v.string(),
+    digits: v.number(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { roomId, ...destination }) => {
+    const result = await converseTurn(
+      {
+        mode: "open",
+        message: null,
+        focus: "time",
+        draft: emptyDraft(),
+        destination,
+      },
+      process.env,
+    );
+    if (result.status === "ok") {
+      await ctx.runMutation(internal.guests.storeOpening, {
+        roomId,
+        opening: { reply: result.reply, chips: result.chips },
+      });
+    }
+    return null;
   },
 });
 

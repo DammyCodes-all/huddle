@@ -1,3 +1,4 @@
+import { internal } from "./_generated/api.js";
 import { scheduleProgress } from "./batches.ts";
 import { ConvexError, v } from "convex/values";
 import {
@@ -12,6 +13,7 @@ import type { Doc, Id } from "./_generated/dataModel.js";
 import currencies, { type Countries } from "country-to-currency";
 import {
   reply,
+  solOpening,
   destination,
   reveal,
   decision,
@@ -154,9 +156,33 @@ export const create = mutation({
       entryOpen: true,
       round: 1,
     });
+    if (
+      destination &&
+      process.env.CLOUDFLARE_ACCOUNT_ID &&
+      process.env.CLOUDFLARE_API_TOKEN
+    ) {
+      const { city, day, currency, digits } = destination;
+      await ctx.scheduler.runAfter(0, internal.solCheck.prepareOpening, {
+        roomId,
+        city,
+        day,
+        currency,
+        digits,
+      });
+    }
     const room = await ctx.db.get(roomId);
     if (!room) deny();
     return { ...(await addMember(ctx, room, name, "host")), invite };
+  },
+});
+export const storeOpening = internalMutation({
+  args: { roomId: v.id("rooms"), opening: solOpening },
+  returns: v.null(),
+  handler: async (ctx, { roomId, opening }) => {
+    const room = await ctx.db.get(roomId);
+    if (room?.phase === "collecting" && !room.solOpening)
+      await ctx.db.patch(roomId, { solOpening: opening });
+    return null;
   },
 });
 export const join = mutation({
@@ -268,6 +294,7 @@ export const watch = query({
     v.null(),
     v.object({
       ...sharedFields,
+      solOpening: v.optional(solOpening),
       title: v.string(),
       names: v.array(v.string()),
       requests: v.optional(
@@ -324,6 +351,7 @@ export const watch = query({
       );
     return {
       ...(await readSnapshot(ctx, room)),
+      ...(room.solOpening ? { solOpening: room.solOpening } : {}),
       title: room.title ?? "Our day out",
       ...(vote
         ? {

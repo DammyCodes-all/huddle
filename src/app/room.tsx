@@ -992,6 +992,7 @@ function Room({
   if (dest && step === "trip") {
     return (
       <Conversation
+        opening={data?.solOpening}
         dest={dest}
         saved={saved}
         pending={pending}
