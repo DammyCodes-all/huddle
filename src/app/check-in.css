@@ -263,7 +263,7 @@
     font-size: 15px;
     margin-top: 8px;
   }
-  [role="status"] {
+  p[role="status"] {
     margin: 20px 0 0;
     font-size: 15px;
   }

@@ -165,7 +165,7 @@ export function WaitingRoom({
           <img src="/brand/peekaboo.svg" alt="Huddle" />
         </a>
         {bell}
-        <button className="account" onClick={onProfile}>
+        <button className="account" disabled={busy} onClick={onProfile}>
           <Avatar id={avatar} />
           <bdi>{name}</bdi> <Icon name="edit" />
         </button>
@@ -254,7 +254,7 @@ export function WaitingRoom({
                         : "Room open"}
             </span>
             {host && (
-              <button className="text" onClick={onControls}>
+              <button className="text" disabled={busy} onClick={onControls}>
                 Room controls <Icon name="next" />
               </button>
             )}
@@ -377,7 +377,7 @@ export function WaitingRoom({
           {canInvite && total === 1 ? (
             <>
               {sharing}
-              <button className="secondary" onClick={onReply}>
+              <button className="secondary" disabled={busy} onClick={onReply}>
                 <Lock />
                 {saved ? "Edit my reply" : "Reply privately"}
               </button>
@@ -400,7 +400,7 @@ export function WaitingRoom({
             )
           )}
           {!searching && editable && canPlan && (
-            <button className="secondary" onClick={onReply}>
+            <button className="secondary" disabled={busy} onClick={onReply}>
               {saved ? "Edit my reply" : "Reply privately"}
             </button>
           )}

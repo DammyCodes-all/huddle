@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { Plan, CostLabel, Receipt } from "./plan";
 import { useDecision, type Controls } from "./decision";
 import { describeVenue, galleryProfile } from "../venue-copy";
@@ -29,6 +30,7 @@ type Props = {
   back: () => void;
   retry?: () => void;
   review?: () => void;
+  progress?: string;
   blocked: boolean;
   error: string;
   readCosts: () => Promise<Costs>;
@@ -190,7 +192,7 @@ function PrivateCost({
       >
         <span className="tag">Only you</span>
         <h2>{option.name}</h2>
-        {busy && <p role="status">Checking your costs…</p>}
+        {busy && <Progress>Checking your costs…</Progress>}
         {cost === null && (
           <p>Cost details unavailable. Check for a newer plan.</p>
         )}
@@ -214,6 +216,7 @@ export function GroupMatch({
   retry,
   readCosts,
   blocked,
+  progress,
   error,
 }: Props) {
   const [stop, setStop] = useState(0);
@@ -335,7 +338,7 @@ export function GroupMatch({
           index={selected}
           select={itinerary ? setStop : choosePlan}
           info={() => sources.current?.showModal()}
-          status={error || null}
+          status={error || (progress ? <Progress>{progress}</Progress> : null)}
           description={
             view.message ?? (
               <>
@@ -542,6 +545,7 @@ export function GroupMatch({
             </button>
           )}
 
+          {progress && <Progress>{progress}</Progress>}
           {error && <p role="alert">{error}</p>}
         </section>
       </main>

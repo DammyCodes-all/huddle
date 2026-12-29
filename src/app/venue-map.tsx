@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapInstance } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -74,6 +75,7 @@ export function VenueMap({
   choose,
   unavailable,
 }: Props) {
+  const [ready, setReady] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<{
     map: MapInstance;
@@ -111,12 +113,16 @@ export function VenueMap({
             fail();
         });
         const verify = () => {
+          if (disposed) return;
           if (
             instance
               .queryRenderedFeatures()
               .some((f) => f.source === "openmaptiles")
-          )
+          ) {
             clearTimeout(timer);
+            setReady(true);
+            instance.off("idle", verify);
+          }
         };
         instance.on("load", verify);
         instance.on("idle", verify);
@@ -183,6 +189,11 @@ export function VenueMap({
   return (
     <section id="frame" aria-label="Venue map">
       <div id="map" ref={container} />
+      {!ready && (
+        <div className="map-progress">
+          <Progress>Loading map…</Progress>
+        </div>
+      )}
       <div className="map-credit">
         <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">
           OpenFreeMap

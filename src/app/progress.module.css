@@ -1,0 +1,124 @@
+.boot,
+script[data-room] + .boot + .home {
+  display: none;
+}
+.home,
+script[data-room] + .boot {
+  display: contents;
+}
+
+.opening {
+  box-sizing: border-box;
+  min-height: 100svh;
+  margin: -8px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink);
+  background:
+    radial-gradient(#eddcbf 0.85px, transparent 1px) center/19px 19px,
+    var(--cream);
+  font: 700 clamp(24px, 4vw, 32px)/1.2 var(--display);
+}
+.opening > div {
+  max-width: 360px;
+}
+.sol {
+  width: clamp(92px, 24vw, 124px);
+  aspect-ratio: 1;
+  margin: 0 auto 24px;
+  background: center/contain no-repeat url(/brand/sol.svg);
+}
+.dots {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 22px auto 0;
+}
+.dots i {
+  width: 10px;
+  height: 10px;
+  background: var(--brand);
+  border-radius: 50%;
+}
+.dots i:nth-child(2) {
+  background: var(--sun);
+  animation-delay: 120ms;
+}
+.dots i:last-child {
+  background: var(--cherry);
+  animation-delay: 240ms;
+}
+.help {
+  font: 400 17px/1.45 var(--body);
+  margin-top: 20px;
+}
+.help button,
+.help a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 18px;
+  font: 700 16px var(--body);
+  color: var(--ink);
+  cursor: pointer;
+}
+.help button {
+  border: var(--edge);
+  border-radius: 28px;
+  box-shadow: var(--lift);
+  background: var(--sun);
+}
+.help :focus-visible {
+  outline: var(--focus);
+  outline-offset: 5px;
+}
+.progress {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  vertical-align: middle;
+}
+.spinner {
+  box-sizing: border-box;
+  display: block;
+  flex: 0 0 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sol {
+    animation: nod 2.4s ease-in-out infinite;
+  }
+  .dots i {
+    animation: bounce 1.1s ease-in-out infinite;
+  }
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes nod {
+  50% {
+    transform: translateY(-5px) rotate(6deg);
+  }
+}
+@keyframes bounce {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0);
+  }
+  22% {
+    transform: translateY(-6px);
+  }
+}

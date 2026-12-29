@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { describeVenue, galleryProfile } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
@@ -45,7 +46,15 @@ export function Explore({
   const [tab, setTab] = useState<(typeof tabs)[number]>("All places");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState("");
+  const busy = !!operation && operation !== "poll";
+  const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    if (operation !== "poll") return;
+    // Routine background polls should be quiet unless the network is slow.
+    const timer = setTimeout(() => setRefreshing(true), 800);
+    return () => clearTimeout(timer);
+  }, [operation]);
   const [selected, select] = useState<{ place: Place; share: boolean }>();
   const dialog = useRef<HTMLDialogElement>(null);
   const sequence = useRef(0);
@@ -56,19 +65,18 @@ export function Explore({
   }, [note]);
   const [now, setNow] = useState(Date.now);
   async function load(
-    op: string,
+    op: "places" | "browse" | "placeChange" | "poll",
     action?: "save" | "remove" | "share",
     place?: Place,
   ) {
     const ticket = ++sequence.current;
-    if (op !== "places") {
-      setBusy(true);
-      setNote("");
-    }
+    setOperation(action ?? op);
+    setRefreshing(false);
+    if (op !== "poll") setNote("");
     setError("");
     try {
       const result = await request(
-        op,
+        op === "poll" ? "places" : op,
         place ? { action, url: place.url } : undefined,
       );
       if (ticket !== sequence.current) return;
@@ -102,7 +110,10 @@ export function Explore({
             : "Couldn’t refresh places. Check your connection and try again.",
       );
     } finally {
-      if (ticket === sequence.current) setBusy(false);
+      if (ticket === sequence.current) {
+        setOperation("");
+        setRefreshing(false);
+      }
     }
   }
   useEffect(() => {
@@ -113,13 +124,13 @@ export function Explore({
     };
   }, []);
   useEffect(() => {
-    if (!feed || busy || error) return;
+    if (!feed || operation || error) return;
     const timer = setTimeout(
-      () => void load("places"),
+      () => void load("poll"),
       feed.pending ? 2000 : 15000,
     );
     return () => clearTimeout(timer);
-  }, [feed, busy, error]);
+  }, [feed, operation, error]);
   useEffect(() => {
     if (!feed || feed.expires <= Date.now()) return;
     const timer = setTimeout(
@@ -161,7 +172,26 @@ export function Explore({
   const item = place && lookup(place);
   const saved = feed?.saved.some((v) => v.url === place?.url);
   const shared = feed?.shared.some((v) => v.url === place?.url);
-  const checking = !feed || feed.pending || (busy && !current.length);
+  const checking =
+    !error &&
+    (!feed ||
+      (tab === "All places" &&
+        (feed.pending || operation === "browse" || operation === "places")));
+  const loadingList = checking && !place;
+  const progress =
+    operation === "save"
+      ? "Saving privately…"
+      : operation === "remove"
+        ? "Removing from saves…"
+        : operation === "share"
+          ? "Sending suggestion…"
+          : loadingList
+            ? ""
+            : checking
+              ? "Checking local listings…"
+              : operation === "places" || refreshing
+                ? "Refreshing places…"
+                : "";
   const venues = places.map((v) => ({
     ...v,
     point: lookup(v)?.point ?? v.point,
@@ -197,6 +227,7 @@ export function Explore({
             ))}
           </nav>
         }
+        loading={loadingList}
         venues={venues}
         index={index}
         select={(i) => setActive(places[i]!.url)}
@@ -219,49 +250,62 @@ export function Explore({
                 Refresh places
               </button>
             </div>
+          ) : progress ? (
+            <Progress>{progress}</Progress>
           ) : (
-            note || (checking && place ? "Checking local listings…" : null)
+            note
           )
         }
         empty={
-          <>
-            <h2>
+          loadingList ? (
+            <h2 role="status">
               {tab === "Saved"
-                ? "No private saves yet"
+                ? "Loading saved places…"
                 : tab === "Room"
-                  ? "No suggestions yet"
-                  : error
-                    ? "Places unavailable"
-                    : checking
-                      ? "Checking local listings…"
+                  ? "Loading suggestions…"
+                  : "Checking local listings…"}
+            </h2>
+          ) : error && !feed ? (
+            <h2>Places unavailable</h2>
+          ) : (
+            <>
+              <h2>
+                {tab === "Saved"
+                  ? "No private saves yet"
+                  : tab === "Room"
+                    ? "No suggestions yet"
+                    : error
+                      ? "Places unavailable"
                       : feed?.proposal
                         ? "No verified places for this idea yet"
                         : "No verified places yet"}
-            </h2>
-            {tab === "All places" ? (
-              !checking &&
-              !error && (
+              </h2>
+              {tab === "All places" ? (
+                !error && (
+                  <>
+                    <p>
+                      Listings may be missing or temporarily unavailable. Your
+                      plans haven’t changed.
+                    </p>
+                    <button onClick={() => void load("browse")}>
+                      Try again
+                    </button>
+                  </>
+                )
+              ) : (
                 <>
                   <p>
-                    Listings may be missing or temporarily unavailable. Your
-                    plans haven’t changed.
+                    {tab === "Saved"
+                      ? "Your private saves will appear here."
+                      : "Anonymous suggestions appear in batches. These aren’t votes."}
                   </p>
-                  <button onClick={() => void load("browse")}>Try again</button>
+                  <button onClick={() => changeTab("All places")}>
+                    Browse places
+                  </button>
                 </>
-              )
-            ) : (
-              <>
-                <p>
-                  {tab === "Saved"
-                    ? "Your private saves will appear here."
-                    : "Anonymous suggestions appear in batches. These aren’t votes."}
-                </p>
-                <button onClick={() => changeTab("All places")}>
-                  Browse places
-                </button>
-              </>
-            )}
-          </>
+              )}
+            </>
+          )
         }
         description={
           place && (

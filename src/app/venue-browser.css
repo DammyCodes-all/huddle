@@ -882,3 +882,72 @@
     }
   }
 }
+
+.venue-browser .place-placeholder {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  border-bottom: 1px solid #10134420;
+}
+.place-placeholder i,
+.place-placeholder span,
+.place-placeholder span::after {
+  background: #10134416;
+  border-radius: 14px;
+}
+.place-placeholder i {
+  width: 76px;
+  aspect-ratio: 1;
+  flex: none;
+}
+.place-placeholder span {
+  width: 55%;
+  height: 16px;
+  margin-bottom: 26px;
+}
+.place-placeholder span::after {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 12px;
+  margin-top: 28px;
+}
+.venue-browser .map-progress {
+  position: absolute;
+  top: calc(var(--top) + 104px);
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: none;
+  white-space: nowrap;
+  border-radius: 24px;
+  background: var(--cream);
+  box-shadow: 0 2px 7px #10134433;
+  padding: 8px 14px;
+  font: 700 14px var(--body);
+}
+@media (min-width: 1001px) {
+  .venue-browser .map-progress {
+    left: calc(50% + 200px);
+  }
+}
+@media (max-width: 1000px) {
+  .venue-browser:has(header nav) .map-progress {
+    top: calc(var(--top) + 178px);
+  }
+  .venue-browser .map-progress {
+    left: 56%;
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .place-placeholder {
+    animation: place-pulse 1.3s ease-in-out infinite alternate;
+  }
+}
+@keyframes place-pulse {
+  to {
+    opacity: 0.45;
+  }
+}

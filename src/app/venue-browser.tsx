@@ -11,6 +11,7 @@ type Props = {
   date: string;
   back: () => void;
   tabs?: ReactNode;
+  loading?: boolean;
   venues: Venue[];
   index: number;
   select: (index: number) => void;
@@ -86,6 +87,7 @@ export function VenueBrowser({
   back,
   tabs,
   venues,
+  loading,
   index,
   select,
   label,
@@ -228,7 +230,14 @@ export function VenueBrowser({
                 ? "Some places have no map position. Showing all places in the list."
                 : null}
           </div>
-          <div id="choices">
+          <div id="choices" aria-busy={!!loading}>
+            {loading &&
+              [0, 1, 2].map((row) => (
+                <div className="place-placeholder" key={row} aria-hidden="true">
+                  <i />
+                  <span />
+                </div>
+              ))}
             {venues.map((v, i) => (
               <button
                 className="choice"

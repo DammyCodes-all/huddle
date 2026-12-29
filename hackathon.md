@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, live transcription unverified
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-28T13:18:18Z
+- **Last updated:** 2026-12-29T11:34:53Z
 
 ## Partner evidence
 
@@ -123,3 +123,7 @@ Integrated the venue map in Explore and group matches (`src/app/venue-browser.ts
 Added private adjustments and anonymous voting to the match view (`src/app/decision.tsx`, `convex/decisions.ts`). Two local Chromium sessions used synthetic matches on the list fallback, reviewed two alternatives and confirmed the same result after a vote and an abstention. A throttled 320 px viewport exercised the initial decision. Convex tests covered frozen eligibility, rejected duplicates, runoff, wheel consent and reopening (`tests/planning.test.ts`). No physical devices or live matching providers were used.
 
 Integrated the reviewed map actions, private cost ticket, Sol adjustment thread and illustrated room updates (`src/app/group-match.tsx`, `src/app/plan.tsx`, `src/app/room-updates.tsx`). In two local Chromium sessions using synthetic London matches, the host used the map and the guest used the fallback. Each saw their own estimate. A named suggestion reordered the alternatives. Both saw voting open and the same outcome after a vote and an abstention. Checked keyboard, touch, reduced motion, map failure and throttled loading with `scripts/check-map.py`. Entry and conversation checks passed with simulated transcription and suggestions. Live audio providers and physical phones remain unverified.
+
+### 2026-12-29 - working tree
+
+Room links show Sol while Huddle restores the session and waits for the first Convex update (`src/app/room.tsx`, `src/app/progress.tsx`). Explore keeps places visible during refresh. Voting, private costs and RSVP show pending requests and failures (`src/app/explore.tsx`, `src/app/group-match.tsx`, `src/app/confirmed-plan.tsx`). Chromium checked reloads, delayed responses and retries with synthetic data (`scripts/check-loading.py`). Local Convex checks covered entry and recovery. Live providers and physical devices were outside this pass.

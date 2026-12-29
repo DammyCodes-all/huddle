@@ -550,15 +550,13 @@ export function Conversation({
         </div>
         <ConversationSol
           state={
-            thinking
+            thinking || pending
               ? "thinking"
               : voice || text
                 ? "typing"
-                : pending
-                  ? "confirmed"
-                  : messages.length > 0
-                    ? "reply"
-                    : "rest"
+                : messages.length > 0
+                  ? "reply"
+                  : "rest"
           }
         />
         {!editable ? (
