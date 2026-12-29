@@ -1084,7 +1084,7 @@
     filter: drop-shadow(0 2px 1px #1013441c);
   }
   .stage::after {
-    content: "Sol";
+    content: "Sol ›";
     display: block;
     margin-top: 2px;
     padding: 2px 10px;
@@ -1101,7 +1101,7 @@
     text-align: left;
     padding: 10px 15px;
     margin: 0 0 12px;
-    border-radius: 22px;
+    border-radius: 22px 22px 22px 3px;
     border: 1px solid #10134418;
     box-shadow: 0 1px 2px #1013440a;
     max-width: min(86%, 560px);
@@ -1110,6 +1110,7 @@
     background: white;
   }
   .chat[data-active="true"] .thread > p.mine {
+    border-radius: 22px 22px 3px 22px;
     margin-left: auto;
   }
   .chat[data-active="false"] .thread > p:first-child {
@@ -1143,7 +1144,6 @@
   .review-footer {
     margin-top: 12px;
     padding: 0 4px 8px;
-    border-top: 1px solid #10134424;
   }
   .review-footer .note {
     margin: 10px 0;

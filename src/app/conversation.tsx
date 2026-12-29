@@ -522,13 +522,11 @@ export function Conversation({
             {error}
           </div>
         )}
-        <div className="note">
-          {text.trim()
-            ? "Send or clear your unsent message before confirming."
-            : !travel
-              ? "A group plan needs travel permission from everyone. You can add it later."
-              : "Tap an answer to change it before you confirm."}
-        </div>
+        {text.trim() && (
+          <div className="note">
+            Send or clear your unsent message before confirming.
+          </div>
+        )}
         <button
           type="button"
           disabled={busy || !!text.trim()}

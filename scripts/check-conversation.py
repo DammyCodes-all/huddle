@@ -222,15 +222,19 @@ with sync_playwright() as pw:
         assert page.locator(".thread").bounding_box()["height"] > 0.60*844
         assert page.locator(".summary").count()==0
         assert page.get_by_role("button",name="Confirm reply").count()==0
+        for bubble,corner in [("p.mine","borderBottomRightRadius"),("p:not(.mine)","borderBottomLeftRadius")]:
+            assert page.locator(".thread > "+bubble).last.evaluate("(el,corner)=>getComputedStyle(el)[corner]",corner)=="3px"
         tap("No nuts")
         page.get_by_text("Noted: no nuts",exact=False).wait_for()
         assert page.locator(".thread .summary").is_visible()
+        assert page.locator(".review-footer").inner_text().strip()=="Confirm reply"
         assert page.get_by_role("dialog").count()==0
         summary=page.locator(".sol-reply .summary")
         summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
         assert "5:00–9:00 PM" in summary.inner_text()
         summary.get_by_text("No nuts · Firm",exact=False).wait_for()
         field.fill("Try a park")
+        assert "Send or clear your unsent message" in page.locator(".review-footer").inner_text()
         assert page.get_by_role("button",name="Confirm reply").is_disabled()
         assert field.input_value()=="Try a park"
         field.press("Enter")
