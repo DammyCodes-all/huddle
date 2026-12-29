@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { VenueMap } from "./venue-map";
 import type { Identity } from "./room";
@@ -65,6 +66,7 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false);
   async function submit() {
+    if (busy) return;
     setBusy(true);
     fail("");
     try {
@@ -101,6 +103,7 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
               name.
             </p>
             <input
+              disabled={busy}
               aria-label="Your name"
               value={name}
               placeholder="Your name"
@@ -115,7 +118,15 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
           disabled={busy || !name.trim()}
           onClick={submit}
         >
-          {code ? "Check access" : "Request to join"}
+          {busy ? (
+            <Progress>
+              {code ? "Checking access…" : "Sending request…"}
+            </Progress>
+          ) : code ? (
+            "Check access"
+          ) : (
+            "Request to join"
+          )}
         </button>
         <a href="/">Back home</a>
       </article>
@@ -156,8 +167,27 @@ export function ConfirmedPlan({
     [list, setList] = useState(!venue.point);
   const [mine, setMine] = useState<Mine>(),
     [error, fail] = useState(""),
-    [busy, setBusy] = useState(false);
+    [saving, setSaving] = useState("");
+  const busy = !!saving;
+  const [attempt, retry] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const reply = mine?.reply ?? "";
+  const detailsStatus = loadFailed ? (
+    <div role="alert">
+      Couldn’t load your private details.
+      <button
+        className="btn"
+        onClick={() => {
+          setLoadFailed(false);
+          retry((n) => n + 1);
+        }}
+      >
+        Try again
+      </button>
+    </div>
+  ) : !mine ? (
+    <Progress>Loading your RSVP and costs…</Progress>
+  ) : null;
   const sheet = useRef<HTMLElement>(null),
     drag = useRef(0);
   useEffect(() => {
@@ -167,24 +197,30 @@ export function ConfirmedPlan({
         if (active) setMine(value);
       })
       .catch(() => {
-        if (active)
-          fail("Couldn’t load your private details. Refresh to retry.");
+        if (active) setLoadFailed(true);
       });
     return () => {
       active = false;
     };
-  }, [send, roomId, round]);
+  }, [send, roomId, round, attempt]);
   async function save(op: "rsvp" | "revise" | "admit", extra: object = {}) {
-    setBusy(true);
+    if (busy) return;
+    setSaving(
+      op === "revise"
+        ? "Opening a new round…"
+        : op === "admit"
+          ? "Updating access…"
+          : "Saving your RSVP…",
+    );
     fail("");
     try {
       await send(op, { roomId, round, ...extra });
       if (op === "rsvp" && pick) setMine({ ...mine, reply: pick });
-      show("");
+      show((current) => (current === modal ? "" : current));
     } catch {
       fail("Couldn’t save. Check your connection and the latest plan.");
     } finally {
-      setBusy(false);
+      setSaving("");
     }
   }
   function rsvp() {
@@ -347,10 +383,12 @@ export function ConfirmedPlan({
                   {late
                     ? "The group has decided. You can still RSVP."
                     : "The group agreed on a new plan."}
-                  {changed && !late && !reply && " Please RSVP again."}
+                  {changed && !late && mine && !reply && " Please RSVP again."}
                 </p>
               )}
               {!connected && <p role="status">Reconnecting…</p>}
+              {!modal && loadFailed && detailsStatus}
+              {!modal && busy && <Progress>{saving}</Progress>}
               {error && !modal && <p role="alert">{error}</p>}
               {!!requests?.length && (
                 <button className="btn mint" onClick={() => show("requests")}>
@@ -390,10 +428,26 @@ export function ConfirmedPlan({
                 </div>
               </div>
               <div className="twins">
-                <button className="btn yellow" onClick={rsvp}>
-                  {lockIcon}
-                  {reply || "My RSVP"}
-                  {reply && <Icon name="edit" />}
+                <button
+                  className="btn yellow"
+                  disabled={!mine || busy}
+                  aria-busy={!mine && !loadFailed}
+                  aria-label={
+                    !mine && !loadFailed
+                      ? "Loading your RSVP and costs…"
+                      : undefined
+                  }
+                  onClick={rsvp}
+                >
+                  {!mine && !loadFailed ? (
+                    <Progress>My RSVP</Progress>
+                  ) : (
+                    <>
+                      {lockIcon}
+                      {reply || "My RSVP"}
+                      {reply && <Icon name="edit" />}
+                    </>
+                  )}
                 </button>
                 <button className="btn blue" onClick={() => show("share")}>
                   <svg
@@ -433,6 +487,8 @@ export function ConfirmedPlan({
         {modal && (
           <Modal key={modal} close={() => show("")}>
             {error && <p role="alert">{error}</p>}
+            {modal === "room" && detailsStatus}
+            {busy && <Progress>{saving}</Progress>}
             {modal === "requests" && (
               <>
                 <h2 id="heading">Join requests</h2>
@@ -494,7 +550,7 @@ export function ConfirmedPlan({
                 <button className="btn yellow" onClick={() => show("")}>
                   See group choice
                 </button>
-                <button className="btn" onClick={rsvp}>
+                <button className="btn" disabled={!mine || busy} onClick={rsvp}>
                   {reply ? "Change my RSVP" : "Reply privately"}
                 </button>
                 {me.role === "host" && (
@@ -515,6 +571,7 @@ export function ConfirmedPlan({
                   <button
                     key={s}
                     className="btn option"
+                    disabled={busy}
                     aria-pressed={s === pick}
                     onClick={() => choose(s)}
                   >
@@ -550,88 +607,95 @@ export function ConfirmedPlan({
                   </h2>
                   <span className="private">{lockIcon} Only you</span>
                 </div>
-                <div className="cost-slip">
-                  <div className="cost-sum">
-                    <div>
-                      {cost?.ceiling ? "Maximum total" : "Estimated total"}
-                      <strong>{amount(total)}</strong>
+                {detailsStatus ?? (
+                  <>
+                    <div className="cost-slip">
+                      <div className="cost-sum">
+                        <div>
+                          {cost?.ceiling ? "Maximum total" : "Estimated total"}
+                          <strong>{amount(total)}</strong>
+                        </div>
+                        <Wallet />
+                      </div>
+                      <dl>
+                        <div>
+                          <dt>
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 48 48"
+                              fill="none"
+                              stroke="#101344"
+                              strokeWidth="2.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <g transform="rotate(-14 24 24)">
+                                <path
+                                  fill="#ff7059"
+                                  d="M8 11h32q3 0 3 3v6a4 4 0 0 0 0 8v6q0 3-3 3H8q-3 0-3-3v-6a4 4 0 0 0 0-8v-6q0-3 3-3Z"
+                                />
+                                <path strokeDasharray="2 5" d="M31 14v21" />
+                                <path
+                                  fill="#ffd514"
+                                  d="M19 31q-11-8-6-12 3-2 6 2 4-5 7-1 3 4-7 11Z"
+                                  strokeWidth="2.2"
+                                />
+                              </g>
+                            </svg>
+                            Activities &amp; entry
+                          </dt>
+                          <dd>{amount(activity)}</dd>
+                        </div>
+                        <div>
+                          <dt>
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 48 48"
+                              fill="none"
+                              stroke="#101344"
+                              strokeWidth="2.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path
+                                fill="#101344"
+                                d="M7 31h7v9H7zm27 0h7v9h-7Z"
+                              />
+                              <path
+                                fill="#95dfff"
+                                d="M8 22 12 11q1-3 5-3h14q4 0 5 3l4 11Z"
+                              />
+                              <path stroke="white" d="m16 17 4-5m2 5 2-2" />
+                              <path d="m9 21-5-3m35 3 5-3" />
+                              <rect
+                                x="4"
+                                y="21"
+                                width="40"
+                                height="15"
+                                rx="5"
+                                fill="#ffd514"
+                              />
+                              <circle cx="12" cy="28" r="3" fill="white" />
+                              <circle cx="36" cy="28" r="3" fill="white" />
+                              <path d="M21 31h6" />
+                            </svg>
+                            <span>
+                              Travel<small>Includes ride home</small>
+                            </span>
+                          </dt>
+                          <dd>{amount(travel)}</dd>
+                        </div>
+                      </dl>
                     </div>
-                    <Wallet />
-                  </div>
-                  <dl>
-                    <div>
-                      <dt>
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 48 48"
-                          fill="none"
-                          stroke="#101344"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <g transform="rotate(-14 24 24)">
-                            <path
-                              fill="#ff7059"
-                              d="M8 11h32q3 0 3 3v6a4 4 0 0 0 0 8v6q0 3-3 3H8q-3 0-3-3v-6a4 4 0 0 0 0-8v-6q0-3 3-3Z"
-                            />
-                            <path strokeDasharray="2 5" d="M31 14v21" />
-                            <path
-                              fill="#ffd514"
-                              d="M19 31q-11-8-6-12 3-2 6 2 4-5 7-1 3 4-7 11Z"
-                              strokeWidth="2.2"
-                            />
-                          </g>
-                        </svg>
-                        Activities &amp; entry
-                      </dt>
-                      <dd>{amount(activity)}</dd>
-                    </div>
-                    <div>
-                      <dt>
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 48 48"
-                          fill="none"
-                          stroke="#101344"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path fill="#101344" d="M7 31h7v9H7zm27 0h7v9h-7Z" />
-                          <path
-                            fill="#95dfff"
-                            d="M8 22 12 11q1-3 5-3h14q4 0 5 3l4 11Z"
-                          />
-                          <path stroke="white" d="m16 17 4-5m2 5 2-2" />
-                          <path d="m9 21-5-3m35 3 5-3" />
-                          <rect
-                            x="4"
-                            y="21"
-                            width="40"
-                            height="15"
-                            rx="5"
-                            fill="#ffd514"
-                          />
-                          <circle cx="12" cy="28" r="3" fill="white" />
-                          <circle cx="36" cy="28" r="3" fill="white" />
-                          <path d="M21 31h6" />
-                        </svg>
-                        <span>
-                          Travel<small>Includes ride home</small>
-                        </span>
-                      </dt>
-                      <dd>{amount(travel)}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <p className="cost-note">
-                  {!cost
-                    ? "No personal estimate is available for this plan."
-                    : total === null
-                      ? "Some prices are unknown. Check before leaving."
-                      : "Based on your original reply. Prices can change."}
-                </p>
+                    <p className="cost-note">
+                      {!cost
+                        ? "No personal estimate is available for this plan."
+                        : total === null
+                          ? "Some prices are unknown. Check before leaving."
+                          : "Based on your original reply. Prices can change."}
+                    </p>
+                  </>
+                )}
                 <button className="btn yellow" onClick={() => show("")}>
                   Done
                 </button>
@@ -748,7 +812,9 @@ export function ConfirmedPlan({
                 </a>
                 <button
                   className="btn"
+                  disabled={copy === "copying"}
                   onClick={async () => {
+                    setCopy("copying");
                     try {
                       await navigator.clipboard.writeText(link);
                       setCopy("Copied");
@@ -757,7 +823,11 @@ export function ConfirmedPlan({
                     }
                   }}
                 >
-                  {copy === "Copied" ? "Copied" : "Copy link"}
+                  {copy === "copying"
+                    ? "Copying…"
+                    : copy === "Copied"
+                      ? "Copied"
+                      : "Copy link"}
                 </button>
                 {copy === "manual" && (
                   <input

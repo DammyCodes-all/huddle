@@ -212,6 +212,7 @@ export function Chat({
   historyKey,
   transcribe,
   blocked,
+  pending,
   error,
 }: {
   name: string;
@@ -221,6 +222,7 @@ export function Chat({
   historyKey: string;
   transcribe: (audio: string) => Promise<string | null>;
   blocked: boolean;
+  pending: boolean;
   error: string;
 }) {
   const prompt = "What would you like to change about " + name + "?";
@@ -289,7 +291,7 @@ export function Chat({
     <main className="sol-reply adjustment-chat">
       <div className="chat">
         <div className="context">
-          <button className="back" onClick={cancel}>
+          <button className="back" disabled={pending} onClick={cancel}>
             Back to map
           </button>
           <span>{lockIcon} Only you</span>
@@ -334,9 +336,11 @@ export function Chat({
                   confirm(draft);
                 }}
               >
-                Confirm request
+                {pending ? "Sending request…" : "Confirm request"}
               </button>
-              <button onClick={edit}>Edit reply</button>
+              <button disabled={pending} onClick={edit}>
+                Edit reply
+              </button>
             </div>
           ) : (
             <>

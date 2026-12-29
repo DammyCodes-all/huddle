@@ -174,6 +174,7 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
 Follow the [Build Break checklist](docs/build-break.md). Keep deployment and submission as separate owner decisions.
 
 - [ ] **5.1 · Quality and privacy**
+  - [x] Check [loading and retry states](scripts/check-loading.py) for room restoration, Explore, votes and private plan details in Chromium with delayed synthetic responses (D01, D03, D07, D13, D14, D15).
   - [ ] Run a clean install and npm run check. Test phones, keyboard, reduced motion, slow networks and provider failures.
   - [ ] Audit shared payloads, HTML, previews, traces, recovery links and Git history for sensitive information.
 - [ ] **5.2 · Release**

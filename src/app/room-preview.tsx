@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { SolPose } from "./sol-pose";
 import { useEffect, useRef, type FormEvent } from "react";
 import { countryName } from "../countries";
@@ -134,8 +135,14 @@ export function RoomPreview({
             </div>
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={pending}>
-              <WelcomeIcon name="plan" />
-              {pending ? "One moment…" : "Create room"}
+              {pending ? (
+                <Progress>Creating room…</Progress>
+              ) : (
+                <>
+                  <WelcomeIcon name="plan" />
+                  Create room
+                </>
+              )}
             </button>
           </form>
         </div>

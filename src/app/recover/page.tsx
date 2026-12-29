@@ -1,14 +1,17 @@
 "use client";
+import { Opening, Progress } from "../progress";
 import { Frame } from "../check-in";
 import { useEffect, useState } from "react";
 
 export default function Recover() {
+  const [ready, setReady] = useState(false);
   const [link, setLink] = useState<{ roomId: string; token: string }>();
   const [status, setStatus] = useState(
     "Open the private recovery link from your original device.",
   );
   const [pending, setPending] = useState(false);
   useEffect(() => {
+    setReady(true);
     const hash = location.hash;
     if (!hash) return;
     history.replaceState(null, "", location.pathname);
@@ -30,6 +33,7 @@ export default function Recover() {
     setPending(true);
     try {
       const result = await fetch("/api/guest", {
+        signal: AbortSignal.timeout(12000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ op: "recover", ...link }),
@@ -58,13 +62,14 @@ export default function Recover() {
       setPending(false);
     }
   }
+  if (!ready) return <Opening label="Checking your link…" />;
   return (
     <Frame page={link ? "transfer" : "expired"}>
       <h2>{link ? "Move to this device?" : "Resume your Huddle"}</h2>
       <p role="status">{status}</p>
       {link && (
         <button className="primary" disabled={pending} onClick={move}>
-          {pending ? "Moving…" : "Move my place here"}
+          {pending ? <Progress>Moving…</Progress> : "Move my place here"}
         </button>
       )}
       <button

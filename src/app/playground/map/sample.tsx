@@ -1,4 +1,5 @@
 "use client";
+import { Opening } from "../../progress";
 import { useState, useRef, useEffect } from "react";
 import { ConfirmedPlan } from "../../confirmed-plan";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -36,7 +37,7 @@ export default function MapSample({ view }: { view?: string }) {
   const saved = useRef(new Set<string>()),
     shared = useRef(new Set<string>());
   const back = () => setScreen(undefined);
-  if (!now) return null;
+  if (!now) return <Opening label="Opening preview…" />;
   const expires = now + 900000;
   if (screen === "confirmed")
     return (

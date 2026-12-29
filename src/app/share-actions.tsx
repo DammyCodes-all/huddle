@@ -35,6 +35,7 @@ export function ShareActions({
     }
   }, [status]);
   async function copy() {
+    set("copying");
     try {
       await navigator.clipboard.writeText(invite);
       set("copied");
@@ -60,6 +61,7 @@ export function ShareActions({
       )}
       <button
         className="copyInvite"
+        disabled={status === "copying"}
         onClick={copy}
         title="Copy the message and room link"
       >
@@ -77,7 +79,11 @@ export function ShareActions({
           <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
         </svg>
         <span aria-live="polite" data-copied={status === "copied"}>
-          {status === "copied" ? "Invite copied" : "Copy invite"}
+          {status === "copying"
+            ? "Copying…"
+            : status === "copied"
+              ? "Invite copied"
+              : "Copy invite"}
         </span>
       </button>
       {status === "manual" && (

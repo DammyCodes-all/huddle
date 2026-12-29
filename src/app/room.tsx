@@ -1,4 +1,5 @@
 "use client";
+import { FirstPaint, Opening, Progress } from "./progress";
 import { isRoomPath, sharePath } from "../social";
 import { CheckIn, deadlineText } from "./check-in";
 import { Explore } from "./explore";
@@ -125,13 +126,15 @@ async function resume(link: Invite): Promise<Identity> {
 function Action({
   children,
   pending,
+  disabled,
 }: {
+  disabled?: boolean;
   children: ReactNode;
   pending?: boolean;
 }) {
   return (
-    <button disabled={pending} className={s.primary}>
-      {pending ? "One moment…" : children}
+    <button disabled={pending || disabled} className={s.primary}>
+      {pending ? <Progress>Saving reply…</Progress> : children}
       {!pending && <Icon name="arrow" />}
     </button>
   );
@@ -153,6 +156,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
   const titleInput = useRef<HTMLInputElement>(null);
   const join = step === "join";
   const [loading, setLoading] = useState(false);
+  const [resumeError, setResumeError] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -175,10 +179,14 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         })
         .catch((e) => {
           if (!current) return;
+          // A network failure tells us nothing about membership.
+          if (!(e instanceof RequestError && e.status === 403)) {
+            setResumeError(errorMessage(e));
+            return;
+          }
           setInvite(link);
           setStep("join");
-          if (!link.invite || !(e instanceof RequestError && e.status === 403))
-            setError(errorMessage(e));
+          if (!link.invite) setError(errorMessage(e));
         })
         .finally(() => {
           if (current) setLoading(false);
@@ -262,18 +270,27 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       }
       if (!link) return;
       history.replaceState(null, "", invitation(link));
-      setMe(await resume(link));
+      // Creation/join already committed. A failed read must never resubmit it.
+      setLoading(true);
+      try {
+        setMe(await resume(link));
+      } catch (e) {
+        setResumeError(errorMessage(e));
+      } finally {
+        setLoading(false);
+      }
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setPending(false);
     }
   }
+  if (loading || resumeError) return <Opening error={resumeError} />;
   // Only this tab's successful creation has a preview. Restored sessions and
   // guests bypass the celebration, even if the invitation is still open.
   if (me && preview && me.role === "host" && me.invite)
     return <CreatedRoom me={me} enter={() => setPreview(false)} />;
-  if (!me && !loading && preview && city)
+  if (!me && preview && city)
     return (
       <RoomPreview
         art={art}
@@ -292,14 +309,13 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
     );
   if (
     !me &&
-    !loading &&
     join &&
     invite &&
     !invite.invite &&
     [sharePath("plan"), sharePath("invite")].includes(location.pathname)
   )
     return <Admission roomId={invite.roomId} send={send} />;
-  if (!me && !loading && join)
+  if (!me && join)
     return (
       <CheckIn
         failure={failure}
@@ -322,107 +338,105 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         back={() => open(undefined)}
       />
     );
-  if (!me && !loading)
+  if (!me)
     return (
-      <Welcome
-        art={art}
-        step={step}
-        pending={pending}
-        choose={(next) => {
-          setStep(next);
-          setHostName("");
-          setOutingTitle("");
-          setDay("");
-          setError("");
-          setCity(undefined);
-          setInvite(null);
-          if (invite) history.replaceState(null, "", "/");
-        }}
-      >
-        <section className={s.panel + " " + w.card} aria-label="Room details">
-          <form key={step} onSubmit={enter}>
-            <fieldset disabled={pending}>
-              <label>
-                Your name
-                <div className={s.field}>
-                  <Icon name="person" />
-                  <input
-                    name="name"
-                    defaultValue={hostName}
-                    required
-                    maxLength={40}
-                    placeholder="e.g. Tobi"
-                    autoComplete="nickname"
-                  />
-                </div>
-              </label>
-              <label>
-                {step === "idea" ? "Your outing idea" : "Outing name"}
-                <div className={s.field}>
-                  <Icon name="group" />
-                  <input
-                    required
-                    name="title"
-                    ref={titleInput}
-                    value={outingTitle}
-                    onChange={(e) => setOutingTitle(e.target.value)}
-                    aria-describedby="title-count"
-                    placeholder={
-                      step === "idea"
-                        ? "e.g. Picnic or Dinner at Terra Kulture"
-                        : "e.g. Saturday plans"
-                    }
-                    maxLength={48}
-                  />
-                </div>
-                <span id="title-count" aria-hidden="true" className={w.counter}>
-                  {outingTitle.length} / 48 characters
-                </span>
-              </label>
+      <FirstPaint>
+        <Welcome
+          art={art}
+          step={step}
+          pending={pending}
+          choose={(next) => {
+            setStep(next);
+            setHostName("");
+            setOutingTitle("");
+            setDay("");
+            setError("");
+            setCity(undefined);
+            setInvite(null);
+            if (invite) history.replaceState(null, "", "/");
+          }}
+        >
+          <section className={s.panel + " " + w.card} aria-label="Room details">
+            <form key={step} onSubmit={enter}>
+              <fieldset disabled={pending}>
+                <label>
+                  Your name
+                  <div className={s.field}>
+                    <Icon name="person" />
+                    <input
+                      name="name"
+                      defaultValue={hostName}
+                      required
+                      maxLength={40}
+                      placeholder="e.g. Tobi"
+                      autoComplete="nickname"
+                    />
+                  </div>
+                </label>
+                <label>
+                  {step === "idea" ? "Your outing idea" : "Outing name"}
+                  <div className={s.field}>
+                    <Icon name="group" />
+                    <input
+                      required
+                      name="title"
+                      ref={titleInput}
+                      value={outingTitle}
+                      onChange={(e) => setOutingTitle(e.target.value)}
+                      aria-describedby="title-count"
+                      placeholder={
+                        step === "idea"
+                          ? "e.g. Picnic or Dinner at Terra Kulture"
+                          : "e.g. Saturday plans"
+                      }
+                      maxLength={48}
+                    />
+                  </div>
+                  <span
+                    id="title-count"
+                    aria-hidden="true"
+                    className={w.counter}
+                  >
+                    {outingTitle.length} / 48 characters
+                  </span>
+                </label>
 
-              {city ? (
-                <Destination
-                  city={city}
-                  day={day}
-                  select={(value) => {
-                    setDay(value);
-                    setError("");
-                  }}
-                  change={() => {
-                    setCity(undefined);
-                    setDay("");
-                    setError("");
-                  }}
-                />
-              ) : (
-                <FindArea onPick={setCity} />
+                {city ? (
+                  <Destination
+                    city={city}
+                    day={day}
+                    select={(value) => {
+                      setDay(value);
+                      setError("");
+                    }}
+                    change={() => {
+                      setCity(undefined);
+                      setDay("");
+                      setError("");
+                    }}
+                  />
+                ) : (
+                  <FindArea onPick={setCity} />
+                )}
+              </fieldset>
+              {error && <p role="alert">{error}</p>}
+              {city && (
+                <button type="submit" disabled={pending || !day}>
+                  Preview room
+                </button>
               )}
-            </fieldset>
-            {error && <p role="alert">{error}</p>}
-            {city && (
-              <button type="submit" disabled={pending || !day}>
-                {pending ? "One moment…" : "Preview room"}
-              </button>
-            )}
-          </form>
-        </section>
-      </Welcome>
+            </form>
+          </section>
+        </Welcome>
+      </FirstPaint>
     );
   return (
-    <>
-      {me ? (
-        <Room
-          key={me.viewer}
-          me={me}
-          open={open}
-          setSaved={(answer) => setMe({ ...me, answer })}
-        />
-      ) : (
-        <PrivateLayout>
-          <p role="status">Opening your room…</p>
-        </PrivateLayout>
-      )}
-    </>
+    <Room
+      key={me.viewer}
+      me={me}
+      open={open}
+      setSaved={(answer) => setMe({ ...me, answer })}
+    />
   );
 }
 function PrivateLayout({ children }: { children: ReactNode }) {
@@ -529,7 +543,16 @@ function Room({
     data?.reveal?.options.length ? data.reveal.expires : undefined,
     !!data && data.round !== me.round,
   );
-  const [exploring, setExploring] = useState(false);
+  const [exploring, setExploring] = useState(
+    () => location.pathname === sharePath("explore"),
+  );
+  const canExplore =
+    !!me.destination &&
+    data?.phase === "collecting" &&
+    data.round === me.round &&
+    !data.frozenCount &&
+    !data.searching &&
+    !data.reveal;
   // Copying the browser URL should preview the shared activity. Never put a
   // guest's response, private chat or invitation key in a request path.
   const stage = data?.decision?.current.stage;
@@ -538,7 +561,7 @@ function Room({
       ? "plan"
       : stage === "vote" || stage === "runoff"
         ? "vote"
-        : exploring
+        : exploring && canExplore
           ? "explore"
           : "room";
   useEffect(() => {
@@ -601,7 +624,8 @@ function Room({
     });
   }
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [activityLabel, setActivity] = useState("");
+  const pending = !!activityLabel;
   const [message, setMessage] = useState("");
 
   const sheet = useRef<HTMLDialogElement>(null);
@@ -628,12 +652,7 @@ function Room({
         <a href="/">Back home</a>
       </>
     );
-  if (!data)
-    return (
-      <p role="status">
-        {isWebSocketConnected ? "Opening the room…" : "Connecting to Huddle…"}
-      </p>
-    );
+  if (!data) return <Opening />;
   if (data.round !== me.round)
     return (
       <div className="waiting">
@@ -673,8 +692,9 @@ function Room({
   const collecting = data.phase === "collecting" && round === data.round;
   const editable = collecting && !data.frozenCount;
   const budget = flexible ? "flexible" : Number(amount);
-  async function perform(task: () => Promise<void>) {
-    setPending(true);
+  async function perform(label: string, task: () => Promise<void>) {
+    if (pending) return;
+    setActivity(label);
     setError("");
     setMessage("");
     try {
@@ -682,7 +702,7 @@ function Room({
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setPending(false);
+      setActivity("");
     }
   }
   function next(e: FormEvent<HTMLFormElement>) {
@@ -707,7 +727,7 @@ function Room({
       setDetails(changed);
       setStep("review");
     } else if (step === "review")
-      void perform(async () => {
+      void perform("Saving your reply…", async () => {
         const answer = {
           availability: availability.trim(),
           budgetNaira: budget as number | "flexible",
@@ -742,7 +762,7 @@ function Room({
     const plan =
       dest && host
         ? () =>
-            perform(async () => {
+            perform("Starting the search…", async () => {
               await send("plan", { roomId, round });
             })
         : undefined;
@@ -775,10 +795,11 @@ function Room({
             }
             cancel={() => setAdjust(undefined)}
             blocked={pending || !isWebSocketConnected}
-            error={error}
+            pending={pending}
+            error={isWebSocketConnected ? error : "Reconnecting…"}
             transcribe={transcribe}
             confirm={(text) =>
-              perform(async () => {
+              perform("Sending your request…", async () => {
                 const options = result.options;
                 let preferred = options.findIndex((o) =>
                   text.toLowerCase().includes(o.name.toLowerCase()),
@@ -833,9 +854,16 @@ function Room({
                 setAdjust({ index, version: decision!.current.version });
               },
               act: (op, payload) =>
-                perform(async () => {
-                  await send(op, { roomId, round, ...payload });
-                }),
+                perform(
+                  op === "startDecision"
+                    ? "Starting review…"
+                    : op === "respond"
+                      ? "Sending your response…"
+                      : "Reopening the room…",
+                  async () => {
+                    await send(op, { roomId, round, ...payload });
+                  },
+                ),
             }}
             result={result}
             dest={dest}
@@ -844,6 +872,7 @@ function Room({
             review={editable ? startReply : undefined}
             blocked={pending || !isWebSocketConnected}
             error={isWebSocketConnected ? error : "Reconnecting…"}
+            progress={activityLabel}
             readCosts={() =>
               send("myCosts", { roomId, round, expires: result.expires })
             }
@@ -851,7 +880,7 @@ function Room({
         </>
       );
     }
-    const canExplore = editable && !data.searching && !data.reveal;
+
     if (exploring && canExplore && dest)
       return (
         <Explore
@@ -896,6 +925,7 @@ function Room({
           onClose={() => show("close")}
           onPlan={data.reveal ? undefined : plan}
         >
+          {pending && <Progress>{activityLabel}</Progress>}
           {canExplore && dest && (
             <button
               className="secondary"
@@ -913,7 +943,7 @@ function Room({
               disabled={pending || !isWebSocketConnected}
               onClick={() => {
                 if (confirm("Open entry and ask everyone to reply again?"))
-                  void perform(async () => {
+                  void perform("Opening a new round…", async () => {
                     await send("reopen", {
                       roomId,
                       round,
@@ -963,7 +993,7 @@ function Room({
                 className="primary"
                 onClick={() => {
                   sheet.current?.close();
-                  void perform(async () => {
+                  void perform("Closing entry…", async () => {
                     await send("closeEntry", { roomId, round });
                   });
                 }}
@@ -1017,7 +1047,7 @@ function Room({
         }}
         onSave={(answer, messages) => {
           if (pending || !editable) return;
-          void perform(async () => {
+          void perform("Saving your reply…", async () => {
             await send("save", { roomId, round, answer });
             appendHistory(historyKey, messages);
             setSaved(answer);
@@ -1176,7 +1206,7 @@ function Room({
           </>
         )}
         {!voiceActive && (
-          <Action pending={pending || !editable}>
+          <Action pending={pending} disabled={!editable}>
             {step === "review" ? "Confirm reply" : "Continue"}
           </Action>
         )}

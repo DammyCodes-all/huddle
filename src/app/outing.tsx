@@ -1,4 +1,5 @@
 "use client";
+import { Progress } from "./progress";
 import { countryName, countryCode } from "../countries";
 import { useEffect, useRef, useState } from "react";
 import type { Location } from "../server/location";
@@ -111,7 +112,7 @@ export function FindArea({
         disabled={busy || query.trim().length < 2 || !code}
         onClick={search}
       >
-        {busy ? "Searching…" : "Search locations"}
+        {busy ? <Progress>Searching…</Progress> : "Search locations"}
       </button>
       {error && <p role="alert">{error}</p>}
       {!country && (
