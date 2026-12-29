@@ -443,10 +443,10 @@ export const beginTurn = internalMutation({
       elapsed < 35000
     )
       return null;
-    // Allow short bursts while retaining the old sustained rate of six per minute.
+    // Allow conversational bursts and refill one turn every three seconds.
     const tokens = Math.min(
-      12,
-      (credential.inferenceTokens ?? 12) + elapsed / 10000,
+      30,
+      (credential.inferenceTokens ?? 30) + elapsed / 3000,
     );
     if (!args.voice && args.version === undefined && tokens < 1) return null;
     const id = mint();

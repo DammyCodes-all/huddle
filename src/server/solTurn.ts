@@ -88,6 +88,7 @@ const resultSchema = z.discriminatedUnion("status", [
     reply: z.string(),
     draft: wireDraft,
     chips: z.array(z.string()),
+    summary: z.string().optional(),
   }),
   z.strictObject({
     status: z.literal("unavailable"),

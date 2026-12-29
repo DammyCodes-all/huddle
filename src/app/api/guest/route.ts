@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { NextRequest, NextResponse } from "next/server";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { messageLimit } from "../../../solLimits";
 import { focuses } from "../../../server/solConversation";
 
 const guests = api.guests;
@@ -190,7 +191,7 @@ export async function POST(request: NextRequest) {
           (data.message !== null &&
             (typeof data.message !== "string" ||
               !data.message.trim() ||
-              data.message.length > 480)) ||
+              data.message.length > messageLimit)) ||
           (data.focus !== null &&
             (typeof data.focus !== "string" ||
               !(focuses as readonly string[]).includes(data.focus))) ||
@@ -203,7 +204,14 @@ export async function POST(request: NextRequest) {
           ...auth,
           round,
           message: data.message as string | null,
-          ...(data.previous !== undefined ? { previous: data.previous } : {}),
+          ...(data.summary !== undefined ? { summary: data.summary } : {}),
+          ...(data.previous !== undefined
+            ? {
+                previous: Array.isArray(data.previous)
+                  ? data.previous
+                  : [data.previous],
+              }
+            : {}),
           focus: data.focus as (typeof focuses)[number] | null,
           draft: data.draft,
           consent: true,

@@ -522,15 +522,71 @@ test("an abandoned turn expires and its late result cannot replace a retry", asy
   );
 });
 
-test("bursts are limited per guest and refill after ten seconds", async () => {
+test("bursts are limited per guest and refill after three seconds", async () => {
   const { t, auth, other } = await setup();
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 30; i++) {
     const id = await t.mutation(internal.guests.beginTurn, auth);
     assert.ok(id);
     assert.ok(await t.mutation(internal.guests.finishTurn, { ...auth, id }));
   }
   assert.equal(await t.mutation(internal.guests.beginTurn, auth), null);
   assert.ok(await t.mutation(internal.guests.beginTurn, other));
-  mock.timers.tick(10100);
+  mock.timers.tick(3100);
   assert.ok(await t.mutation(internal.guests.beginTurn, auth));
+});
+
+test("one provider call compacts older context alongside a correction without saving history", async (tctx) => {
+  const { t, auth } = await setup();
+  const previous = Array.from({ length: 8 }, (_, i) => ({
+    message: "Idea " + i,
+    reply: "Anything else?",
+    chips: ["Skip"],
+  }));
+  const summary = "Prefers a relaxed atmosphere after work.";
+  const calls = tctx.mock.fn(async (_url: unknown, _opts?: RequestInit) =>
+    respond({
+      reply: "A park sounds good. Any particular area?",
+      chips: ["Anywhere"],
+      changes: { interest: "park" },
+      summary,
+    }),
+  );
+  await withProviderFetch(tctx, calls);
+  const args = {
+    ...auth,
+    focus: null,
+    consent: true as const,
+    previous,
+    summary: "Previous idea was a cafe",
+    message: "Park instead. ".padEnd(999, "x") + "!",
+    draft: { ...emptyDraft(), interest: "cafe" as const },
+  };
+  const result = await t.action(api.solCheck.converse, args);
+  assert.equal(result?.summary, summary);
+  assert.equal(result?.draft.interest, "park");
+  assert.equal(calls.mock.callCount(), 1);
+  const payload = JSON.parse(
+    JSON.parse(String(calls.mock.calls[0]?.arguments[1]?.body)).messages[1]
+      .content,
+  );
+  assert.deepEqual(payload.previous, previous);
+  assert.equal(payload.summary, args.summary);
+  assert.equal(payload.message.length, 1000);
+  assert.equal(
+    await t.action(api.solCheck.converse, {
+      ...args,
+      message: args.message + "x",
+    }),
+    null,
+  );
+  assert.equal(calls.mock.callCount(), 1);
+  assert.equal(
+    (
+      await t.query(api.guests.resume, {
+        roomId: auth.roomId,
+        session: auth.session,
+      })
+    ).answer,
+    null,
+  );
 });

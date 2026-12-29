@@ -1,4 +1,5 @@
 "use node";
+import { messageLimit } from "../src/solLimits.ts";
 import { action, internalAction } from "./_generated/server.js";
 import { internal } from "./_generated/api.js";
 import { v } from "convex/values";
@@ -38,6 +39,7 @@ const turnResult = v.object({
   reply: v.string(),
   draft,
   chips: v.array(v.string()),
+  summary: v.optional(v.string()),
 });
 
 // Internal, fixed examples only. No client-supplied text or membership identifiers.
@@ -57,6 +59,7 @@ const output = v.union(
     reply: v.string(),
     draft,
     chips: v.array(v.string()),
+    summary: v.optional(v.string()),
   }),
   v.object({ status: v.literal("unavailable"), attempts: v.number() }),
 );
@@ -95,7 +98,7 @@ export const guarded = internalAction({
 });
 
 // Automatic openings withhold draft values from the provider. Follow-ups include
-// the latest exchange and personal draft, without membership identifiers.
+// recent exchanges, a bounded summary and personal draft, without membership identifiers.
 // Only the participant can confirm and save via guests.save.
 export const converse = action({
   args: {
@@ -103,12 +106,15 @@ export const converse = action({
     session: v.string(),
     round: v.number(),
     message: v.union(v.null(), v.string()),
+    summary: v.optional(v.string()),
     previous: v.optional(
-      v.object({
-        message: v.union(v.null(), v.string()),
-        reply: v.string(),
-        chips: v.array(v.string()),
-      }),
+      v.array(
+        v.object({
+          message: v.union(v.null(), v.string()),
+          reply: v.string(),
+          chips: v.array(v.string()),
+        }),
+      ),
     ),
     focus: v.union(v.null(), ...focuses.map((value) => v.literal(value))),
     draft,
@@ -117,14 +123,15 @@ export const converse = action({
   returns: v.union(v.null(), turnResult),
   handler: async (
     ctx,
-    { message, focus, draft, previous, consent, ...auth },
+    { message, focus, draft, previous, summary, consent, ...auth },
   ): Promise<{
     reply: string;
     draft: ConversationDraft;
     chips: string[];
+    summary?: string;
   } | null> => {
     if (!consent) return null;
-    if (message !== null && (!message.trim() || message.length > 480))
+    if (message !== null && (!message.trim() || message.length > messageLimit))
       return null;
     const destination = await ctx.runQuery(internal.guests.turnContext, auth);
     if (!destination) return null;
@@ -132,6 +139,7 @@ export const converse = action({
       mode: message === null ? "open" : "message",
       focus,
       previous,
+      summary,
       message: message === null ? null : message.trim(),
       draft,
       destination,
@@ -157,6 +165,7 @@ export const converse = action({
           reply: result.reply,
           draft: result.draft,
           chips: result.chips,
+          ...(result.summary ? { summary: result.summary } : {}),
         }
       : null;
   },

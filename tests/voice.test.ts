@@ -27,6 +27,11 @@ test("a completed voice draft preserves corrections for review and requests dele
   );
 });
 test("timeout, provider error and overlong replies never release partial answers", async () => {
+  assert.equal(
+    (await scenario({ status: "completed", text: "x".repeat(1000) })).text
+      ?.length,
+    1000,
+  );
   const timeout = await scenario({ status: "processing", text: "partial" });
   assert.equal(timeout.methods.length, 23);
   assert.equal(timeout.text, null);
@@ -35,7 +40,7 @@ test("timeout, provider error and overlong replies never release partial answers
     null,
   );
   assert.equal(
-    (await scenario({ status: "completed", text: "x".repeat(481) })).text,
+    (await scenario({ status: "completed", text: "x".repeat(1001) })).text,
     null,
   );
 });

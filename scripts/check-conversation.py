@@ -22,6 +22,8 @@ with sync_playwright() as pw:
         messages=[]
         draft={"time":None,"budget":None,"interest":None,"details":{}}
 
+        long_message="I want to unwind after work. " + "A quiet garden sounds good. " * 28
+        long_reply="No pressure. " + "A quiet spot could work well after a long day. " * 6
         def update(message, focus):
             global draft
             if message is None:
@@ -31,6 +33,8 @@ with sync_playwright() as pw:
                 return ("Hi, I’m Sol. When are you free, including your ride home?",
                         ["5–9 PM","All day"])
             messages.append(message)
+            if message==long_message.strip():
+                return (long_reply,["Review reply"])
             if message=="5–9 PM and I can stretch":
                 draft["time"]={"from":1020,"until":1260}
                 return ("Got it — 5 to 9 PM. What budget feels comfortable, including your ride home?",
@@ -43,8 +47,8 @@ with sync_playwright() as pw:
                 draft["details"]["dietary"]={"text":"No nuts","firm":True}
                 return ("Noted: no nuts. Anything else I should plan around?",
                         ["Skip","Review reply"])
-            if message=="Try a park":
-                return ("Any other ideas?", ["Skip"])
+            if message=="One more thing":
+                return ("What’s on your mind?", ["Review reply"])
             if message=="Skip":
                 return ("Okay. Take a look at your reply before you confirm.",
                         ["Review reply","Change budget"])
@@ -87,16 +91,30 @@ with sync_playwright() as pw:
                 route.fulfill(status=503,body="{}")
                 return
             assert data["draft"]==draft, (data["draft"], draft)
+            recent=data.get("previous",[])
+            assert len(recent)<=8 and all(item["message"]!="Try a park" for item in recent)
+            if data["message"] is None:
+                assert not recent and "summary" not in data
+            if data["message"]=="One more thing":
+                assert recent[0]["message"]=="5–9 PM and I can stretch"
+                assert data["summary"]=="Older outing context"
+            if data["message"]=="Review reply":
+                assert len(recent)==8 and recent[-2]["message"]==long_message.strip()
+                assert data["summary"]=="Updated outing context"
+                assert recent[0]["message"]=="12k firm maximum"
             if data["message"]=="No nuts":
-                assert "dietary" in data["previous"]["reply"]
-                assert data["previous"]["chips"]==["No nuts","Skip"]
-                assert data["previous"]["message"]=="12k firm maximum"
+                assert "dietary" in data["previous"][-1]["reply"]
+                assert data["previous"][-1]["chips"]==["No nuts","Skip"]
+                assert data["previous"][-1]["message"]=="12k firm maximum"
             if data["message"]=="Try a park":
                 route.fulfill(json=dict(reply="How about a park?",chips=["Skip"],
                                         draft={**draft,"details":{}}))
                 return
             reply,chips=update(data["message"],data["focus"])
-            route.fulfill(json=dict(reply=reply,draft=draft,chips=chips))
+            response=dict(reply=reply,draft=draft,chips=chips)
+            if len(recent)==8:
+                response["summary"]="Updated outing context" if data["message"]=="One more thing" else "Older outing context"
+            route.fulfill(json=response)
 
         page.route("**/api/guest",simulate)
         page.goto(base+"#room={roomId}.{invite}".format(**result.json()))
@@ -185,6 +203,13 @@ with sync_playwright() as pw:
         text=summary.inner_text()
         assert "5:00–9:00 PM" in text and "No nuts · Firm" in text
         assert messages[-1]=="Make it rough at 15k"
+        assert field.get_attribute("maxlength")=="1000"
+        field.fill(long_message)
+        field.press("Enter")
+        page.get_by_text("No pressure.",exact=False).wait_for()
+        field.fill("One more thing")
+        field.press("Enter")
+        page.get_by_text("What’s on your mind?",exact=True).wait_for()
         tap("Review reply")
         tap("Confirm reply")
         tap("Edit my reply")

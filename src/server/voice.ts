@@ -1,3 +1,4 @@
+import { messageLimit } from "../solLimits.ts";
 import { setTimeout as pause } from "node:timers/promises";
 
 // Configuring the server key enables dictation. Explicit opt-outs and invalid
@@ -66,7 +67,7 @@ export async function transcribe(
       const result = await call(job);
       if (result.status === "completed") {
         const text = typeof result.text === "string" ? result.text.trim() : "";
-        return text && text.length <= 480 ? text : null;
+        return text && text.length <= messageLimit ? text : null;
       }
       if (!["queued", "processing"].includes(result.status)) return null;
     }

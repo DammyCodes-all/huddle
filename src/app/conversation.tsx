@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { exchangeLimit, messageLimit } from "../solLimits";
 import type { Identity } from "./room";
 import {
   mutableDetails,
@@ -35,6 +36,7 @@ type Turn = {
   message: string | null;
   focus: Focus | null;
   draft: ConversationDraft;
+  summary?: string;
   previous?: ConversationInput["previous"];
 };
 type Props = {
@@ -49,6 +51,7 @@ type Props = {
     reply: string;
     draft: ConversationDraft;
     chips: string[];
+    summary?: string;
   } | null>;
   transcribe: (audio: string) => Promise<string | null>;
 };
@@ -137,7 +140,12 @@ export function Conversation({
   const [travelOpen, setTravelOpen] = useState(false);
   const [failed, setFailed] = useState<Turn | null>(null);
   const thread = useRef<HTMLElement>(null);
-  const lastExchange = useRef<Turn["previous"]>(undefined);
+  const recent = useRef<NonNullable<Turn["previous"]>>([]);
+  const summaryRef = useRef<string | undefined>(undefined);
+  function resetContext() {
+    recent.current = [];
+    summaryRef.current = undefined;
+  }
   const [proposal, setProposal] =
     useState<Awaited<ReturnType<Props["converse"]>>>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -262,6 +270,7 @@ export function Conversation({
   ) {
     if (thinking || disabled || voice) return;
     const id = ++request.current;
+    if (message === null) resetContext();
     if (message !== null && append)
       setMessages((history) => [...history, { text: message, mine: true }]);
     setText("");
@@ -274,7 +283,8 @@ export function Conversation({
         message,
         focus: nextFocus,
         draft,
-        previous: message === null ? undefined : lastExchange.current,
+        previous: message === null ? undefined : recent.current,
+        summary: summaryRef.current,
       });
     } catch {
       result = null;
@@ -291,18 +301,21 @@ export function Conversation({
     }
     setMode("ai");
     setFailed(null);
-    lastExchange.current = {
-      message,
-      reply: result.reply,
-      chips: result.chips,
-    };
     if (firmChanges(result.draft).length) {
       setProposal(result);
       return;
     }
-    acceptTurn(result);
+    acceptTurn(result, message);
   }
-  function acceptTurn(result: NonNullable<typeof proposal>) {
+  function acceptTurn(
+    result: NonNullable<typeof proposal>,
+    message: string | null,
+  ) {
+    recent.current = [
+      ...recent.current,
+      { message, reply: result.reply, chips: result.chips },
+    ].slice(-exchangeLimit);
+    summaryRef.current = result.summary;
     setProposal(null);
     applyDraft(result.draft);
     setMessages((history) => [...history, { text: result.reply }]);
@@ -322,13 +335,13 @@ export function Conversation({
     setMode("ai");
     setProblem("");
     if (draft !== failed.draft) {
-      lastExchange.current = undefined;
       void runTurn(null, "review", false);
     } else void runTurn(failed.message, failed.focus, false);
   }
   function submit() {
     const value = text.trim();
-    if (!value || value.length > 160 || disabled || thinking || voice) return;
+    if (!value || value.length > messageLimit || disabled || thinking || voice)
+      return;
     void runTurn(value, focus, true);
   }
   function confirm() {
@@ -558,7 +571,9 @@ export function Conversation({
                   <button
                     type="button"
                     disabled={disabled}
-                    onClick={() => acceptTurn(proposal)}
+                    onClick={() =>
+                      acceptTurn(proposal, messages.at(-1)?.text ?? null)
+                    }
                   >
                     Apply changes
                   </button>
@@ -567,7 +582,6 @@ export function Conversation({
                     disabled={disabled}
                     onClick={() => {
                       setProposal(null);
-                      lastExchange.current = undefined;
                       setMessages((old) => [
                         ...old,
                         {
@@ -662,7 +676,7 @@ export function Conversation({
                         {!voice && (
                           <textarea
                             rows={1}
-                            maxLength={160}
+                            maxLength={messageLimit}
                             aria-label="Reply to Sol"
                             placeholder={
                               focus ? "Tell Sol what to change" : "Tell Sol…"
@@ -692,7 +706,7 @@ export function Conversation({
                           transcribe={transcribe}
                           disabled={disabled || thinking}
                           prompt={messages.at(-1)?.text ?? "Reply to Sol"}
-                          limit={160}
+                          limit={messageLimit}
                           apply={(value) =>
                             setText((old) =>
                               [old.trim(), value].filter(Boolean).join(" "),
@@ -706,7 +720,7 @@ export function Conversation({
                             className="send"
                             disabled={
                               !text.trim() ||
-                              text.trim().length > 160 ||
+                              text.trim().length > messageLimit ||
                               disabled ||
                               thinking
                             }
@@ -719,10 +733,10 @@ export function Conversation({
                   )}
                 </>
               )}
-              {(problem || error || text.length > 160) && (
+              {(problem || error || text.length > messageLimit) && (
                 <div role="alert" className="note">
-                  {text.length > 160
-                    ? "Shorten your reply to 160 characters."
+                  {text.length > messageLimit
+                    ? `Shorten your reply to ${messageLimit} characters.`
                     : error || problem}
                 </div>
               )}

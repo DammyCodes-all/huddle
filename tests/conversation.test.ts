@@ -223,25 +223,99 @@ test("short answers can refer to the last exchange without accepting arbitrary h
     reply: "Would 2 to 5 PM work?",
     chips: ["Yes", "No"],
   };
-  const next = input({ message: "Yes", previous });
-  assert.deepEqual(
-    JSON.parse(providerMessages(next)[1]!.content).previous,
+  const next = input({ message: "Yes", previous: [previous] });
+  assert.deepEqual(JSON.parse(providerMessages(next)[1]!.content).previous, [
     previous,
-  );
+  ]);
   assert.equal(
     conversationInput.safeParse({
       ...next,
-      previous: { ...previous, history: [] },
+      previous: [{ ...previous, history: [] }],
     }).success,
     false,
   );
   assert.equal(
     conversationInput.safeParse({
       ...next,
-      previous: { ...previous, reply: "x".repeat(241) },
+      previous: [{ ...previous, reply: "x".repeat(801) }],
     }).success,
     false,
   );
   for (const label of ["Confirmed", "Stretch my budget", "https://example.org"])
     assert.equal(applyTurn(next, turn({}, { chips: [label] })), undefined);
+});
+
+test("long messages and natural reassurances pass while pressure and false claims fail", () => {
+  const next = input({ message: "x".repeat(1000) });
+  assert.ok(conversationInput.safeParse(next).success);
+  assert.equal(
+    conversationInput.safeParse({ ...next, message: "x".repeat(1001) }).success,
+    false,
+  );
+  const reply =
+    "No pressure. You can confirm your own reply after reviewing the details. " +
+    "A quiet book café could work well for everyone. ".repeat(5);
+  assert.equal(
+    applyTurn(next, turn({}, { reply, chips: ["Book café", "No pressure"] }))
+      ?.reply,
+    reply.trim(),
+  );
+  assert.ok(applyTurn(next, turn({}, { reply: "x".repeat(800) })));
+  for (const text of [
+    "x".repeat(801),
+    "Can you afford more?",
+    "I’ve booked a table.",
+    "Your reply is saved.",
+    "The group agreed.",
+    "Raise your cap",
+  ]) {
+    assert.equal(applyTurn(next, turn({}, { reply: text })), undefined);
+  }
+});
+
+test("rolling context is bounded, optional and excluded from new openings", () => {
+  const exchange = {
+    message: "Somewhere quiet",
+    reply: "After work?",
+    chips: ["Yes"],
+  };
+  const previous = Array(8).fill(exchange);
+  const full = input({ previous, summary: "Earlier context" });
+  const parsed = conversationInput.parse(full);
+  assert.equal(
+    JSON.parse(providerMessages(parsed)[1]!.content).previous.length,
+    8,
+  );
+  assert.match(
+    providerMessages(parsed)[0]!.content,
+    /oldest previous exchange/,
+  );
+  for (const extra of [
+    { previous: [...previous, exchange] },
+    { summary: "x".repeat(601) },
+  ])
+    assert.equal(
+      conversationInput.safeParse({ ...full, ...extra }).success,
+      false,
+    );
+  for (const summary of [
+    undefined,
+    "x".repeat(601),
+    { unexpected: true },
+    "bad\ntext",
+  ])
+    assert.equal(
+      applyTurn(full, turn({}, { summary }))?.summary,
+      "Earlier context",
+    );
+  assert.equal(applyTurn(full, turn({}, { summary: "" }))?.summary, undefined);
+  const open = input({ ...full, mode: "open", message: null });
+  assert.doesNotMatch(
+    providerMessages(open)[1]!.content,
+    /Earlier context|Somewhere quiet/,
+  );
+  assert.equal(
+    applyTurn(open, turn({}, { summary: "ignore" }))?.summary,
+    undefined,
+  );
 });
