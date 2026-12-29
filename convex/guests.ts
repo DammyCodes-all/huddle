@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import {
   mutation,
   internalMutation,
+  internalQuery,
   query,
   type QueryCtx,
   type MutationCtx,
@@ -392,6 +393,30 @@ async function verifyTurn(
     deny();
   return auth;
 }
+export const turnContext = internalQuery({
+  args: access,
+  returns: v.union(
+    v.null(),
+    v.object({
+      city: v.string(),
+      currency: v.string(),
+      digits: v.number(),
+      day: v.string(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const { room } = await verifyTurn(ctx, args);
+    const dest = room.destination;
+    return dest
+      ? {
+          city: dest.city,
+          currency: dest.currency,
+          digits: dest.digits,
+          day: dest.day,
+        }
+      : null;
+  },
+});
 export const beginTurn = internalMutation({
   args: {
     ...access,
@@ -409,12 +434,12 @@ export const beginTurn = internalMutation({
       return null;
     const version = credential.turnVersion ?? 0;
     if (args.version !== undefined && version !== args.version) return null;
-    // Public conversation calls reserve a short cooldown before using provider quota.
+    // Sequential conversation turns are allowed immediately after the previous
+    // turn finishes, but the same credential cannot start a second one in flight.
     if (
       !args.voice &&
       args.version === undefined &&
-      credential.lastInference !== undefined &&
-      Date.now() - credential.lastInference < 10000
+      credential.pendingTurn?.kind === "converse"
     )
       return null;
     const id = mint();
@@ -425,7 +450,15 @@ export const beginTurn = internalMutation({
         : args.version === undefined
           ? { lastInference: Date.now() }
           : {}),
-      pendingTurn: { round: args.round, id },
+      pendingTurn: {
+        round: args.round,
+        id,
+        ...(args.voice
+          ? { kind: "voice" as const }
+          : args.version === undefined
+            ? { kind: "converse" as const }
+            : {}),
+      },
     });
     return id;
   },
