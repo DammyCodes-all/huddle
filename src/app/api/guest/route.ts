@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values";
 import { NextRequest, NextResponse } from "next/server";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { focuses } from "../../../server/solConversation";
 
 const guests = api.guests;
 const headers = {
@@ -183,23 +184,30 @@ export async function POST(request: NextRequest) {
         });
         return NextResponse.json(text, { headers });
       }
-      case "suggest": {
+      case "converse": {
         if (
           data.consent !== true ||
-          typeof data.message !== "string" ||
-          data.message.length > 480 ||
+          (data.message !== null &&
+            (typeof data.message !== "string" ||
+              !data.message.trim() ||
+              data.message.length > 480)) ||
+          (data.focus !== null &&
+            (typeof data.focus !== "string" ||
+              !(focuses as readonly string[]).includes(data.focus))) ||
+          typeof data.draft !== "object" ||
+          data.draft === null ||
           !Number.isSafeInteger(round)
         )
           return fail(400);
-        return NextResponse.json(
-          await db.action(api.solCheck.suggest, {
-            ...auth,
-            round,
-            message: data.message,
-            consent: true,
-          }),
-          { headers },
-        );
+        const result = await db.action(api.solCheck.converse, {
+          ...auth,
+          round,
+          message: data.message as string | null,
+          focus: data.focus as (typeof focuses)[number] | null,
+          draft: data.draft,
+          consent: true,
+        });
+        return NextResponse.json(result, { headers });
       }
       case "connect":
         return NextResponse.json(await db.mutation(guests.connect, auth), {
