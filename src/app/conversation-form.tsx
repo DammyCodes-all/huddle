@@ -42,6 +42,7 @@ export function ConversationForm({
   draft,
   details,
   disabled,
+  skipNeeds,
   setTime,
   setBudget,
   setInterest,
@@ -51,6 +52,7 @@ export function ConversationForm({
   draft: Draft;
   details: Details;
   disabled: boolean;
+  skipNeeds: () => void;
   setTime: (value: Draft["time"]) => void;
   setBudget: (value: Draft["budget"]) => void;
   setInterest: (value: Draft["interest"]) => void;
@@ -287,6 +289,19 @@ export function ConversationForm({
             </label>
           )}
           <button disabled={disabled}>Save need</button>
+          {!mutable.some((key) => key !== "interests" && details[key]) && (
+            <button
+              type="button"
+              disabled={disabled || !!need.trim() || draft.needsSkipped}
+              onClick={() => {
+                skipNeeds();
+                setError("");
+                setSaved("Needs skipped.");
+              }}
+            >
+              {draft.needsSkipped ? "Needs skipped" : "Skip needs"}
+            </button>
+          )}
         </div>
         {mutable
           .filter((key) => key !== "interests" && details[key])

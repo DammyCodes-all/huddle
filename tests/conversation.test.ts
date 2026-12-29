@@ -5,6 +5,7 @@ import {
   conversationInput,
   emptyDraft,
   providerMessages,
+  readyForReview,
   wireDraft,
   type ConversationInput,
 } from "../src/server/solConversation.ts";
@@ -347,4 +348,33 @@ test("Sol asks about availability first and follows up one topic at a time", () 
     "All day works. What’s your total budget including the ride home?",
   ])
     assert.ok(applyTurn(input(), turn({}, { reply })));
+});
+
+test("review needs time, budget, activity and an answer or skip for needs", () => {
+  const partial = {
+    ...emptyDraft(),
+    time: { from: 0, until: 1440 },
+    budget: { kind: "rough" as const, amountMinor: 1500000 },
+  };
+  assert.equal(readyForReview(partial), false);
+  const food = { ...partial, interest: "restaurant" as const };
+  assert.equal(readyForReview(food), false);
+  const skipped = applyTurn(
+    input({ draft: food, message: "Skip" }),
+    turn({ needsSkipped: true }),
+  );
+  assert.ok(skipped && readyForReview(skipped.draft));
+  const edited = applyTurn(
+    input({ draft: skipped.draft }),
+    turn({ interest: "any" }),
+  );
+  assert.ok(edited && readyForReview(edited.draft));
+  assert.equal(readyForReview({ ...edited.draft, time: null }), false);
+  assert.equal(readyForReview({ ...edited.draft, budget: null }), false);
+  assert.equal(readyForReview({ ...edited.draft, interest: null }), false);
+  const details = {
+    needs: { text: "Quiet", firm: false },
+    interests: { text: "Live music", firm: false },
+  };
+  assert.ok(readyForReview({ ...partial, details }));
 });

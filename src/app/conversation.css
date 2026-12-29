@@ -79,14 +79,18 @@
   }
   .signal[data-state="thinking"] svg {
     transform: rotate(-9deg) translateY(3%);
-    animation: sol-ponder 1.12s both;
+    animation:
+      sol-ponder 1.12s both,
+      sol-reflect 2.8s 1.12s ease-in-out infinite;
   }
   .signal[data-state="thinking"] #face {
     transform: translate(7px, -8px) rotate(3deg);
     transition-delay: 0.07s;
   }
   .signal[data-state="thinking"] #eyes {
-    animation: sol-look-up 1.12s both;
+    animation:
+      sol-look-up 1.12s both,
+      sol-blink 5.8s 1.12s infinite;
   }
   .signal[data-state="thinking"] #pupils {
     transform: translate(0, -6px);
@@ -130,7 +134,7 @@
     --delay: 0.49s;
   }
   .signal[data-state="thinking"] i {
-    animation: sol-bloom 0.56s var(--delay, 0.17s) both;
+    animation: sol-bloom 1.4s var(--delay, 0.17s) ease-in-out infinite both;
   }
   .signal[data-state="reply"] #face {
     transform: rotate(-5deg);
@@ -244,6 +248,10 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .signal[data-state="thinking"] i {
+      opacity: 1;
+      transform: none;
+    }
     .signal * {
       transition: none !important;
       animation: none !important;
@@ -642,20 +650,27 @@
   }
 }
 @keyframes sol-bloom {
-  0% {
-    opacity: 0;
-    transform: translate(-40%, 70%) scale(0.2);
-  }
-  48% {
-    opacity: 1;
-    transform: translateY(-20%) scale(1.18);
-  }
-  74% {
-    transform: scale(0.94);
-  }
+  0%,
   100% {
+    opacity: 0.42;
+    transform: translateY(8%) scale(0.75);
+  }
+  35% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(-38%) scale(1.12);
+  }
+  72% {
+    opacity: 0.54;
+    transform: translateY(0) scale(0.84);
+  }
+}
+@keyframes sol-reflect {
+  0%,
+  100% {
+    transform: rotate(-7deg) translateY(1%);
+  }
+  50% {
+    transform: rotate(-13deg) translateY(-3%);
   }
 }
 @keyframes sol-ponder {
@@ -1029,5 +1044,148 @@
   .sol-reply .field-group .times > *,
   .sol-reply .budget-fields > * {
     flex: 1 1 100%;
+  }
+}
+
+/* The thread fills the viewport. Sol and the composer float above it. */
+.sol-reply.private-reply {
+  .chat {
+    position: relative;
+    max-height: none;
+    --head: clamp(44px, 6.8dvh, 60px);
+    --stage-space: calc(var(--head) + 46px);
+  }
+  .chat .context {
+    position: absolute;
+    inset: 2px 0 auto;
+    z-index: 2;
+    align-items: center;
+    pointer-events: none;
+  }
+  .context button {
+    pointer-events: auto;
+  }
+  .chat .stage {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--stage-space);
+    pointer-events: none;
+    z-index: 1;
+    padding-top: 9px;
+    align-content: start;
+    background: linear-gradient(
+      var(--cream) 42%,
+      color-mix(in srgb, var(--cream) 90%, transparent) 82%,
+      transparent 100%
+    );
+  }
+  .chat .stage .signal {
+    width: var(--head);
+    filter: drop-shadow(0 2px 1px #1013441c);
+  }
+  .stage::after {
+    content: "Sol";
+    display: block;
+    margin-top: 2px;
+    padding: 2px 10px;
+    border-radius: 24px;
+    background: var(--cream);
+    border: 1px solid #10134430;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .chat[data-active="true"] .thread > p {
+    font: inherit;
+    letter-spacing: normal;
+    text-align: left;
+    padding: 10px 15px;
+    margin: 0 0 12px;
+    border-radius: 22px 22px 22px 3px;
+    border: 1px solid #10134418;
+    box-shadow: 0 1px 2px #1013440a;
+    max-width: min(86%, 560px);
+  }
+  .chat[data-active="true"] .thread > p:first-child {
+    background: white;
+  }
+  .chat[data-active="true"] .thread > p.mine {
+    border-radius: 22px 22px 3px 22px;
+    margin-left: auto;
+  }
+  .chat[data-active="false"] .thread > p:first-child {
+    margin-top: clamp(12px, 6dvh, 72px);
+  }
+  .chat .thread {
+    position: absolute;
+    inset: 0;
+    padding-block: var(--stage-space) calc(var(--bottom-space, 160px) + 6px);
+    scroll-padding-block: var(--stage-space) var(--bottom-space, 160px);
+    scrollbar-width: none;
+  }
+  .chat .controls {
+    position: absolute;
+    inset: auto 0 0;
+    background: linear-gradient(transparent, var(--cream) 82%);
+  }
+  .chat .choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe center;
+    scrollbar-width: thin;
+    padding: 4px;
+  }
+  .chat .choices:empty {
+    display: none;
+  }
+  .chat .choices button {
+    flex: none;
+  }
+  .review-footer {
+    margin-top: 12px;
+    padding: 0 4px 8px;
+  }
+  .review-footer .note {
+    margin: 10px 0;
+    line-height: 1.35;
+  }
+  .review-footer [role="alert"] {
+    color: #912500;
+    font-weight: 700;
+  }
+  .travel-dialog {
+    color: inherit;
+    border: var(--edge);
+    border-radius: 24px;
+    padding: 0;
+    width: min(480px, 95vw);
+    max-height: 85dvh;
+    overscroll-behavior: contain;
+  }
+  .travel-dialog::backdrop {
+    background: rgb(16 19 68 / 18%);
+  }
+  @media (max-width: 600px) {
+    .chat .context {
+      padding-inline: 10px;
+    }
+    .chat .stage .signal {
+      width: min(var(--head), 50px);
+    }
+    .chat .thread {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 370px), (max-height: 550px) {
+    .chat {
+      --head: 38px;
+    }
+    .chat .context .back,
+    .chat .context span {
+      font-size: 13px;
+    }
+    .chat .context span {
+      padding-inline: 7px;
+    }
   }
 }
