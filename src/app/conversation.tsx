@@ -254,12 +254,6 @@ export function Conversation({
     setFailed(null);
     void runTurn(null, previous ? "review" : null, false);
   }
-  function useForm() {
-    if (thinking || disabled || voice) return;
-    setMode("form");
-    setProblem("");
-    setFailed(null);
-  }
   function retryAi() {
     if (!failed || thinking || disabled || voice) return;
     setMode("ai");
@@ -629,19 +623,6 @@ export function Conversation({
                           </button>
                         )}
                       </form>
-                      <p className="ai-privacy">
-                        Sol uses Cloudflare AI to draft replies and options.
-                        Only your message, current draft, city and date are
-                        sent. Leave out names and addresses.
-                      </p>
-                      <button
-                        type="button"
-                        className="form-link"
-                        disabled={disabled}
-                        onClick={useForm}
-                      >
-                        Use the simple form instead
-                      </button>
                     </>
                   )}
                 </>
