@@ -222,6 +222,7 @@ with sync_playwright() as pw:
         assert page.locator(".thread").bounding_box()["height"] > 0.60*844
         assert page.locator(".summary").count()==0
         assert page.get_by_role("button",name="Confirm reply").count()==0
+        assert page.locator(".chat .stage").evaluate("el=>getComputedStyle(el,'::after').content")=='"Sol"'
         for bubble,corner in [("p.mine","borderBottomRightRadius"),("p:not(.mine)","borderBottomLeftRadius")]:
             assert page.locator(".thread > "+bubble).last.evaluate("(el,corner)=>getComputedStyle(el)[corner]",corner)=="3px"
         tap("No nuts")

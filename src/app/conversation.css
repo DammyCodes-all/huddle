@@ -1084,7 +1084,7 @@
     filter: drop-shadow(0 2px 1px #1013441c);
   }
   .stage::after {
-    content: "Sol ›";
+    content: "Sol";
     display: block;
     margin-top: 2px;
     padding: 2px 10px;
