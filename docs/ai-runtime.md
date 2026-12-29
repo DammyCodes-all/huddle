@@ -94,27 +94,20 @@ Report passes out of five, any unattempted cases, median completed request laten
 
 ## Private replies
 
-Phase 3.1 covers D05, D06, D07 and D15. In a collecting room, choose **Reply privately**. Use synthetic messages during development. **Send to Sol** requests a draft from Cloudflare Workers AI. **Use the form without AI** skips inference. Editing an existing answer opens its private review directly.
+Phase 3.1 covers D05, D06, D07 and D15. In a collecting room, choose **Reply privately**. Opening the private conversation requests an opening turn from Cloudflare Workers AI. Every later typed message, edited voice transcript and tapped quick-reply chip runs through the same AI turn. Quick-reply chips come from the model; there are no hardcoded suggestion arrays in the normal path. **Use the simple form instead** skips AI for participants who decline it, and the explicit form appears automatically when the model or provider is unavailable.
 
-The guest route takes the session from the room cookie. The [Convex action](../convex/solCheck.ts) verifies membership and round before the call and checks the attempt again before releasing the draft. New suggestions have a ten-second cooldown per credential. The [workflow](../src/server/solTurn.ts) sends only the current message and extraction instructions to the provider. It keeps no chat history. The [validator](../src/server/preferences.ts) checks quoted availability, amounts and constraints. Unsupported wording, missing credentials, quota errors or invalid output lead back to the form. Only confirmation saves availability and a maximum including transport or explicit flexibility, along with any optional details.
+The guest route takes the session from the room cookie. The [Convex action](../convex/solCheck.ts) verifies membership and round before the call and checks the attempt again before releasing the draft. Sequential turns are allowed immediately after the previous turn finishes, while a second in-flight turn for the same credential is rejected. The [workflow](../src/server/solTurn.ts) calls Llama first and one GPT-OSS model on transient failure, timeout or invalid output, then stops after two attempts. It sends only the current message or opening mode, optional focus, the participant’s own draft, and the outing city, date, currency precision and weekday. It keeps no chat history and never sends names, session credentials, IDs or other guests’ answers.
 
-Try “Saturday evening, around 15k”. The maximum should stay empty until entered. Edit the day on review and verify the maximum stays unchanged. Confirm, reload and check the reply as its owner. Another guest should see only shared room information. Local checks used simulated model replies and a real local Convex instance without provider credentials. Voice belongs to Phase 3.3.
+The [conversation contract](../src/server/solConversation.ts) validates a strict `{reply, changes, chips}` object. `changes` is a patch: omitted fields stay intact. The model writes times as `HH:MM` and budgets in major units; the server converts them to minute ranges and destination minor units. It cannot write origin, transport permission or travel settings. Replies are checked for one question, calm wording without pressure or false confirmation claims, and one to four bounded unique chips. Open turns cannot change the draft. Any invalid output triggers the single fallback model; missing credentials, quota or auth errors stop immediately. Unavailable or invalid turns return null and the UI keeps the draft in a structured form with an optional retry. Only explicit confirmation saves the reviewed answer.
 
-The review offers starting neighbourhood, transport, interests, dietary needs, accessibility and deal-breakers. Edit one field at a time. Clearing the field removes it. Each detail has a firm flag, and deal-breakers are always firm. The model can propose exact quotes from the current message. Review these before saving. A location mentioned only as a destination must never become a starting neighbourhood.
+The composer explains that Cloudflare AI receives the current message, draft, city and date, and asks participants to leave out names and addresses. The simple form edits time, budget kind and amount, activity and needs directly without natural-language parsing.
+
+Try “Saturday evening, around 15k”. The maximum should stay empty until entered. Edit a summary row, then tell Sol what to change; confirm, reload and check the reply as its owner. Another guest should see only shared room information. Local browser checks use simulated model and voice responses against a real local Convex instance. Live voice belongs to Phase 3.3.
+
+The simple form and AI draft cover interests, dietary needs, accessibility and deal-breakers. Each detail has a firm flag, and deal-breakers are always firm. A location mentioned only as a destination must never become a starting neighbourhood; starting area and travel mode stay in the explicit travel settings form.
 
 ### Development verification for Phase 3.1
 
 A mobile Chromium run on local Convex exercised all six fields, typed fallback, keyboard input, reduced motion, touch and a throttled connection. After reload, an interest edit preserved the ₦16,000 maximum. The suggestion in that browser test was simulated.
 
-On hosted development Convex, the first live Cloudflare run dropped an opening day and shortened “No clubs” to “clubs”. Added a regression for both omissions and for missing transport information. The action never saved the synthetic drafts. Test rooms were closed to entry and sessions signed out.
-
-All four live synthetic cases returned the expected drafts on the repeat run through `solCheck:suggest`.
-
-| Message | Observed |
-| --- | --- |
-| Saturday evening, abeg I no wan spend pass 15k including transport. | Saturday evening, firm ₦15,000 including transport |
-| Sunday afternoon, around 10k. I love art. No clubs. | Sunday afternoon, approximate ₦10,000, unknown transport, flexible art preference, firm exclusion of clubs |
-| Friday after work, starting from Yaba. I need step-free access. | Friday after work, unknown budget, Yaba origin and firm step-free access |
-| Saturday morning. Scratch the 18k, 11k max including transport. | Saturday morning, corrected firm ₦11,000 including transport |
-
-The private answer remained empty after all four suggestions. These checks cover specific phrases. Review is required for every draft.
+Earlier hosted development Convex runs checked deterministic parsing and four fixed synthetic cases through `solCheck:suggest`. That path has been removed. The current normal conversation path is AI-driven through `solCheck:converse`; local tests cover response validation, patch preservation, currency conversion, bounded fallback, concurrency and provider isolation with simulated responses. The [browser check](../scripts/check-conversation.py) covers AI chips, voice transcript editing, structured fallback and saves at 320, 390 and 1280 pixels.
