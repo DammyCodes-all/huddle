@@ -109,6 +109,7 @@ with sync_playwright() as pw:
             route.continue_()
     moved.route("**/api/guest", no_ai)
     press(moved, "Reply privately")
+    press(moved, "All day")
     moved.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
     moved.get_by_label("Free from").fill("18:00")
     moved.get_by_label("Back by").fill("22:00")

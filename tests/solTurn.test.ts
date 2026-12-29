@@ -590,3 +590,39 @@ test("one provider call compacts older context alongside a correction without sa
     null,
   );
 });
+
+test("room creation prepares one public-context greeting for host and guest", async (tctx) => {
+  const calls = tctx.mock.fn(async (_url: unknown, _opts?: RequestInit) =>
+    respond({ ...opening, reply: "When are you free in Lagos?" }),
+  );
+  await withProviderFetch(tctx, calls);
+  const { t, auth, other } = await setup();
+  mock.timers.tick(1);
+  await t.finishInProgressScheduledFunctions();
+  assert.equal(calls.mock.callCount(), 1);
+  const payload = JSON.parse(
+    JSON.parse(String(calls.mock.calls[0]?.arguments[1]?.body)).messages[1]
+      .content,
+  );
+  assert.equal(payload.focus, "time");
+  assert.deepEqual(payload.draft, emptyDraft());
+  assert.doesNotMatch(
+    JSON.stringify(payload),
+    /Synthetic|Friend|session|roomId/,
+  );
+  for (const { roomId, session } of [auth, other]) {
+    const { viewer } = await t.mutation(api.guests.connect, {
+      roomId,
+      session,
+    });
+    const room = await t.query(api.guests.watch, { roomId, viewer });
+    assert.deepEqual(room?.solOpening, {
+      reply: "When are you free in Lagos?",
+      chips: opening.chips,
+    });
+    assert.equal(
+      (await t.query(api.guests.resume, { roomId, session })).answer,
+      null,
+    );
+  }
+});

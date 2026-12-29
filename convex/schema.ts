@@ -2,6 +2,10 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { details } from "./details.ts";
+export const solOpening = v.object({
+  reply: v.string(),
+  chips: v.array(v.string()),
+});
 export const destination = v.object({
   city: v.string(),
   country: v.string(),
@@ -199,6 +203,7 @@ export default defineSchema({
     last: v.number(),
   }).index("by_day", ["day"]),
   rooms: defineTable({
+    solOpening: v.optional(solOpening),
     destination: v.optional(destination),
     inviteHash: v.string(),
     title: v.optional(v.string()),

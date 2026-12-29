@@ -41,7 +41,7 @@ with sync_playwright() as pw:
                         ["12k firm maximum","I’m flexible"])
             if message=="12k firm maximum":
                 draft["budget"]={"kind":"firm","amountMinor":1200000}
-                return ("₦12,000 firm maximum. Any dietary or access needs?",
+                return ("₦12,000 firm maximum. Any dietary needs?",
                         ["No nuts","Skip"])
             if message=="No nuts":
                 draft["details"]["dietary"]={"text":"No nuts","firm":True}
@@ -102,6 +102,9 @@ with sync_playwright() as pw:
                 assert len(recent)==8 and recent[-2]["message"]==long_message.strip()
                 assert data["summary"]=="Updated outing context"
                 assert recent[0]["message"]=="12k firm maximum"
+            if data["message"]=="5–9 PM and I can stretch":
+                assert len(recent)==1 and "When are you free" in recent[0]["reply"]
+                assert recent[0]["message"] is None
             if data["message"]=="No nuts":
                 assert "dietary" in data["previous"][-1]["reply"]
                 assert data["previous"][-1]["chips"]==["No nuts","Skip"]
@@ -121,7 +124,11 @@ with sync_playwright() as pw:
         def tap(name):
             page.get_by_role("button",name=name,exact=True).tap()
         tap("Reply privately")
+        page.get_by_text("When are you free for the outing in Lagos",exact=False).wait_for()
+        assert events==[] and page.locator('[data-state="thinking"]').count()==0
+        assert page.get_by_role("textbox").is_enabled()
         if width==320:
+            tap("All day")
             page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
             tap("Try Sol again")
             page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
@@ -142,6 +149,7 @@ with sync_playwright() as pw:
             assert "Park" in summary.inner_text() and "No nuts · Firm" in summary.inner_text()
             tap("Confirm reply")
             tap("Edit my reply")
+            tap("Change time")
             page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
             summary=page.locator(".sol-reply .summary")
             assert "₦12,000 · Firm maximum" in summary.inner_text()
@@ -153,26 +161,25 @@ with sync_playwright() as pw:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.close()
             continue
-        page.get_by_text("When are you free, including your ride home?",exact=False).wait_for()
-        assert events==["converse"]
+        assert events==[]
         field=page.get_by_role("textbox")
         tap("Dictate reply")
         page.get_by_text("Listening",exact=False).wait_for()
         tap("Cancel dictation")
-        assert events==["converse"]
+        assert events==[]
         tap("Dictate reply")
         page.get_by_text("Listening",exact=False).wait_for()
         page.wait_for_timeout(600)
         tap("Send audio to AssemblyAI")
         page.wait_for_function("document.querySelector('textarea')?.value==='Dinner after five'")
-        assert events==["converse","voice"]
+        assert events==["voice"]
         field.fill("5–9 PM and I can stretch")
         tap("Send reply")
         page.get_by_text("What budget feels comfortable",exact=False).wait_for()
-        assert events==["converse","voice","converse"]
+        assert events==["voice","converse"]
         assert messages[-1]=="5–9 PM and I can stretch"
         tap("12k firm maximum")
-        page.get_by_text("Any dietary or access needs?",exact=False).wait_for()
+        page.get_by_text("Any dietary needs?",exact=False).wait_for()
         summary=page.locator(".sol-reply .summary")
         summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
         assert "5:00–9:00 PM" in summary.inner_text()

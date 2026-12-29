@@ -40,6 +40,7 @@ type Turn = {
   previous?: ConversationInput["previous"];
 };
 type Props = {
+  opening?: { reply: string; chips: string[] };
   dest: Destination;
   saved: Identity["answer"];
   pending: boolean;
@@ -84,6 +85,7 @@ function travelLabel(travel: Trip["travel"], price: (n: number) => string) {
 }
 
 export function Conversation({
+  opening,
   dest,
   saved,
   pending,
@@ -129,10 +131,28 @@ export function Conversation({
   const [travel, setTravel] = useState<Trip["travel"]>(
     previous?.travel ?? null,
   );
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Snapshot the first question once. A late room greeting must never change
+  // what the participant is answering or what Sol sees as the previous turn.
+  const [first] = useState(() =>
+    previous
+      ? {
+          reply: "Here’s your reply. What would you like to change?",
+          chips: ["Change time", "Change budget", "Change activity"],
+        }
+      : (opening ?? {
+          reply:
+            "When are you free for the outing in " +
+            dest.city +
+            " on " +
+            day +
+            "?",
+          chips: ["All day", "12–5 PM", "5–9 PM"],
+        }),
+  );
+  const [messages, setMessages] = useState<Message[]>([{ text: first.reply }]);
   const [mode, setMode] = useState<"ai" | "form">("ai");
   const [text, setText] = useState("");
-  const [chips, setChips] = useState<string[]>([]);
+  const [chips, setChips] = useState(first.chips);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [problem, setProblem] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -140,7 +160,9 @@ export function Conversation({
   const [travelOpen, setTravelOpen] = useState(false);
   const [failed, setFailed] = useState<Turn | null>(null);
   const thread = useRef<HTMLElement>(null);
-  const recent = useRef<NonNullable<Turn["previous"]>>([]);
+  const recent = useRef<NonNullable<Turn["previous"]>>([
+    { message: null, ...first },
+  ]);
   const summaryRef = useRef<string | undefined>(undefined);
   function resetContext() {
     recent.current = [];
@@ -150,7 +172,6 @@ export function Conversation({
     useState<Awaited<ReturnType<Props["converse"]>>>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const alive = useRef(true);
-  const opened = useRef(false);
   const request = useRef(0);
   const disabled = pending || !editable;
   const period = draft.time
@@ -221,11 +242,6 @@ export function Conversation({
       alive.current = false;
     };
   }, []);
-  useEffect(() => {
-    if (opened.current || !editable || pending) return;
-    opened.current = true;
-    void runTurn(null, previous ? "review" : null, false);
-  }, [editable, pending]);
   useLayoutEffect(() => {
     const el = thread.current;
     if (!el) return;

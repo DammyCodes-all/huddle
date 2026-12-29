@@ -319,3 +319,32 @@ test("rolling context is bounded, optional and excluded from new openings", () =
     undefined,
   );
 });
+
+test("Sol asks about availability first and follows up one topic at a time", () => {
+  const start = input({ mode: "open", focus: "time", message: null });
+  const welcome = turn(
+    {},
+    { reply: "When are you free in Badagry?", chips: ["All day"] },
+  );
+  assert.ok(applyTurn(start, welcome));
+  assert.equal(
+    applyTurn(start, { ...welcome, chips: ["Set budget"] }),
+    undefined,
+  );
+  assert.equal(
+    applyTurn(start, { ...welcome, reply: "What is your budget?" }),
+    undefined,
+  );
+  for (const reply of [
+    "Hello, let's plan your outing in Badagry. What's your availability and total budget including the ride home?",
+    "When are you free and how much can you spend?",
+    "Any dietary restrictions or access needs?",
+    "Tell me your budget and activity preferences.",
+  ])
+    assert.equal(applyTurn(input(), turn({}, { reply })), undefined);
+  for (const reply of [
+    "What start and end time works for you?",
+    "All day works. What’s your total budget including the ride home?",
+  ])
+    assert.ok(applyTurn(input(), turn({}, { reply })));
+});
