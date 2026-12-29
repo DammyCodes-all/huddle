@@ -97,7 +97,7 @@ async function send<T>(op: string, data: object): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ op, ...data }),
     signal: AbortSignal.timeout(
-      op === "voice" ? 35000 : op === "suggest" ? 30000 : 12000,
+      op === "voice" ? 35000 : op === "converse" ? 30000 : 12000,
     ),
   });
   if (!response.ok) throw new RequestError(response.status);
@@ -549,7 +549,7 @@ function Room({
       history.replaceState(null, "", path + hash);
   }, [activity, !!data, roomId]);
   const [step, setStep] = useState<
-    "trip" | "detail" | "sol" | "room" | "time" | "budget" | "review"
+    "trip" | "detail" | "room" | "time" | "budget" | "review"
   >("room");
   const [availability, setTime] = useState(me.answer?.availability ?? "");
   const [amount, setAmount] = useState(
@@ -574,12 +574,10 @@ function Room({
   const dest = me.destination;
   const saved = me.answer;
   const [voiceActive, setVoiceActive] = useState(false);
-  const [note, setNote] = useState("");
   const [hint, setHint] = useState("");
   const [completeBudget, setCompleteBudget] = useState(false);
   const [editing, setEditing] = useState(false);
   function startReply() {
-    setNote("");
     setHint("");
     setMessage("");
     setError("");
@@ -592,7 +590,7 @@ function Room({
     setFlexible(saved?.budgetNaira === "flexible");
     setCompleteBudget(!!saved);
     setEditing(false);
-    setStep(dest ? "trip" : saved ? "review" : "sol");
+    setStep(dest ? "trip" : saved ? "review" : "time");
   }
   function transcribe(audio: string) {
     return send<string | null>("voice", {
@@ -601,50 +599,6 @@ function Room({
       consent: true,
       audio,
     });
-  }
-  async function askSol() {
-    let draft: FunctionReturnType<typeof api.solCheck.suggest> = null;
-    try {
-      draft = await send("suggest", {
-        roomId,
-        round: me.round,
-        message: note.trim(),
-        consent: true,
-      });
-    } catch {
-      /* The structured form is independent of inference. */
-    }
-    setNote("");
-    if (!draft) {
-      setMessage(
-        "Sol couldn’t draft that. You can still answer one step at a time.",
-      );
-      setStep("time");
-      return;
-    }
-    const { availability, limit, amount, transportIncluded } = draft;
-    const ready =
-      limit === "flexible" || (limit === "firm" && transportIncluded === true);
-    setDetails(draft.details ?? {});
-    setTime(availability ?? "");
-    setFlexible(limit === "flexible");
-    setCompleteBudget(ready);
-    if (amount !== null) {
-      if (limit === "firm" && transportIncluded !== false)
-        setAmount(String(amount));
-      if (!ready)
-        setHint(
-          "You mentioned " +
-            (limit === "approximate" ? "around " : "") +
-            "₦" +
-            amount.toLocaleString("en-NG") +
-            ". " +
-            (transportIncluded === false
-              ? "Please include your ride home in the total."
-              : ""),
-        );
-    }
-    setStep(!availability ? "time" : ready ? "review" : "budget");
   }
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -736,10 +690,7 @@ function Room({
     if (voiceActive || pending || !editable) return;
     setError("");
     setMessage("");
-    if (step === "sol") {
-      if (!note.trim()) return setError("Write a message or use the form.");
-      void perform(askSol);
-    } else if (step === "time") {
+    if (step === "time") {
       if (!availability.trim()) return setError("Enter when you’re free.");
       setStep(completeBudget ? "review" : "budget");
     } else if (step === "budget") {
@@ -1046,8 +997,17 @@ function Room({
         pending={pending}
         editable={editable}
         error={error}
-        suggest={(message) =>
-          send("suggest", { roomId, round, message, consent: true })
+        converse={({ message, focus, draft, previous, summary }) =>
+          send("converse", {
+            roomId,
+            round,
+            message,
+            focus,
+            previous,
+            summary,
+            draft,
+            consent: true,
+          })
         }
         transcribe={transcribe}
         onBack={() => {
@@ -1109,37 +1069,6 @@ function Room({
               </label>
             )}
             <p>Clear the field to remove it. Only you see this answer.</p>
-          </>
-        ) : step === "sol" ? (
-          <>
-            <h2>What works for you?</h2>
-            <p>
-              Tell me when you’re free and a comfortable budget, including your
-              ride home.
-            </p>
-            <label>
-              Your message
-              <textarea
-                value={note}
-                disabled={pending}
-                maxLength={480}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Saturday evening, 15k max including transport."
-              />
-            </label>
-            <Voice
-              onActive={setVoiceActive}
-              key={"sol" + me.round}
-              prompt="What works for you? Tell me when you’re free and a comfortable budget, including your ride home."
-              limit={480}
-              disabled={pending || !editable}
-              apply={setNote}
-              transcribe={transcribe}
-            />
-            <p className={s.consent}>
-              “Send to Sol” shares this message with Cloudflare AI for a draft.
-              Leave out names and addresses. You’ll check it before saving.
-            </p>
           </>
         ) : step === "time" ? (
           <>
@@ -1247,26 +1176,8 @@ function Room({
         )}
         {!voiceActive && (
           <Action pending={pending || !editable}>
-            {step === "sol"
-              ? "Send to Sol"
-              : step === "review"
-                ? "Confirm reply"
-                : "Continue"}
+            {step === "review" ? "Confirm reply" : "Continue"}
           </Action>
-        )}
-        {step === "sol" && (
-          <button
-            type="button"
-            className={s.text}
-            disabled={pending}
-            onClick={() => {
-              setNote("");
-              setError("");
-              setStep("time");
-            }}
-          >
-            Use the form without AI
-          </button>
         )}
         <button
           type="button"
@@ -1282,7 +1193,6 @@ function Room({
             );
             setMessage("");
             setError("");
-            setNote("");
           }}
         >
           {step === "budget" && !editing ? "Back" : "Cancel"}

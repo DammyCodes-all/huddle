@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values";
 import {
   mutation,
   internalMutation,
+  internalQuery,
   query,
   type QueryCtx,
   type MutationCtx,
@@ -392,6 +393,30 @@ async function verifyTurn(
     deny();
   return auth;
 }
+export const turnContext = internalQuery({
+  args: access,
+  returns: v.union(
+    v.null(),
+    v.object({
+      city: v.string(),
+      currency: v.string(),
+      digits: v.number(),
+      day: v.string(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const { room } = await verifyTurn(ctx, args);
+    const dest = room.destination;
+    return dest
+      ? {
+          city: dest.city,
+          currency: dest.currency,
+          digits: dest.digits,
+          day: dest.day,
+        }
+      : null;
+  },
+});
 export const beginTurn = internalMutation({
   args: {
     ...access,
@@ -409,23 +434,38 @@ export const beginTurn = internalMutation({
       return null;
     const version = credential.turnVersion ?? 0;
     if (args.version !== undefined && version !== args.version) return null;
-    // Public conversation calls reserve a short cooldown before using provider quota.
+    // Recover abandoned requests after both 12s provider deadlines plus overhead.
+    const now = Date.now();
+    const elapsed = Math.max(0, now - (credential.lastInference ?? 0));
     if (
-      !args.voice &&
-      args.version === undefined &&
-      credential.lastInference !== undefined &&
-      Date.now() - credential.lastInference < 10000
+      credential.pendingTurn?.kind === "converse" &&
+      credential.pendingTurn.round === args.round &&
+      elapsed < 35000
     )
       return null;
+    // Allow conversational bursts and refill one turn every three seconds.
+    const tokens = Math.min(
+      30,
+      (credential.inferenceTokens ?? 30) + elapsed / 3000,
+    );
+    if (!args.voice && args.version === undefined && tokens < 1) return null;
     const id = mint();
     await ctx.db.patch(credential._id, {
       turnVersion: version + 1,
       ...(args.voice
         ? { lastVoice: Date.now() }
         : args.version === undefined
-          ? { lastInference: Date.now() }
+          ? { lastInference: now, inferenceTokens: tokens - 1 }
           : {}),
-      pendingTurn: { round: args.round, id },
+      pendingTurn: {
+        round: args.round,
+        id,
+        ...(args.voice
+          ? { kind: "voice" as const }
+          : args.version === undefined
+            ? { kind: "converse" as const }
+            : {}),
+      },
     });
     return id;
   },

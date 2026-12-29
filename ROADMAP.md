@@ -97,9 +97,9 @@ Finish when a server-side run demonstrates a validated tool result, bounded reco
 Requires verified private sessions and the Mastra runtime. Prototype with synthetic rooms before real participants.
 
 - [x] **3.1 · Private conversation**
-  - [x] Connect [consented text drafts](docs/ai-runtime.md#private-replies) for availability and budget to the room. Local verification used simulated inference.
-  - [x] Extract draft preferences, distinguish approximate and firm limits and ask only for missing information. Verified optional D06 preferences and [four live synthetic cases](docs/ai-runtime.md#development-verification-for-phase-31).
-  - [x] Test corrections, editable confirmation, context isolation and a structured fallback when the model fails.
+  - [x] Connect [AI-driven private conversation turns](docs/ai-runtime.md#private-replies) for text, voice transcripts and model-supplied quick replies. Local verification used simulated inference.
+  - [x] Handle natural conversation, distinguish firm, rough and flexible budgets and ask only for missing information while preserving patches to the participant’s draft.
+  - [x] Test corrections, editable confirmation, context isolation, bounded model fallback and a structured form fallback with optional retry.
 - [ ] **3.2 · Discovery and fairness**
   - [x] Resolve destinations, use local dates and currency precision, and test [live landmark discovery](docs/discovery.md) in five cities without storing venues.
   - [x] Verify [live category searches, routes and two public source checks](docs/discovery.md#provider-checks) in development.
@@ -151,7 +151,7 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
 - [x] **4.4 · Private conversation**
   - [x] Prototype [private replies on phone and desktop](prototypes/private-reply/) with editable dictation in the personal preview. Check interest edits preserve a firm budget in the prototype (D04, D05, D06, D15).
   - [x] Review the paired conversation layouts with the owner.
-  - [x] Connect [voice, typing, adaptive controls and review](src/app/conversation.tsx). [Browser checks](scripts/check-conversation.py) use simulated transcription. Live verification remains in 3.3.
+  - [x] Connect [AI conversation, AI chips, voice, typing, adaptive controls, structured fallback and review](src/app/conversation.tsx). [Browser checks](scripts/check-conversation.py) use simulated transcription and model replies. Live verification remains in 3.3.
 - [x] **4.5 · Venue discovery**
   - [x] Connect [Explore places](src/app/explore.tsx) from the waiting room with [private saves and batched anonymous suggestions](convex/explore.ts), [source checks and coverage gaps](src/server/browse.ts). [Automated checks](tests/explore.test.ts) and a [local browser walkthrough](scripts/check-explore.py) use synthetic data. Live provider verification remains in 3.2.
 - [x] **4.6 · Group matching**
