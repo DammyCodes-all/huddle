@@ -19,63 +19,179 @@ with sync_playwright() as pw:
                                  data=dict(op="create",name="Jo",title="Dinner",destination=city))
         assert result.ok
         events=[]
+        messages=[]
+        draft={"time":None,"budget":None,"interest":None,"details":{}}
+
+        def update(message, focus):
+            global draft
+            if message is None:
+                if focus=="review":
+                    return ("Here’s your reply. What would you like to change?",
+                            ["Change budget","Change time"])
+                return ("Hi, I’m Sol. When are you free, including your ride home?",
+                        ["5–9 PM","All day"])
+            messages.append(message)
+            if message=="5–9 PM and I can stretch":
+                draft["time"]={"from":1020,"until":1260}
+                return ("Got it — 5 to 9 PM. What budget feels comfortable, including your ride home?",
+                        ["12k firm maximum","I’m flexible"])
+            if message=="12k firm maximum":
+                draft["budget"]={"kind":"firm","amountMinor":1200000}
+                return ("₦12,000 firm maximum. Any dietary or access needs?",
+                        ["No nuts","Skip"])
+            if message=="No nuts":
+                draft["details"]["dietary"]={"text":"No nuts","firm":True}
+                return ("Noted: no nuts. Anything else I should plan around?",
+                        ["Skip","Review reply"])
+            if message=="Skip":
+                return ("Okay. Take a look at your reply before you confirm.",
+                        ["Review reply","Change budget"])
+            if message=="Change budget":
+                return ("What would you like to change about your budget?",
+                        ["I’m flexible","Make it rough at 15k"])
+            if message in ("Actually make the budget flexible","I’m flexible"):
+                draft["budget"]={"kind":"flexible","amountMinor":None}
+                return ("Updated to flexible. Anything else you want to change?",
+                        ["Make it rough at 15k","Review reply"])
+            if message=="Make it rough at 15k":
+                draft["budget"]={"kind":"rough","amountMinor":1500000}
+                return ("Updated to a rough ₦15,000 target. Anything else?",
+                        ["Review reply","Change time"])
+            if message=="Make it firm at 12k":
+                draft["budget"]={"kind":"firm","amountMinor":1200000}
+                return ("Updated to a firm ₦12,000 maximum. Anything else?",
+                        ["Review reply","Change time"])
+            if message=="Review reply":
+                return ("Okay. Take a look at your reply before you confirm.",
+                        ["Change budget","Change time"])
+            return ("Okay. What else would you like to change?",["Review reply"])
+
         def simulate(route):
             data=route.request.post_data_json
-            if data["op"] not in ("voice","suggest"):
+            if data["op"]=="save" and width!=320:
+                draft["interest"]=data["answer"]["trip"]["interest"]
                 route.continue_()
                 return
-            assert data["consent"] and data["round"]==1
+            if data["op"] not in ("voice","converse"):
+                route.continue_()
+                return
+            assert data["consent"] is True and data["round"]==1
             events.append(data["op"])
             if data["op"]=="voice":
                 assert len(data["audio"])>16
                 route.fulfill(json="Dinner after five")
-            elif width==320:
+                return
+            if width==320:
                 route.fulfill(status=503,body="{}")
-            else:
-                route.fulfill(json=dict(availability="5–9 pm",limit="approximate",amount=12000,
-                                        transportIncluded=True,details={"dietary":{"text":"no nuts","firm":True}}))
+                return
+            assert data["draft"]==draft, (data["draft"], draft)
+            reply,chips=update(data["message"],data["focus"])
+            route.fulfill(json=dict(reply=reply,draft=draft,chips=chips))
+
         page.route("**/api/guest",simulate)
         page.goto(base+"#room={roomId}.{invite}".format(**result.json()))
         def tap(name):
             page.get_by_role("button",name=name,exact=True).tap()
         tap("Reply privately")
+        if width==320:
+            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
+            tap("Try Sol again")
+            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
+            assert events==["converse","converse"]
+            page.get_by_label("Free from").fill("17:00")
+            page.get_by_label("Back by").fill("21:00")
+            tap("Use times")
+            page.get_by_label("Amount (NGN)").fill("12000")
+            page.get_by_label("Limit").select_option("firm")
+            tap("Use budget")
+            page.get_by_label("Activity").select_option("park")
+            tap("Use activity")
+            page.get_by_label("Type").select_option("dietary")
+            page.get_by_label("Need").fill("No nuts")
+            tap("Save need")
+            summary=page.locator(".sol-reply .summary")
+            summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
+            assert "Park" in summary.inner_text() and "No nuts · Firm" in summary.inner_text()
+            tap("Confirm reply")
+            tap("Edit my reply")
+            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
+            summary=page.locator(".sol-reply .summary")
+            assert "₦12,000 · Firm maximum" in summary.inner_text()
+            assert "No nuts · Firm" in summary.inner_text()
+            assert "Park" in summary.inner_text()
+            assert page.get_by_label("Free from").input_value()=="17:00"
+            assert page.get_by_label("Amount (NGN)").input_value()=="12000"
+            assert events==["converse","converse","converse"]
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.close()
+            continue
+        page.get_by_text("When are you free, including your ride home?",exact=False).wait_for()
+        assert events==["converse"]
         field=page.get_by_role("textbox")
         tap("Dictate reply")
         page.get_by_text("Listening",exact=False).wait_for()
         tap("Cancel dictation")
-        assert events==[]
+        assert events==["converse"]
         tap("Dictate reply")
         page.get_by_text("Listening",exact=False).wait_for()
         page.wait_for_timeout(600)
-        assert events==[]
         tap("Send audio to AssemblyAI")
-        field.wait_for()
-        assert field.input_value()=="Dinner after five" and events==["voice"]
-        assert page.evaluate("document.activeElement.tagName!=='TEXTAREA'")
-        message="5–9 pm, about 12k including my ride home, no nuts"
-        field.fill(message)
-        tap("Draft with Sol")
-        if width==320:
-            page.get_by_text("Sol couldn’t draft",exact=False).wait_for()
-            assert field.input_value()==message
-            tap("All day")
-            tap("I’m flexible")
-        else:
-            tap("Rough target")
+        page.wait_for_function("document.querySelector('textarea')?.value==='Dinner after five'")
+        assert events==["converse","voice"]
+        field.fill("5–9 PM and I can stretch")
+        tap("Send reply")
+        page.get_by_text("What budget feels comfortable",exact=False).wait_for()
+        assert events==["converse","voice","converse"]
+        assert messages[-1]=="5–9 PM and I can stretch"
+        tap("12k firm maximum")
+        page.get_by_text("Any dietary or access needs?",exact=False).wait_for()
+        summary=page.locator(".sol-reply .summary")
+        summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
+        assert "5:00–9:00 PM" in summary.inner_text()
+        tap("No nuts")
+        page.get_by_text("Noted: no nuts",exact=False).wait_for()
+        summary.get_by_text("No nuts · Firm",exact=False).wait_for()
         tap("Skip")
-        page.get_by_text("Anything I should plan around?",exact=True).wait_for()
-        tap("Skip")
-        page.get_by_role("button",name="Confirm reply").wait_for()
-        assert events==["voice","suggest"]
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.get_by_text("Take a look at your reply",exact=False).wait_for()
+        tap("Change budget")
+        page.get_by_text("What would you like to change about your budget?",exact=False).wait_for()
+        tap("I’m flexible")
+        summary.get_by_text("I’m flexible",exact=True).wait_for()
+        text=summary.inner_text()
+        assert "5:00–9:00 PM" in text and "No nuts · Firm" in text
+        page.get_by_role("button",name="Change Budget including your ride home, I’m flexible").tap()
+        assert page.evaluate("document.activeElement.tagName==='TEXTAREA'")
+        field.fill("Make it rough at 15k")
+        field.press("Enter")
+        page.get_by_text("Updated to a rough ₦15,000 target",exact=False).wait_for()
+        summary.get_by_text("₦15,000 · Rough target",exact=True).wait_for()
+        text=summary.inner_text()
+        assert "5:00–9:00 PM" in text and "No nuts · Firm" in text
+        assert messages[-1]=="Make it rough at 15k"
+        tap("Review reply")
         tap("Confirm reply")
         tap("Edit my reply")
-        summary=page.locator(".sol-reply .summary").inner_text()
-        if width==320:
-            assert "I’m flexible" in summary
-        else:
-            assert "₦12,000 · Rough target" in summary and "no nuts · Firm" in summary
-        assert "Add an interest" in summary
+        page.get_by_text("Here’s your reply. What would you like to change?",exact=False).wait_for()
+        summary=page.locator(".sol-reply .summary")
+        assert "₦15,000 · Rough target" in summary.inner_text()
+        assert "No nuts · Firm" in summary.inner_text()
+        assert "5:00–9:00 PM" in summary.inner_text()
+        tap("Use the simple form instead")
+        page.get_by_label("Free from").wait_for()
+        assert page.get_by_label("Free from").input_value()=="17:00"
+        assert page.get_by_label("Amount (NGN)").input_value()=="15000"
+        assert "No nuts · Firm" in summary.inner_text()
+        tap("Start with Sol")
+        page.get_by_text("Here’s your reply. What would you like to change?",exact=False).wait_for()
+        page.get_by_role("button",name="Change Budget including your ride home, ₦15,000 · Rough target").tap()
+        field.fill("Make it firm at 12k")
+        field.press("Enter")
+        page.get_by_text("Updated to a firm ₦12,000 maximum",exact=False).wait_for()
+        summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
+        assert "No nuts · Firm" in summary.inner_text()
+        tap("Confirm reply")
+        page.get_by_role("button",name="Edit my reply").wait_for()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.close()
     browser.close()
-    print("Conversation controls, consent, provider fallback and private saves passed")
+    print("Conversation controls, AI chips, structured fallback and private saves passed")
