@@ -289,7 +289,7 @@ export function Conversation({
     if (message === null) resetContext();
     if (message !== null && append)
       setMessages((history) => [...history, { text: message, mine: true }]);
-    setText("");
+    if (append) setText("");
     setChips([]);
     setThinking(true);
     setProblem("");
@@ -337,7 +337,8 @@ export function Conversation({
     setMessages((history) => [...history, { text: result.reply }]);
     setChips(result.chips);
     setFocus(null);
-    thread.current?.focus({ preventScroll: true });
+    if (document.activeElement !== input.current)
+      thread.current?.focus({ preventScroll: true });
   }
   function startAi() {
     if (thinking || disabled || voice) return;
@@ -543,6 +544,15 @@ export function Conversation({
               ))}
               {mode === "form" && (
                 <div id="simple-form">
+                  {text.trim() && (
+                    <div className="field-group">
+                      <strong>Unsent message</strong>
+                      <p>{text}</p>
+                      <button type="button" onClick={() => setText("")}>
+                        Discard unsent message
+                      </button>
+                    </div>
+                  )}
                   <ConversationForm
                     dest={dest}
                     draft={draft}
@@ -670,83 +680,77 @@ export function Conversation({
                       </div>
                     </>
                   )}
-                  {!thinking && (
-                    <>
-                      {!voice && !text.trim() && chips.length > 0 && (
-                        <div className="choices">
-                          {chips.map((label) =>
-                            choice(
-                              label,
-                              () => void runTurn(label, focus, true),
-                            ),
-                          )}
-                        </div>
+                  {!thinking && !voice && !text.trim() && chips.length > 0 && (
+                    <div className="choices">
+                      {chips.map((label) =>
+                        choice(label, () => void runTurn(label, focus, true)),
                       )}
-                      <form
-                        className={voice ? "dictating" : "composer"}
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          submit();
-                        }}
-                      >
-                        {!voice && (
-                          <textarea
-                            rows={1}
-                            maxLength={messageLimit}
-                            aria-label="Reply to Sol"
-                            placeholder={
-                              focus ? "Tell Sol what to change" : "Tell Sol…"
-                            }
-                            ref={input}
-                            value={text}
-                            onChange={(e) => {
-                              setText(e.target.value);
-                              setProblem("");
-                            }}
-                            onKeyDown={(e) => {
-                              if (
-                                e.key === "Enter" &&
-                                !e.shiftKey &&
-                                !e.nativeEvent.isComposing
-                              ) {
-                                e.preventDefault();
-                                submit();
-                              }
-                            }}
-                          />
-                        )}
-                        <Voice
-                          key={mode}
-                          compact
-                          onActive={setVoice}
-                          transcribe={transcribe}
-                          disabled={disabled || thinking}
-                          prompt={messages.at(-1)?.text ?? "Reply to Sol"}
-                          limit={messageLimit}
-                          apply={(value) =>
-                            setText((old) =>
-                              [old.trim(), value].filter(Boolean).join(" "),
-                            )
-                          }
-                        />
-                        {!voice && (
-                          <button
-                            type="submit"
-                            aria-label="Send reply"
-                            className="send"
-                            disabled={
-                              !text.trim() ||
-                              text.trim().length > messageLimit ||
-                              disabled ||
-                              thinking
-                            }
-                          >
-                            {sendIcon}
-                          </button>
-                        )}
-                      </form>
-                    </>
+                    </div>
                   )}
+                  <form
+                    className={voice ? "dictating" : "composer"}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submit();
+                    }}
+                  >
+                    {!voice && (
+                      <textarea
+                        rows={1}
+                        maxLength={messageLimit}
+                        aria-label="Reply to Sol"
+                        disabled={disabled}
+                        placeholder={
+                          focus ? "Tell Sol what to change" : "Tell Sol…"
+                        }
+                        ref={input}
+                        value={text}
+                        onChange={(e) => {
+                          setText(e.target.value);
+                          setProblem("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (
+                            e.key === "Enter" &&
+                            !e.shiftKey &&
+                            !e.nativeEvent.isComposing
+                          ) {
+                            e.preventDefault();
+                            submit();
+                          }
+                        }}
+                      />
+                    )}
+                    <Voice
+                      key={mode}
+                      compact
+                      onActive={setVoice}
+                      transcribe={transcribe}
+                      disabled={disabled || thinking}
+                      prompt={messages.at(-1)?.text ?? "Reply to Sol"}
+                      limit={messageLimit}
+                      apply={(value) =>
+                        setText((old) =>
+                          [old.trim(), value].filter(Boolean).join(" "),
+                        )
+                      }
+                    />
+                    {!voice && (
+                      <button
+                        type="submit"
+                        aria-label="Send reply"
+                        className="send"
+                        disabled={
+                          !text.trim() ||
+                          text.trim().length > messageLimit ||
+                          disabled ||
+                          thinking
+                        }
+                      >
+                        {sendIcon}
+                      </button>
+                    )}
+                  </form>
                 </>
               )}
               {(problem || error || text.length > messageLimit) && (

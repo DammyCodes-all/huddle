@@ -79,14 +79,18 @@
   }
   .signal[data-state="thinking"] svg {
     transform: rotate(-9deg) translateY(3%);
-    animation: sol-ponder 1.12s both;
+    animation:
+      sol-ponder 1.12s both,
+      sol-reflect 2.8s 1.12s ease-in-out infinite;
   }
   .signal[data-state="thinking"] #face {
     transform: translate(7px, -8px) rotate(3deg);
     transition-delay: 0.07s;
   }
   .signal[data-state="thinking"] #eyes {
-    animation: sol-look-up 1.12s both;
+    animation:
+      sol-look-up 1.12s both,
+      sol-blink 5.8s 1.12s infinite;
   }
   .signal[data-state="thinking"] #pupils {
     transform: translate(0, -6px);
@@ -130,7 +134,7 @@
     --delay: 0.49s;
   }
   .signal[data-state="thinking"] i {
-    animation: sol-bloom 0.56s var(--delay, 0.17s) both;
+    animation: sol-bloom 1.4s var(--delay, 0.17s) ease-in-out infinite both;
   }
   .signal[data-state="reply"] #face {
     transform: rotate(-5deg);
@@ -244,6 +248,10 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .signal[data-state="thinking"] i {
+      opacity: 1;
+      transform: none;
+    }
     .signal * {
       transition: none !important;
       animation: none !important;
@@ -642,20 +650,27 @@
   }
 }
 @keyframes sol-bloom {
-  0% {
-    opacity: 0;
-    transform: translate(-40%, 70%) scale(0.2);
-  }
-  48% {
-    opacity: 1;
-    transform: translateY(-20%) scale(1.18);
-  }
-  74% {
-    transform: scale(0.94);
-  }
+  0%,
   100% {
+    opacity: 0.42;
+    transform: translateY(8%) scale(0.75);
+  }
+  35% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(-38%) scale(1.12);
+  }
+  72% {
+    opacity: 0.54;
+    transform: translateY(0) scale(0.84);
+  }
+}
+@keyframes sol-reflect {
+  0%,
+  100% {
+    transform: rotate(-7deg) translateY(1%);
+  }
+  50% {
+    transform: rotate(-13deg) translateY(-3%);
   }
 }
 @keyframes sol-ponder {

@@ -19,6 +19,7 @@ with sync_playwright() as pw:
                                  data=dict(op="create",name="Jo",title="Dinner",destination=city))
         assert result.ok
         events=[]
+        held=[]
         messages=[]
         draft={"time":None,"budget":None,"interest":None,"details":{}}
 
@@ -88,6 +89,9 @@ with sync_playwright() as pw:
                 route.fulfill(json="Dinner after five")
                 return
             if width==320:
+                if len(events)==1:
+                    held.append((route,None))
+                    return
                 route.fulfill(status=503,body="{}")
                 return
             assert data["draft"]==draft, (data["draft"], draft)
@@ -117,6 +121,9 @@ with sync_playwright() as pw:
             response=dict(reply=reply,draft=draft,chips=chips)
             if len(recent)==8:
                 response["summary"]="Updated outing context" if data["message"]=="One more thing" else "Older outing context"
+            if data["message"]=="5–9 PM and I can stretch":
+                held.append((route,response))
+                return
             route.fulfill(json=response)
 
         page.route("**/api/guest",simulate)
@@ -129,10 +136,15 @@ with sync_playwright() as pw:
         assert page.get_by_role("textbox").is_enabled()
         if width==320:
             tap("All day")
+            page.locator('[data-state="thinking"]').wait_for()
+            page.get_by_role("textbox").fill("Maybe a park")
+            held.pop()[0].fulfill(status=503,body="{}")
             page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
             tap("Try Sol again")
             page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
             assert events==["converse","converse"]
+            page.get_by_text("Maybe a park",exact=True).wait_for()
+            tap("Discard unsent message")
             page.get_by_label("Free from").fill("17:00")
             page.get_by_label("Back by").fill("21:00")
             tap("Use times")
@@ -175,10 +187,35 @@ with sync_playwright() as pw:
         assert events==["voice"]
         field.fill("5–9 PM and I can stretch")
         tap("Send reply")
+        signal=page.locator('.signal[data-state="thinking"]')
+        signal.wait_for()
+        assert field.is_visible() and field.is_editable()
+        field.fill("12k firm maximum")
+        field.press("Enter")
+        assert page.get_by_role("button",name="Send reply").is_disabled()
+        assert page.get_by_role("button",name="Dictate reply").is_disabled()
+        if width==390:
+            # Sample after the entrance and at least one complete sway and pulse.
+            page.wait_for_function("""() => ['sol-reflect','sol-bloom'].every(name =>
+                document.querySelector('.signal').getAnimations({subtree:true}).some(a =>
+                a.animationName===name && a.effect.getComputedTiming().currentIteration>=1))""")
+            sample="""el => [...el.querySelectorAll('svg, .thought i')].map(n=>getComputedStyle(n).transform)"""
+            before=signal.evaluate(sample)
+            page.wait_for_timeout(320)
+            after=signal.evaluate(sample)
+            assert before[0]!=after[0] and before[1:]!=after[1:]
+        else:
+            assert signal.evaluate("el => el.getAnimations({subtree:true}).length===0")
+            assert signal.locator(".thought i").first.evaluate("el=>getComputedStyle(el).opacity")=="1"
+        route,response=held.pop()
+        route.fulfill(json=response)
         page.get_by_text("What budget feels comfortable",exact=False).wait_for()
         assert events==["voice","converse"]
         assert messages[-1]=="5–9 PM and I can stretch"
-        tap("12k firm maximum")
+        assert signal.count()==0
+        assert field.input_value()=="12k firm maximum"
+        assert field.evaluate("el=>document.activeElement===el")
+        field.press("Enter")
         page.get_by_text("Any dietary needs?",exact=False).wait_for()
         summary=page.locator(".sol-reply .summary")
         summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
