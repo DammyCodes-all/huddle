@@ -935,3 +935,123 @@
     }
   }
 }
+
+.sol-reply .ai-privacy {
+  margin: 10px 4px 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #56546a;
+  text-align: center;
+}
+.sol-reply .fallback-form {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+.sol-reply .field-group {
+  background: white;
+  border: 1.5px solid #10134424;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.sol-reply .field-group h3 {
+  margin: 0;
+  font: 700 17px/1.25 var(--display, inherit);
+  letter-spacing: -0.01em;
+}
+.sol-reply .field-group label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #505373;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.sol-reply .field-group input[type="time"],
+.sol-reply .field-group input:not([type]),
+.sol-reply .field-group input[type="checkbox"],
+.sol-reply .field-group select {
+  font: inherit;
+  color: #101344;
+  min-height: 44px;
+  border: 1.5px solid #101344;
+  border-radius: 12px;
+  padding: 6px 9px;
+  background: white;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.sol-reply .field-group input[type="checkbox"] {
+  width: 22px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0;
+}
+.sol-reply .field-group label.firm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-direction: row;
+}
+.sol-reply .field-group .times,
+.sol-reply .budget-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.sol-reply .field-group button {
+  min-height: 44px;
+  border-radius: 18px;
+  border: 1.5px solid #101344;
+  background: #ffd514;
+  padding: 8px 14px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.sol-reply .field-group .saved,
+.sol-reply .field-group .saved-row {
+  margin: 0;
+  font-size: 13px;
+  color: #505373;
+}
+.sol-reply .field-group .saved-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sol-reply .field-group .saved-row button {
+  min-height: 38px;
+  background: white;
+  padding: 4px 10px;
+}
+@media (max-width: 359px) {
+  .sol-reply .field-group .times > *,
+  .sol-reply .budget-fields > * {
+    flex: 1 1 100%;
+  }
+}
+.sol-reply .form-link {
+  display: block;
+  margin: 4px auto 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  color: #4a4a68;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sol-reply .form-link:hover {
+  color: #101344;
+}
