@@ -205,7 +205,12 @@ export async function converseTurn(
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
           const useTool = model === "llama" && fullInput.mode === "message";
-          const messages = providerMessages(fullInput, useTool);
+          // The retry fills gaps in this turn. Show it the same validated
+          // draft its patch will be applied to, including partial answers.
+          const attemptInput = firstTurn
+            ? { ...fullInput, draft: firstTurn.draft }
+            : fullInput;
+          const messages = providerMessages(attemptInput, useTool);
           if (firstTurn)
             messages[0]!.content +=
               "\nCheck changes against the latest message before asking the next question. Include every explicit answer in changes, including free-text activities in details.interests. If ambiguous, ask for clarification.";
@@ -236,7 +241,7 @@ export async function converseTurn(
             break;
           }
           const raw = decode(await response.json().catch(() => null));
-          const turn = applyTurn(fullInput, raw);
+          const turn = applyTurn(attemptInput, raw);
           if (
             turn &&
             model === "llama" &&

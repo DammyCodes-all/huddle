@@ -712,3 +712,49 @@ test("update_reply captures several answers while preserving earlier private lim
     assert.equal(result.draft.details.accessibility?.firm, true);
   }
 });
+
+test("a repair preserves the first model's activity and firm need while filling the budget", async () => {
+  let calls = 0;
+  const result = await converseTurn(
+    input({
+      focus: null,
+      draft: { ...emptyDraft(), time: { from: 720, until: 1020 } },
+      message: "A museum with step-free access, 20k max.",
+    }),
+    env,
+    async (_, options) => {
+      calls++;
+      if (calls === 2) {
+        const sent = JSON.parse(
+          JSON.parse(String(options?.body)).messages[1].content,
+        );
+        assert.equal(sent.draft.interest, "museum");
+        assert.equal(sent.draft.details.accessibility.firm, true);
+      }
+      return respond({
+        reply:
+          calls === 1 ? "What activity sounds good?" : "Check your answers.",
+        chips: ["Edit time"],
+        changes:
+          calls === 1
+            ? {
+                interest: "museum",
+                details: {
+                  accessibility: { text: "Step-free access", firm: true },
+                },
+              }
+            : { budget: { kind: "firm", amount: 20000 } },
+      });
+    },
+  );
+  assert.equal(calls, 2);
+  assert.equal(result.status, "ok");
+  if (result.status === "ok") {
+    assert.equal(result.draft.interest, "museum");
+    assert.equal(result.draft.details.accessibility?.firm, true);
+    assert.deepEqual(result.draft.budget, {
+      kind: "firm",
+      amountMinor: 2000000,
+    });
+  }
+});
