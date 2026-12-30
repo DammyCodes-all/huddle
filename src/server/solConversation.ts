@@ -429,6 +429,40 @@ export function applyTurn(
     }
   }
   if (input.message && extra.allowChanges !== false) {
+    // A tool call may preserve the first idea but return "any" for a
+    // tentative second activity. Only repair explicit positive additions.
+    const addition =
+      /\b(?:and|or|also|plus)\s+(?:maybe\s+)?(?:a\s+|an\s+)?(restaurant|museum|park|cinema|cafe|beach)\b/i
+        .exec(input.message)?.[1]
+        ?.toLowerCase();
+    if (
+      addition &&
+      !/\b(?:no|avoid|skip|without|not) (?:a |the )?beach\b/i.test(
+        input.message,
+      ) &&
+      !/\b(?:avoid|no|not|never|skip|without|except|don't|don’t|remove|instead)\b/i.test(
+        input.message
+          .split(/[.!?]/)
+          .find((s) => s.toLowerCase().includes(addition)) ?? input.message,
+      )
+    ) {
+      if (
+        (addition === "beach" ||
+          /\bbeach(?: outing)?\s+(?:and|or|plus)\b/i.test(input.message)) &&
+        next.interest &&
+        next.interest !== "any" &&
+        !next.details.interests
+      )
+        next.details.interests = { text: "Beach", firm: false };
+      else if (
+        next.details.interests &&
+        (!next.interest || next.interest === "any") &&
+        !next.details.interests.text.toLowerCase().includes(addition)
+      ) {
+        const supported = activities.find((a) => a === addition);
+        if (supported) next.interest = supported;
+      }
+    }
     const question = input.previous?.at(-1)?.reply ?? "";
     const declines =
       /^(?:none|no|nope|nothing|skip(?: needs)?|no needs|no deal[ -]?breakers)[.!]*$/i.test(

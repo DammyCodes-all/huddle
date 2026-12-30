@@ -135,3 +135,28 @@ test("transport exclusions, an approximate total and no restrictions", () => {
   assert.ok(readyForReview(result.draft));
   assert.equal(result.draft.budget?.kind, "rough");
 });
+
+test("recover an explicit tentative alternative when the tool only returns one activity", () => {
+  const changes = {
+    interest: "any",
+    details: { interests: { text: "Beach outing", firm: false } },
+  };
+  const draft = answer(
+    emptyDraft(),
+    "Let's do a beach outing and maybe a restaurant. No deal-breakers.",
+    changes,
+  ).draft;
+  assert.equal(draft.interest, "restaurant");
+  assert.equal(draft.details.interests?.text, "Beach outing");
+  assert.equal(
+    answer(emptyDraft(), "Avoid a cafe or a restaurant", changes).draft
+      .interest,
+    "any",
+  );
+  assert.equal(
+    answer(emptyDraft(), "Restaurant and maybe a beach", {
+      interest: "restaurant",
+    }).draft.details.interests?.text,
+    "Beach",
+  );
+});
