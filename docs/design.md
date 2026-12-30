@@ -1,5 +1,7 @@
 # Outside, together.
 
+**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
+
 [Brand guide](Huddle-Brand-Guide.pdf) · [CSS tokens](../src/tokens.css)
 
 Huddle feels like the friend who gets everyone outside. Give the room colour, keep private answers quiet and make the reveal feel like a day out. One question and one clear next step.

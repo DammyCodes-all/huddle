@@ -1,10 +1,12 @@
 # Live outing discovery
 
+**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
+
 Huddle searches when a group requests an outing. There are no venue seeds, venue tables, saved provider responses or cross-room result caches. A provider outage yields a coverage gap. Participants can retry or change the area.
 
 ## Dated rooms
 
-Use synthetic participants and public points in development. Choose a city, country and date. The country sets the currency for everyone’s budget. Each person enters local availability, a total budget or flexible spending, and an activity. Travel permission is optional. A plan requires permission from everyone. Close entry and wait for the ready count before the host chooses **Find a plan**.
+Use synthetic participants and public points in development. Choose a city, country and date. The country sets the currency for everyone’s budget. Each person enters local availability, a total budget or flexible spending, and an activity. Travel permission is optional. Checking everyone’s journey requires permission from everyone. Public venue suggestions can proceed without it under [D02](decisions.md#d02--lead-with-one-recommendation). Close entry and wait for the ready count before the host chooses **Find a plan**.
 
 The [room job](../convex/planning.ts) binds the destination, round, active roster and private reply revisions together. The [planner](../src/server/itineraries.ts) checks for changes before routing each leg. Editing and confirming a reply cancels pending work and removes previous results in a batch. The server checks again when releasing the result. The shared snapshot holds only public option summaries, a possible missing-cost warning and expiry for up to 15 minutes. Private replies persist separately. No provider payload or route is saved.
 
@@ -23,7 +25,7 @@ Run `python scripts/check-explore.py` with a fresh anonymous local Convex on por
 
 ### Group matching
 
-After entry closes and confirmed replies are ready, the host can choose **Find a plan**. The existing shortlist checks all legs including the trip home, rejects missing evidence for firm limits, then ranks the remaining options. The first result is Best Match. Each alternative keeps its original index for the separate personal costs request.
+After entry closes and confirmed replies are ready, the host can choose **Find a plan**. The existing shortlist checks all legs including the trip home, rejects missing evidence for firm limits, then ranks the remaining options. Only a verified first result can be Best Match. Proposals carry explicit coverage warnings. Each alternative keeps its original index for the separate personal costs request.
 
 When exactly two distinct choices have equivalent cost coverage and at least four replies, a shorter maximum round trip can support an explanation. The server also checks whether the average increases. Only a fixed comparison label travels with the first choice in the ordinary 15-second batch. Other cases use a factual schedule or cost explanation. Personal times, limits, scores and rejection reasons stay out of the shared result.
 

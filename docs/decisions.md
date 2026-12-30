@@ -1,5 +1,7 @@
 # Huddle decisions and acceptance checks
 
+**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
+
 From the [approved PRD](Huddle-PRD-v1.pdf). These checks describe planned behaviour.
 
 ## D01 · Join live or reply later
@@ -49,6 +51,8 @@ New rooms plan for one place. Keep short itineraries available for existing room
 **Check** · Verify both paths require a date and that joining from a different time zone preserves the outing day. ₦8,000 entry plus ₦3,000 transport exceeds a ₦10,000 limit. Test an unknown return fare too.
 
 ## D02 · Lead with one recommendation
+
+**Next iteration** · Research a broader pool, reveal up to three useful options and let the group explore more without starting over. Compose the UI from the evidence and decision stage. See the [accepted discovery plan](handoff/discovery.md) and [design review gate](handoff/dynamic-ui.md#design-review-gate).
 
 Prefer venues with verified hours. If no eligible venue has known hours, use the group’s shared availability for a proposed time and ask them to check opening hours. Keep known closures and conflicting or unsupported hours excluded. Retain the warning after group agreement.
 
