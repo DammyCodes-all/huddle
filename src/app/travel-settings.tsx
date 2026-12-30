@@ -23,8 +23,8 @@ export function TravelSettings({
       ? { city: travel.area, lat: travel.lat, lon: travel.lon }
       : undefined,
   );
-  const [mode, setMode] = useState<"walk" | "drive" | "wheelchair">(
-    travel?.mode ?? "walk",
+  const [mode, setMode] = useState<"" | "walk" | "drive" | "wheelchair">(
+    travel?.mode ?? "",
   );
   const [base, setBase] = useState(units(travel?.rate?.baseMinor));
   const [km, setKm] = useState(units(travel?.rate?.kmMinor));
@@ -38,6 +38,7 @@ export function TravelSettings({
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!area || !mode || !consent) return;
     const fixedFareMinor =
       consent && area && mode === "drive" && fare !== ""
         ? minorUnits(fare, dest)
@@ -95,7 +96,13 @@ export function TravelSettings({
   }
   return (
     <form className="travel-settings" onSubmit={submit} autoComplete="off">
-      <h3>Travel estimates (optional)</h3>
+      <h3>{area ? "How will you get there?" : "Where will you start from?"}</h3>
+      {!area && (
+        <p>
+          Pick a public area you can start and return to. Only you see it in
+          Huddle. You don’t need to enter your home address.
+        </p>
+      )}
       {area ? (
         <>
           <p>
@@ -127,9 +134,12 @@ export function TravelSettings({
                 setConsent(false);
               }}
             >
+              <option value="" disabled>
+                Choose a travel mode
+              </option>
               <option value="walk">Walking only, no paid legs</option>
               <option value="wheelchair">Wheelchair route, no paid legs</option>
-              <option value="drive">Driving</option>
+              <option value="drive">Driving or ride-hailing</option>
             </select>
           </label>
           {mode === "wheelchair" && (
@@ -142,63 +152,69 @@ export function TravelSettings({
             </p>
           )}
           {mode === "drive" && (
-            <label>
-              Confirmed flat fare per ride ({dest.currency}, optional)
-              <input
-                value={fare}
-                inputMode="decimal"
-                onChange={(e) => setFare(e.target.value)}
-              />
-              Only enter a guaranteed all-inclusive rate that applies to every
-              leg, including home. Leave blank for variable fares.
-            </label>
-          )}
-          {mode === "drive" && !fare && (
-            <label>
-              Guaranteed maximum per ride ({dest.currency}, optional)
-              <input
-                inputMode="decimal"
-                value={maximum}
-                onChange={(e) => setMaximum(e.target.value)}
-              />
-              Only use a provider-guaranteed ceiling covering all charges on
-              every ride, including the trip home. Leave blank for estimates.
-            </label>
-          )}
-          {mode === "drive" && !fare && !maximum && (
-            <>
+            <details>
+              <summary>Add fare details (optional)</summary>
               <label>
-                Estimated rate per km ({dest.currency}, optional)
+                Confirmed flat fare per ride ({dest.currency})
                 <input
+                  value={fare}
                   inputMode="decimal"
-                  value={km}
-                  onChange={(e) => setKm(e.target.value)}
+                  onChange={(e) => setFare(e.target.value)}
                 />
+                Only enter a guaranteed all-inclusive rate that applies to every
+                leg, including home. Leave blank for variable fares.
               </label>
-              <label>
-                Estimated rate per minute ({dest.currency}, optional)
-                <input
-                  inputMode="decimal"
-                  value={minute}
-                  onChange={(e) => setMinute(e.target.value)}
-                />
-              </label>
-              <label>
-                Starting charge per ride ({dest.currency}, optional)
-                <input
-                  inputMode="decimal"
-                  value={base}
-                  onChange={(e) => setBase(e.target.value)}
-                />
-              </label>
-              <p>
-                These rates give you a private estimate. An estimate alone
-                cannot qualify for a firm budget.
-              </p>
-            </>
+
+              {!fare && (
+                <label>
+                  Guaranteed maximum per ride ({dest.currency})
+                  <input
+                    inputMode="decimal"
+                    value={maximum}
+                    onChange={(e) => setMaximum(e.target.value)}
+                  />
+                  Only use a provider-guaranteed ceiling covering all charges on
+                  every ride, including the trip home. Leave blank for
+                  estimates.
+                </label>
+              )}
+              {mode === "drive" && !fare && !maximum && (
+                <>
+                  <label>
+                    Estimated rate per km ({dest.currency})
+                    <input
+                      inputMode="decimal"
+                      value={km}
+                      onChange={(e) => setKm(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Estimated rate per minute ({dest.currency})
+                    <input
+                      inputMode="decimal"
+                      value={minute}
+                      onChange={(e) => setMinute(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Starting charge per ride ({dest.currency})
+                    <input
+                      inputMode="decimal"
+                      value={base}
+                      onChange={(e) => setBase(e.target.value)}
+                    />
+                  </label>
+                  <p>
+                    These rates give you a private estimate. An estimate alone
+                    cannot qualify for a firm budget.
+                  </p>
+                </>
+              )}
+            </details>
           )}
           <label className={s.check}>
             <input
+              disabled={!mode}
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
@@ -219,16 +235,23 @@ export function TravelSettings({
           <FindArea country={dest.country} onPick={setArea} />
         </>
       )}
-      <p>
-        You can reply without permission. A group plan needs a route for
-        everyone. Withdraw permission for future checks by editing and
-        confirming again.
-      </p>
-
+      {area && (
+        <p>
+          Optional. If everyone adds travel, Huddle can check the trip home. You
+          can remove permission later.
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
-      <button className="cta">
-        {consent ? "Use travel settings" : "Continue without sharing"}
-      </button>
+      {area && (
+        <button className="cta" disabled={!mode || !consent}>
+          Use travel settings
+        </button>
+      )}
+      {travel && (
+        <button type="button" onClick={() => apply(null)}>
+          Remove travel permission
+        </button>
+      )}
       <button type="button" onClick={cancel}>
         Cancel
       </button>

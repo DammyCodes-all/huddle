@@ -25,7 +25,7 @@ const prompts = {
     chips: ["Flexible"],
   },
   activity: {
-    reply: "I still need an activity for your reply. What sounds fun?",
+    reply: "What activity sounds fun, or are you open to anything?",
     chips: ["No preference", "Restaurant", "Cinema"],
   },
   needs: {
@@ -156,6 +156,13 @@ export function guideReview(
     )
   ) {
     const step = nextStep(draft);
+    if (step.reply === lastQuestion && missing === "activity")
+      return {
+        ...turn,
+        draft,
+        ...step,
+        reply: "Any preference for what to do? I can keep it open.",
+      };
     if (step.reply === lastQuestion && draft.partialTime) {
       return {
         ...turn,
