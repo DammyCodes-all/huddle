@@ -26,9 +26,8 @@ import {
 } from "./conversation-art";
 import { TravelSettings } from "./travel-settings";
 import { Voice } from "./voice";
-import { ConversationForm } from "./conversation-form";
 import type { Checkpoint } from "../solCheckpoint";
-import { guideReview, missingField } from "./sol-draft";
+import { guideReview, resumeReview } from "./sol-draft";
 import "./conversation.css";
 
 export type Destination = NonNullable<Identity["destination"]>;
@@ -106,7 +105,7 @@ export function Conversation({
   transcribe,
 }: Props) {
   const previous = saved?.trip;
-  const [resume] = useState(unfinished);
+  const [resume] = useState(() => resumeReview(unfinished));
   const day = new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
     weekday: "long",
@@ -175,7 +174,6 @@ export function Conversation({
         : resume.messages
       : [{ text: first.reply }],
   );
-  const [mode, setMode] = useState<"ai" | "form">("ai");
   const [text, setText] = useState(retryText);
   const [chips, setChips] = useState(
     resume ? (resume.previous?.at(-1)?.chips ?? []) : first.chips,
@@ -193,10 +191,6 @@ export function Conversation({
     resume?.previous ?? [{ message: null, ...first }],
   );
   const summaryRef = useRef<string | undefined>(resume?.summary);
-  function resetContext() {
-    recent.current = [];
-    summaryRef.current = undefined;
-  }
   const [proposal, setProposal] =
     useState<Awaited<ReturnType<Props["converse"]>>>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -207,7 +201,6 @@ export function Conversation({
     ? clockRange(draft.time.from, draft.time.until)
     : "";
   const complete = readyForReview(draft);
-  const missing = missingField(draft);
   const checkpointMessages =
     resume &&
     retryText &&
@@ -306,26 +299,19 @@ export function Conversation({
     const measure = () => {
       const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 4;
       el.style.setProperty("--bottom-space", footer.offsetHeight + "px");
-      if (atEnd && mode === "ai") el.scrollTop = el.scrollHeight;
+      if (atEnd) el.scrollTop = el.scrollHeight;
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(footer);
     return () => observer.disconnect();
-  }, [mode, editable]);
+  }, [editable]);
   useLayoutEffect(() => {
     if (travelOpen) travelDialog.current?.showModal();
   }, [travelOpen]);
   useLayoutEffect(() => {
     const el = thread.current;
     if (!el) return;
-    if (mode === "form") {
-      const target = missing
-        ? el.querySelector('[data-field="' + missing + '"]')
-        : el.querySelector(".summary");
-      target?.scrollIntoView({ block: "start" });
-      return;
-    }
     const latest = el.querySelector(":scope > p:last-of-type");
     const top = latest
       ? el.scrollTop +
@@ -334,13 +320,13 @@ export function Conversation({
         parseFloat(getComputedStyle(el).paddingTop)
       : el.scrollHeight;
     el.scrollTo({ top, behavior: reduced() ? "instant" : "smooth" });
-  }, [messages, mode, voice, problem, proposal, complete, missing]);
+  }, [messages, voice, problem, proposal, complete]);
   useLayoutEffect(() => {
     if (input.current) {
       input.current.style.height = "auto";
       input.current.style.height = input.current.scrollHeight + "px";
     }
-  }, [text, mode, voice]);
+  }, [text, voice]);
 
   function applyDraft(next: ConversationDraft) {
     setDraft(next);
@@ -361,7 +347,7 @@ export function Conversation({
   ) {
     if (thinking || disabled || voice) return;
     const id = ++request.current;
-    if (message === null) resetContext();
+    setFailed(null);
     if (message !== null && append)
       setMessages((history) => [...history, { text: message, mine: true }]);
     if (append) setText("");
@@ -383,15 +369,16 @@ export function Conversation({
     if (!alive.current || id !== request.current) return;
     setThinking(false);
     if (!result) {
-      setMode("form");
       setFailed({ message, focus: nextFocus, draft });
-      setProblem(
-        "Sol’s AI is unavailable right now. Your draft is safe — use the simple form below, or try Sol again.",
-      );
+      setProblem("Sol couldn’t process that message. Retry or send a new one.");
       return;
     }
-    setMode("ai");
-    setFailed(null);
+    result = guideReview(
+      result,
+      message,
+      recent.current.at(-1)?.reply ?? "",
+      draft,
+    );
     if (firmChanges(result.draft).length) {
       setProposal(result);
       return;
@@ -402,7 +389,6 @@ export function Conversation({
     result: NonNullable<typeof proposal>,
     message: string | null,
   ) {
-    result = guideReview(result, message, recent.current.at(-1)?.reply ?? "");
     recent.current = [
       ...recent.current,
       { message, reply: result.reply, chips: result.chips },
@@ -415,21 +401,6 @@ export function Conversation({
     setFocus(null);
     if (document.activeElement !== input.current)
       thread.current?.focus({ preventScroll: true });
-  }
-  function startAi() {
-    if (thinking || disabled || voice) return;
-    setMode("ai");
-    setProblem("");
-    setFailed(null);
-    setFocus(null);
-  }
-  function retryAi() {
-    if (!failed || thinking || disabled || voice) return;
-    setMode("ai");
-    setProblem("");
-    if (draft !== failed.draft) {
-      void runTurn(null, "review", false);
-    } else void runTurn(failed.message, failed.focus, false);
   }
   function submit() {
     const value = text.trim();
@@ -490,13 +461,6 @@ export function Conversation({
   }
   function edit(next: Focus) {
     if (disabled || thinking || voice) return;
-    if (mode === "form") {
-      document.getElementById("simple-form")?.scrollIntoView({
-        behavior: reduced() ? "instant" : "smooth",
-        block: "start",
-      });
-      return;
-    }
     setFocus(next);
     setProblem("");
     input.current?.focus();
@@ -631,65 +595,7 @@ export function Conversation({
                 </p>
               ))}
               {resume && messages.length === resume.messages.length && (
-                <p>
-                  Your unfinished reply is here. You can keep chatting or review
-                  your answers.
-                </p>
-              )}
-              {mode === "form" && (
-                <div id="simple-form">
-                  {text.trim() && (
-                    <div className="field-group">
-                      <strong>Unsent message</strong>
-                      <p>{text}</p>
-                      <button type="button" onClick={() => setText("")}>
-                        Discard unsent message
-                      </button>
-                    </div>
-                  )}
-                  <ConversationForm
-                    dest={dest}
-                    draft={draft}
-                    details={details}
-                    disabled={disabled}
-                    skipNeeds={() =>
-                      setDraft((old) => ({ ...old, needsSkipped: true }))
-                    }
-                    setTime={(time) => setDraft((old) => ({ ...old, time }))}
-                    setBudget={(budget) =>
-                      setDraft((old) => ({ ...old, budget }))
-                    }
-                    setInterest={(interest) =>
-                      setDraft((old) => ({ ...old, interest }))
-                    }
-                    setDetail={(key, value) => {
-                      setDraft((old) => {
-                        const nextDetails = { ...old.details };
-                        if (
-                          (mutableDetails as readonly string[]).includes(key)
-                        ) {
-                          const mutable =
-                            key as (typeof mutableDetails)[number];
-                          if (value) nextDetails[mutable] = value;
-                          else delete nextDetails[mutable];
-                        }
-                        return {
-                          ...old,
-                          ...(key !== "interests"
-                            ? { needsSkipped: false }
-                            : {}),
-                          details: nextDetails,
-                        };
-                      });
-                      setDetails((old) => {
-                        const next = { ...old };
-                        if (value) next[key] = value;
-                        else delete next[key];
-                        return next;
-                      });
-                    }}
-                  />
-                </div>
+                <p>Your draft is here. Continue where you left off.</p>
               )}
               {proposal && (
                 <section role="group" aria-label="Review firm limits">
@@ -723,7 +629,7 @@ export function Conversation({
                   </button>
                 </section>
               )}
-              {!thinking && !proposal && summary}
+              {!thinking && !proposal && !failed && summary}
             </section>
             {travelOpen && (
               <dialog
@@ -744,37 +650,21 @@ export function Conversation({
               </dialog>
             )}
             <div className="controls" ref={controls}>
-              {mode === "form" && (
+              {!proposal && (
                 <>
-                  {failed ? (
+                  {failed && !text.trim() && !voice && (
                     <button
                       type="button"
                       disabled={disabled || thinking}
-                      onClick={retryAi}
+                      onClick={() =>
+                        void runTurn(failed.message, failed.focus, false)
+                      }
                     >
                       Try Sol again
                     </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={disabled || thinking}
-                      onClick={startAi}
-                    >
-                      Back to Sol
-                    </button>
                   )}
-                </>
-              )}
-              {mode === "ai" && !proposal && (
-                <>
                   {!thinking && !voice && !text.trim() && (
                     <div className="choices">
-                      {!complete &&
-                        (resume || messages.length > 1) &&
-                        choice("Review my reply", () => {
-                          setProblem("");
-                          setMode("form");
-                        })}
                       {chips
                         .filter(
                           (label) =>
@@ -822,7 +712,6 @@ export function Conversation({
                       />
                     )}
                     <Voice
-                      key={mode}
                       compact
                       onActive={setVoice}
                       transcribe={transcribe}

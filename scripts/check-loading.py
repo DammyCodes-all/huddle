@@ -202,7 +202,7 @@ with sync_playwright() as pw:
 
     # The live subscription must survive local navigation. Hold any replacement
     # query so a second boot screen fails instead of passing on fast networks.
-    hold = {"watch", "profile", "save"}
+    hold = {"watch", "profile", "save", "converse"}
     button("Room controls").tap()
     button("Back to room").tap()
     page.locator(".account").tap()
@@ -214,15 +214,16 @@ with sync_playwright() as pw:
     expect(page.locator(".account")).to_contain_text("Joey")
     button("Reply privately").tap()
     button("All day").tap()
-    page.get_by_label("Free from").fill("18:00")
-    page.get_by_label("Back by").fill("22:00")
-    button("Use times").tap()
-    page.get_by_label("Amount (NGN)").fill("10000")
-    button("Use budget").tap()
-    page.get_by_label("Activity").select_option("cinema")
-    button("Use activity").tap()
-    page.get_by_role("textbox", name="Need", exact=True).fill("Somewhere quiet")
-    button("Save need").tap()
+    release("converse", {}, 503)
+    button("Try Sol again").tap()
+    release("converse", dict(reply="What is your budget?", chips=["Flexible"],
+                             draft=dict(time=None, budget=None, interest=None, details={})))
+    page.get_by_label("Reply to Sol").fill("10k max, cinema, somewhere quiet")
+    button("Send reply").tap()
+    release("converse", dict(reply="What time are you free?", chips=["All day"],
+        draft=dict(time={"from":0,"until":1440}, budget=dict(kind="firm", amountMinor=1000000),
+                   interest="cinema", details=dict(needs=dict(text="Quiet",firm=False)))))
+    expect(button("Review my reply")).to_have_count(0)
     button("Confirm reply").tap()
     text("Saving…").wait_for()
     release("save", {})
@@ -347,20 +348,22 @@ with sync_playwright() as pw:
     page.goto(base + "/share/room" + room)
     button("Reply privately").tap()
     def sol_turn(message, reply, draft):
+        expect(button("Send reply")).to_be_disabled()
         page.get_by_label("Reply to Sol").fill(message)
         button("Send reply").tap()
         release("converse", dict(reply=reply, draft=draft, chips=["Edit needs"]))
+        page.wait_for_function("() => !document.querySelector('.thread > p:last-of-type').classList.contains('mine')")
     draft = dict(time={"from":0, "until":1440}, budget=dict(kind="firm", amountMinor=4000000),
                  interest=None, details={})
     sol_turn("All day, 40k, beach and food", "Any specific needs or deal-breakers?", draft)
-    text("Any specific needs or deal-breakers?").wait_for()
+    text("I still need an activity for your reply. What sounds fun?").wait_for()
     # Older bubbles must survive even when the model context rolls over.
     for index in range(8):
         sol_turn("Keep my budget " + str(index), "Any needs or deal-breakers?", draft)
         expect(button("Send reply")).to_be_disabled()
         page.get_by_text("Any needs or deal-breakers?", exact=True).nth(index).wait_for()
     sol_turn("none", "Here’s a summary. Please review", draft)
-    text("I still need an activity for your reply. What sounds fun?").wait_for()
+    expect(text("I still need an activity for your reply. What sounds fun?")).to_have_count(2)
     assert "save" not in held
     text("Draft saved").wait_for()
     page.evaluate("sessionStorage.clear()")
@@ -368,14 +371,8 @@ with sync_playwright() as pw:
     button("Reply privately").tap()
     text("All day, 40k, beach and food").wait_for()
     text("Keep my budget 7").wait_for()
-    button("Review my reply").tap()
-    expect(page.get_by_label("Amount (NGN)")).to_have_value("40000")
-    page.get_by_label("Activity").select_option("restaurant")
-    page.get_by_label("Other idea (optional)").fill("Beach")
-    button("Use activity").tap()
-    button("Confirm reply").wait_for()
-    button("Back to Sol").tap()
-    sol_turn("yes looks good", "Great! All set. Enjoy your outing.",
+    expect(button("Review my reply")).to_have_count(0)
+    sol_turn("Restaurant and beach", "What time are you free?",
              dict(draft, interest="restaurant", needsSkipped=True,
                   details=dict(interests=dict(text="Beach",firm=False))))
     text("Check your answers below. Tap Confirm reply to save them.").wait_for()
@@ -392,6 +389,36 @@ with sync_playwright() as pw:
     button("Edit my reply").wait_for()
     assert not page.evaluate("Object.keys(sessionStorage).some(k => k.includes(':draft:'))")
     print("Sol partial review, reload, return to chat and explicit save passed")
+
+    # A stale AI question must not hide the final preview.
+    private_drafts.clear()
+    page.reload()
+    button("Reply privately").tap()
+    blank = dict(time=None, budget=None, interest=None, details={})
+    sol_turn("I'll be free all day..", "What is your budget?", blank)
+    sol_turn("My maximum is 40 k", "What activity sounds good?",
+             dict(draft, time=None))
+    sol_turn("A park", "Any needs or deal-breakers?", dict(draft, time=None, interest="park"))
+    sol_turn("none", "What time are you free?", blank)
+    expect(button("Confirm reply")).to_be_enabled()
+    expect(button("Review my reply")).to_have_count(0)
+    assert "save" not in held
+    text("Draft saved").wait_for()
+    # Simulate a pre-fix checkpoint with the last answer missing from JSON.
+    old = private_drafts["unfinished"]
+    body = json.loads(old["body"])
+    assert body["draft"]["time"] == {"from":0,"until":1440}
+    body["draft"]["time"] = None
+    question = "What time are you free?"
+    body["messages"] += [dict(mine=True,text="All day"),dict(text=question)]
+    body["previous"].append(dict(message="All day",reply=question,chips=["All day"]))
+    old["body"] = json.dumps(body)
+    page.reload()
+    button("Reply privately").tap()
+    expect(button("Confirm reply")).to_be_enabled()
+    expect(text(question)).to_have_count(0)
+    assert "save" not in held
+    print("Sol automatic preview and recovery of stalled drafts passed")
 
     assert not errors, errors
     browser.close()

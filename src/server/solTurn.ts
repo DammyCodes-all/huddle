@@ -3,9 +3,11 @@ import { z } from "zod";
 import { models } from "./benchmark.ts";
 import {
   applyTurn,
+  modelTurn,
   conversationInput,
   emptyDraft,
   providerMessages,
+  readyForReview,
   wireDraft,
   type ConversationInput,
   type ConversationTurn,
@@ -96,15 +98,50 @@ const resultSchema = z.discriminatedUnion("status", [
   }),
 ]);
 
+const { $schema: _schema, ...parameters } = z.toJSONSchema(modelTurn, {
+  io: "input",
+  target: "draft-7",
+  unrepresentable: "any",
+});
+const updateTool = {
+  type: "function",
+  function: {
+    name: "update_reply",
+    description:
+      "Record the participant's explicit answers in their private draft. Include every new preference in changes. This never confirms or submits.",
+    parameters,
+  },
+};
 function decode(value: unknown) {
-  const text = z
+  const parsed = z
     .object({
       choices: z.array(
-        z.object({ message: z.object({ content: z.string() }) }),
+        z.object({
+          message: z.object({
+            content: z.string().nullish(),
+            tool_calls: z
+              .array(
+                z.object({
+                  function: z.object({
+                    name: z.literal("update_reply"),
+                    arguments: z.union([
+                      z.string(),
+                      z.record(z.string(), z.unknown()),
+                    ]),
+                  }),
+                }),
+              )
+              .max(1)
+              .nullish(),
+          }),
+        }),
       ),
     })
     .safeParse(value);
-  const content = text.data?.choices[0]?.message.content.trim();
+  const message = parsed.data?.choices[0]?.message;
+  const args = message?.tool_calls?.[0]?.function.arguments;
+  if (typeof args === "object") return args;
+  const content = (args ?? message?.content)?.trim();
   if (!content) return;
   let raw: unknown;
   try {
@@ -115,6 +152,29 @@ function decode(value: unknown) {
     return;
   }
   return raw;
+}
+
+// An acknowledgement can be fluent while the JSON changes are empty.
+// Give the second model a chance to extract the answer before advancing.
+function skippedAnswer(input: ConversationInput, turn: ConversationTurn) {
+  const { draft, reply } = turn;
+  if (readyForReview(draft)) return false;
+  const previous = input.previous?.at(-1)?.reply ?? "";
+  if (
+    /\b(needs|deal[ -]?breakers)\b[^.!?]*\?$/i.test(previous) &&
+    (!draft.time ||
+      !draft.budget ||
+      (!draft.interest && !draft.details.interests))
+  )
+    return true;
+  const question = reply.split(/[.!]/).at(-1) ?? "";
+  if (!question.includes("?")) return false;
+  if (/\b(needs|deal[ -]?breakers)\b/i.test(question))
+    return !draft.interest && !draft.details.interests;
+  if (/\b(activity|activities|what would you like to do)\b/i.test(question))
+    return !draft.budget;
+  if (/\b(budget|spend|how much)\b/i.test(question)) return !draft.time;
+  return false;
 }
 
 export async function converseTurn(
@@ -138,11 +198,22 @@ export async function converseTurn(
     outputSchema: resultSchema,
     execute: async (): Promise<z.infer<typeof resultSchema>> => {
       let attempts = 0;
+      let firstTurn: ConversationTurn | undefined;
       for (const model of ["llama", "oss"] as const) {
         attempts++;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
+          const useTool = model === "llama" && fullInput.mode === "message";
+          // The retry fills gaps in this turn. Show it the same validated
+          // draft its patch will be applied to, including partial answers.
+          const attemptInput = firstTurn
+            ? { ...fullInput, draft: firstTurn.draft }
+            : fullInput;
+          const messages = providerMessages(attemptInput, useTool);
+          if (firstTurn)
+            messages[0]!.content +=
+              "\nCheck changes against the latest message before asking the next question. Include every explicit answer in changes, including free-text activities in details.interests. If ambiguous, ask for clarification.";
           const response = await request(
             `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1/chat/completions`,
             {
@@ -155,7 +226,10 @@ export async function converseTurn(
               },
               body: JSON.stringify({
                 model: models[model],
-                messages: providerMessages(fullInput),
+                messages,
+                ...(useTool
+                  ? { tools: [updateTool], tool_choice: "required" }
+                  : {}),
                 max_tokens: 1024,
                 stream: false,
               }),
@@ -167,7 +241,16 @@ export async function converseTurn(
             break;
           }
           const raw = decode(await response.json().catch(() => null));
-          const turn = applyTurn(fullInput, raw);
+          const turn = applyTurn(attemptInput, raw);
+          if (
+            turn &&
+            model === "llama" &&
+            fullInput.mode === "message" &&
+            skippedAnswer(fullInput, turn)
+          ) {
+            firstTurn = turn;
+            continue;
+          }
           if (turn)
             return {
               status: "ok",
@@ -181,6 +264,8 @@ export async function converseTurn(
           clearTimeout(timer);
         }
       }
+      if (firstTurn)
+        return { status: "ok", model: "llama", attempts, ...firstTurn };
       return { status: "unavailable", attempts };
     },
   });

@@ -30,7 +30,7 @@ Choose a display name and customise an assigned avatar. Resume on the same devic
 
 ## D05 · Speak, type or tap
 
-Ask one short question at a time. Accept a voice message, a written answer or quick choices. Show an editable summary so each friend can check what Huddle understood before confirming.
+Ask one short question at a time. Accept a voice message, a written answer or quick choices. Keep retries in the AI conversation. Show an editable summary automatically when the draft is complete so each friend can check what Huddle understood before confirming.
 
 **Check** · Correct a transcript before saving and test the typed fallback.
 

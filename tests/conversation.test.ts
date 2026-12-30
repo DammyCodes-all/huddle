@@ -379,7 +379,11 @@ test("review needs time, budget, activity and an answer or skip for needs", () =
   assert.ok(readyForReview({ ...partial, details }));
 });
 
-import { guideReview, missingField } from "../src/app/sol-draft.ts";
+import {
+  guideReview,
+  missingField,
+  resumeReview,
+} from "../src/app/sol-draft.ts";
 
 test("A needs decline completes the captured reply, even if the model missed the skip", () => {
   const draft = {
@@ -420,4 +424,117 @@ test("A needs decline completes the captured reply, even if the model missed the
   assert.equal(missingField(missingActivity.draft), "activity");
   assert.equal(missingActivity.draft.needsSkipped, true);
   assert.match(missingActivity.reply, /activity/);
+});
+
+test("A repeated time question becomes a preview, including when resuming", () => {
+  const draft = {
+    ...emptyDraft(),
+    budget: { kind: "rough" as const, amountMinor: 2000000 },
+    interest: "park" as const,
+    needsSkipped: true,
+  };
+  const reply = "What time are you free?";
+  const turn = { draft: emptyDraft(), reply, chips: ["All day"] };
+  for (const message of [
+    "All day",
+    "ill be free all day..",
+    "I’m available all day",
+  ]) {
+    const next = guideReview(turn, message, reply, draft);
+    assert.deepEqual(next.draft, { ...draft, time: { from: 0, until: 1440 } });
+    assert.match(next.reply, /Confirm reply/);
+    const saved = {
+      draft,
+      previous: [{ reply, message, chips: turn.chips }],
+      messages: [{ mine: true, text: message }, { text: reply }],
+    };
+    const resumed = resumeReview(saved)!;
+    assert.deepEqual(resumed.draft, next.draft);
+    assert.equal(resumed.messages.at(-1)?.text, next.reply);
+    assert.equal(resumeReview(resumed), resumed);
+    assert.equal(
+      resumeReview({
+        ...saved,
+        messages: [...saved.messages, { mine: true, text: "Actually wait" }],
+      })?.draft.time,
+      null,
+    );
+  }
+  for (const answer of ["Not all day", "All day except lunch", "All day?"])
+    assert.equal(guideReview(turn, answer, reply, draft).draft.time, null);
+});
+
+test("Sol fills missing answers from the conversation on the last turn", () => {
+  const draft = { ...emptyDraft(), time: { from: 0, until: 1440 } };
+  const recovered = {
+    ...emptyDraft(),
+    budget: { kind: "rough" as const, amountMinor: 2200000 },
+    details: { interests: { text: "Beach and food", firm: false } },
+  };
+  const result = guideReview(
+    { draft: recovered, reply: "What time are you free?", chips: ["All day"] },
+    "none",
+    "Any needs or deal-breakers?",
+    draft,
+  );
+  assert.ok(readyForReview(result.draft));
+  assert.match(result.reply, /Confirm reply/);
+  assert.deepEqual(result.draft.time, draft.time);
+  const clear = guideReview(
+    { draft: recovered, reply: "What time are you free?", chips: ["All day"] },
+    "Forget my availability",
+    "Any needs?",
+    draft,
+  );
+  assert.equal(clear.draft.time, null);
+});
+
+test("an early AI invitation cannot skip needs, and any last answer can unlock review", () => {
+  const draft = {
+    ...emptyDraft(),
+    time: { from: 720, until: 1020 },
+    budget: { kind: "rough" as const, amountMinor: 2600000 },
+  };
+  const ideas = {
+    interest: "cafe" as const,
+    details: { interests: { text: "Hiking", firm: false } },
+  };
+  const early = guideReview(
+    {
+      draft: { ...draft, ...ideas },
+      reply: "Sounds fun. Let's confirm the details.",
+      chips: ["Review"],
+    },
+    "Hiking, maybe a cafe",
+    "What activity?",
+    draft,
+  );
+  assert.match(early.reply, /needs/);
+  assert.equal(readyForReview(early.draft), false);
+  const needs = guideReview(
+    {
+      draft: {
+        ...early.draft,
+        details: {
+          ...ideas.details,
+          accessibility: { text: "Step-free access", firm: true },
+        },
+      },
+      reply: "What is your budget?",
+      chips: ["Flexible"],
+    },
+    "Step-free access",
+    early.reply,
+    early.draft,
+  );
+  assert.ok(readyForReview(needs.draft));
+  assert.match(needs.reply, /Confirm reply/);
+  assert.deepEqual(needs.draft.details.interests, ideas.details.interests);
+  const budgetLast = guideReview(
+    { ...needs, reply: "When are you free?" },
+    "About 26k",
+    "What budget?",
+    { ...needs.draft, budget: null },
+  );
+  assert.match(budgetLast.reply, /Confirm reply/);
 });

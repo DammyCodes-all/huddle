@@ -626,3 +626,135 @@ test("room creation prepares one public-context greeting for host and guest", as
     );
   }
 });
+
+test("Sol retries an activity acknowledgement missing its structured answer", async () => {
+  let calls = 0;
+  const draft = {
+    ...emptyDraft(),
+    time: { from: 0, until: 1440 },
+    budget: { kind: "rough" as const, amountMinor: 2000000 },
+  };
+  const result = await converseTurn(
+    input({ draft, focus: null, message: "A picnic by the lake" }),
+    env,
+    async (_, options) => {
+      calls++;
+      if (calls === 2) assert.match(String(options?.body), /Check changes/);
+      return respond({
+        reply: "Any needs or deal-breakers?",
+        chips: ["None"],
+        changes:
+          calls === 1
+            ? {}
+            : { details: { interests: { text: "Picnic", firm: false } } },
+      });
+    },
+  );
+  assert.equal(calls, 2);
+  assert.equal(result.status, "ok");
+  if (result.status === "ok")
+    assert.equal(result.draft.details.interests?.text, "Picnic");
+});
+
+test("update_reply captures several answers while preserving earlier private limits", async () => {
+  const draft = {
+    ...emptyDraft(),
+    budget: { kind: "firm" as const, amountMinor: 2000000 },
+    details: { dietary: { firm: true, text: "No nuts" } },
+  };
+  const result = await converseTurn(
+    input({
+      draft,
+      message: "I'm free all day for a gallery visit. I also need a ramp.",
+    }),
+    env,
+    async (_, options) => {
+      const body = JSON.parse(String(options?.body));
+      assert.equal(body.tools.length, 1);
+      assert.equal(body.tools[0].function.name, "update_reply");
+      assert.ok(body.tools[0].function.parameters.properties.changes);
+      const args = {
+        reply: "Check your reply.",
+        chips: ["Edit time"],
+        changes: {
+          time: { from: "00:00", until: "24:00" },
+          details: {
+            interests: { text: "Gallery", firm: false },
+            accessibility: { text: "Ramp", firm: true },
+          },
+        },
+      };
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  function: {
+                    name: "update_reply",
+                    arguments: JSON.stringify(args),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(result.status, "ok");
+  if (result.status === "ok") {
+    assert.deepEqual(result.draft.time, { from: 0, until: 1440 });
+    assert.deepEqual(result.draft.budget, draft.budget);
+    assert.deepEqual(result.draft.details.dietary, draft.details.dietary);
+    assert.equal(result.draft.details.interests?.text, "Gallery");
+    assert.equal(result.draft.details.accessibility?.firm, true);
+  }
+});
+
+test("a repair preserves the first model's activity and firm need while filling the budget", async () => {
+  let calls = 0;
+  const result = await converseTurn(
+    input({
+      focus: null,
+      draft: { ...emptyDraft(), time: { from: 720, until: 1020 } },
+      message: "A museum with step-free access, 20k max.",
+    }),
+    env,
+    async (_, options) => {
+      calls++;
+      if (calls === 2) {
+        const sent = JSON.parse(
+          JSON.parse(String(options?.body)).messages[1].content,
+        );
+        assert.equal(sent.draft.interest, "museum");
+        assert.equal(sent.draft.details.accessibility.firm, true);
+      }
+      return respond({
+        reply:
+          calls === 1 ? "What activity sounds good?" : "Check your answers.",
+        chips: ["Edit time"],
+        changes:
+          calls === 1
+            ? {
+                interest: "museum",
+                details: {
+                  accessibility: { text: "Step-free access", firm: true },
+                },
+              }
+            : { budget: { kind: "firm", amount: 20000 } },
+      });
+    },
+  );
+  assert.equal(calls, 2);
+  assert.equal(result.status, "ok");
+  if (result.status === "ok") {
+    assert.equal(result.draft.interest, "museum");
+    assert.equal(result.draft.details.accessibility?.firm, true);
+    assert.deepEqual(result.draft.budget, {
+      kind: "firm",
+      amountMinor: 2000000,
+    });
+  }
+});
