@@ -4,6 +4,7 @@ import { Frame } from "../check-in";
 import { useEffect, useState } from "react";
 
 export default function Recover() {
+  const [opening, setOpening] = useState(false);
   const [ready, setReady] = useState(false);
   const [link, setLink] = useState<{ roomId: string; token: string }>();
   const [status, setStatus] = useState(
@@ -46,6 +47,7 @@ export default function Recover() {
         return;
       }
       if (result.ok) {
+        setOpening(true);
         location.replace("/#room=" + link.roomId);
         return;
       }
@@ -62,6 +64,7 @@ export default function Recover() {
       setPending(false);
     }
   }
+  if (opening) return <Opening />;
   if (!ready) return <Opening label="Checking your link…" />;
   return (
     <Frame page={link ? "transfer" : "expired"}>

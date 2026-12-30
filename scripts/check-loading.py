@@ -125,22 +125,24 @@ with sync_playwright() as pw:
     # Observe painted frames, including those before hydration. A returning
     # guest must never pass through Welcome or the extra check-in card.
     page.add_init_script("""
-        window.roomFrames = [];
-        function sample() {
-            const body = document.body;
-            if (body && location.hash.startsWith('#room=')) {
-                const copy = body.innerText.trim();
-                const main = document.querySelector('main');
-                const frame = copy.startsWith('Opening your room…') && main &&
-                    getComputedStyle(main).display === 'grid' ? 'opening' :
-                    document.querySelector('.waiting.decision-room') ? 'room' :
-                    copy.slice(0, 50);
-                if ((copy || roomFrames.length) && roomFrames.at(-1) !== frame)
-                    roomFrames.push(frame);
+        if (location.pathname === "/share/room" && location.hash.startsWith("#room=")) {
+            window.roomFrames = [];
+            function sample() {
+                const body = document.body;
+                if (body && location.hash.startsWith('#room=')) {
+                    const copy = body.innerText.trim();
+                    const main = document.querySelector('main');
+                    const frame = copy.startsWith('Opening your room…') && main &&
+                        getComputedStyle(main).display === 'grid' ? 'opening' :
+                        document.querySelector('.waiting.decision-room') ? 'room' :
+                        copy.slice(0, 50);
+                    if ((copy || roomFrames.length) && roomFrames.at(-1) !== frame)
+                        roomFrames.push(frame);
+                }
+                if (!roomFrames.includes("room") && roomFrames.length < 12) requestAnimationFrame(sample);
             }
             requestAnimationFrame(sample);
         }
-        requestAnimationFrame(sample);
     """)
     role = "guest"
     for width in [390, 1280]:
@@ -163,6 +165,99 @@ with sync_playwright() as pw:
     button("Join the new round").wait_for()
     stage = "collecting"
     print("Guest refresh went directly to the room, expired session stayed styled")
+
+    # Wait for a real room snapshot before showing the invitation.
+    role, hold = "host", {"cities", "create", "resume"}
+    page.set_viewport_size(dict(width=390, height=844))
+    page.goto(base + "/")
+    button("Plan something for us").tap()
+    page.get_by_label("Your name").fill("Jo")
+    page.locator("[name=title]").fill("Gallery Saturday")
+    page.get_by_label("Country").fill("NG")
+    page.get_by_label("Outing city").fill("Lagos")
+    button("Search locations").tap()
+    release("cities", dict(status="ok", value=[
+        {k: v for k, v in city.items() if k not in ["stops", "day"]}]))
+    page.get_by_role("button", name="Outing date").tap()
+    page.locator("dialog [data-day] button:enabled").first.tap()
+    button("Preview room").tap()
+    button("Create room").tap()
+    text("Creating room…").wait_for()
+    release("create", dict(roomId=room[6:], invite="c"*64))
+    text("Opening your room…").wait_for()
+    release("resume", dict(name="Jo", round=1, role=role, phase=stage,
+                           destination=city, answer=None))
+    button("Go to room").wait_for()
+    expect(text("Connecting to Huddle…")).to_be_hidden()
+    hold = {"watch"}
+    button("Go to room").tap()
+    button("Room controls").wait_for()
+    print("Room creation, invitation and entry passed")
+
+    # The live subscription must survive local navigation. Hold any replacement
+    # query so a second boot screen fails instead of passing on fast networks.
+    hold = {"watch", "profile", "save"}
+    button("Room controls").tap()
+    button("Back to room").tap()
+    page.locator(".account").tap()
+    button("Edit my profile").tap()
+    page.get_by_label("Your name").fill("Joey")
+    button("Save changes").tap()
+    text("Saving profile…").wait_for()
+    release("profile", {})
+    expect(page.locator(".account")).to_contain_text("Joey")
+    button("Reply privately").tap()
+    button("All day").tap()
+    page.get_by_label("Free from").fill("18:00")
+    page.get_by_label("Back by").fill("22:00")
+    button("Use times").tap()
+    page.get_by_label("Amount (NGN)").fill("10000")
+    button("Use budget").tap()
+    page.get_by_label("Activity").select_option("cinema")
+    button("Use activity").tap()
+    page.get_by_role("textbox", name="Need", exact=True).fill("Somewhere quiet")
+    button("Save need").tap()
+    button("Confirm reply").tap()
+    text("Saving…").wait_for()
+    release("save", {})
+    button("Edit my reply").wait_for()
+    print("Host controls, profile and private reply retained the live room")
+
+    role, hold = "guest", {"connect", "join"}
+    page.reload()  # Visit the invitation from a new guest session.
+    release("connect", {}, 403)
+    page.get_by_label("Your name").fill("Jo")
+    button("Join room").tap()
+    text("Joining the room…").wait_for()
+    hold = {"resume"}
+    release("join", {})
+    text("Opening your room…").wait_for()
+    release("resume", dict(name="Jo", round=1, role=role, phase=stage,
+                           destination=city, answer=None))
+    button("Go to room").wait_for()
+    hold = {"watch"}
+    button("Go to room").tap()
+    button("Explore places").wait_for()
+    print("First join still checks in once and keeps its subscription")
+
+    hold = {"recover"}
+    page.goto(base + "/recover#" + room[6:] + "." + "d"*64)
+    button("Move my place here").tap()
+    text("Moving…").wait_for()
+    release("recover", {})
+    button("Explore places").wait_for()
+    hold = {"connect", "requestEntry", "claimEntry"}
+    page.goto(base + "/share/invite" + room)
+    release("connect", {}, 403)
+    page.get_by_label("Your name").fill("Lee")
+    button("Request to join").tap()
+    release("requestEntry", dict(code="1234"))
+    button("Check access").tap()
+    text("Checking access…").wait_for()
+    hold.clear()
+    release("claimEntry", True)
+    button("Explore places").wait_for()
+    print("Session transfer and approved entry reached the room directly")
 
     for width in [390, 1280]:
         page.set_viewport_size(dict(width=width, height=844))
@@ -210,7 +305,11 @@ with sync_playwright() as pw:
     expect(button("Submit vote")).to_be_disabled()
     release("respond", {}, 503)
     expect(button("Submit vote")).to_be_enabled()
-    print("Vote pending and failure passed")
+    button("Submit vote").tap()
+    release("respond", {})
+    button("Wait in room").wait_for()
+    expect(button("Submit vote")).to_have_count(0)
+    print("Vote pending, retry and success before the live update passed")
 
     stage, hold = "confirmed", {"myPlan", "rsvp"}
     page.goto(base + "/share/plan" + room)

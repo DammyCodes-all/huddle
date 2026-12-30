@@ -1,4 +1,4 @@
-import { Progress } from "./progress";
+import { Opening, Progress } from "./progress";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { VenueMap } from "./venue-map";
 import type { Identity } from "./room";
@@ -65,6 +65,8 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
     [code, setCode] = useState(""),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
+  if (opening) return <Opening />;
   async function submit() {
     if (busy) return;
     setBusy(true);
@@ -74,8 +76,10 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
         setCode(
           (await send<{ code: string }>("requestEntry", { roomId, name })).code,
         );
-      else if (await send("claimEntry", { roomId })) location.reload();
-      else fail("Waiting for the host. Check again in a moment.");
+      else if (await send("claimEntry", { roomId })) {
+        setOpening(true);
+        location.reload();
+      } else fail("Waiting for the host. Check again in a moment.");
     } catch {
       fail(
         "Couldn’t open the plan. Check with the host or use your private recovery link.",
