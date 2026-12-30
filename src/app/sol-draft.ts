@@ -1,3 +1,4 @@
+import { clock } from "../time.ts";
 import type { Checkpoint } from "../solCheckpoint.ts";
 import {
   readyForReview,
@@ -43,6 +44,24 @@ const topics = {
 
 function nextStep(draft: ConversationDraft) {
   const missing = missingField(draft);
+  const partial = draft.partialTime;
+  if (missing === "time" && partial) {
+    if (partial.from !== undefined) {
+      const start = partial.from;
+      return {
+        reply: `You can head out at ${clock(start)}. What time do you need to be back home?`,
+        chips: [960, 1080, 1200, 1320]
+          .filter((t) => t > start)
+          .slice(0, 3)
+          .map(clock),
+      };
+    }
+    const end = partial.until!;
+    return {
+      reply: `Home by ${clock(end)}. What’s the earliest you can head out?`,
+      chips: [480, 600, 720].filter((t) => t < end).map(clock),
+    };
+  }
   return missing
     ? prompts[missing]
     : {
@@ -86,6 +105,7 @@ export function guideReview(
   if (
     before.time &&
     !draft.time &&
+    !draft.partialTime &&
     (addedBudget || addedActivity) &&
     !/\b(time|hours?|availability|free|available|day|change|clear|forget|remove|reset|start over|scratch|cancel|instead|unsure)\b|\d\s*(?:am|pm)\b/i.test(
       answer,
@@ -96,12 +116,14 @@ export function guideReview(
   if (time || decline) {
     // Preserve captured fields while accepting missing answers Sol recovered.
     draft = {
+      ...draft,
       time: time ?? before.time ?? draft.time,
       budget: before.budget ?? draft.budget,
       interest: before.interest ?? draft.interest,
       details: { ...draft.details, ...before.details },
       needsSkipped: decline || before.needsSkipped || draft.needsSkipped,
     };
+    if (draft.time) delete draft.partialTime;
   }
   const missing = missingField(draft);
   // Sol extracts the answers. The app owns the transition, even when
@@ -111,6 +133,7 @@ export function guideReview(
   const offTopic =
     missing && (!question.includes("?") || !topics[missing].test(question));
   if (
+    draft.partialTime ||
     (advanced && offTopic) ||
     decline ||
     (time &&
@@ -142,6 +165,7 @@ export function resumeReview(saved?: Checkpoint): Checkpoint | undefined {
   const time = explicitTime(last.message.trim());
   if (!time) return saved;
   const draft = { ...saved.draft, time };
+  delete draft.partialTime;
   const step = nextStep(draft);
   return {
     ...saved,

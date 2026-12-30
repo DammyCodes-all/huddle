@@ -158,7 +158,7 @@ function decode(value: unknown) {
 // Give the second model a chance to extract the answer before advancing.
 function skippedAnswer(input: ConversationInput, turn: ConversationTurn) {
   const { draft, reply } = turn;
-  if (readyForReview(draft)) return false;
+  if (readyForReview(draft) || draft.partialTime) return false;
   const previous = input.previous?.at(-1)?.reply ?? "";
   if (
     /\b(needs|deal[ -]?breakers)\b[^.!?]*\?$/i.test(previous) &&

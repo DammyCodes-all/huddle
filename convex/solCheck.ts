@@ -15,6 +15,9 @@ import { transcribe, validClip, voiceEnabled } from "../src/server/voice.ts";
 
 const detail = v.object({ text: v.string(), firm: v.boolean() });
 const draft = v.object({
+  partialTime: v.optional(
+    v.object({ from: v.optional(v.number()), until: v.optional(v.number()) }),
+  ),
   time: v.union(v.null(), v.object({ from: v.number(), until: v.number() })),
   budget: v.union(
     v.null(),
