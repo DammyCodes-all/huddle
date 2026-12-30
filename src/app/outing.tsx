@@ -115,14 +115,6 @@ export function FindArea({
         {busy ? <Progress>Searching…</Progress> : "Search locations"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {!country && (
-        <small>
-          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-            Open-Meteo
-          </a>{" "}
-          · GeoNames
-        </small>
-      )}
     </>
   );
 }
