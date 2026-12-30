@@ -611,7 +611,19 @@ export const save = mutation({
         .withIndex("by_room", (q) => q.eq("roomId", room._id))
         .unique();
       if (run) {
-        await ctx.db.patch(run._id, { state: "cancelled", costs: undefined });
+        await ctx.db.patch(run._id, {
+          state: "cancelled",
+          costs: undefined,
+          ...(run.state === "pending" && !run.diagnostic
+            ? {
+                diagnostic: {
+                  reason: "cancelled" as const,
+                  detail: "stale_revision" as const,
+                  options: 0,
+                },
+              }
+            : {}),
+        });
         await scheduleProgress(ctx, room);
       }
     }

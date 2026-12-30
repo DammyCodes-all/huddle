@@ -46,7 +46,19 @@ async function reset(ctx: MutationCtx, room: Doc<"rooms">, d: Decision | null) {
     .withIndex("by_room", (q) => q.eq("roomId", room._id))
     .unique();
   if (search)
-    await ctx.db.patch(search._id, { state: "cancelled", costs: undefined });
+    await ctx.db.patch(search._id, {
+      state: "cancelled",
+      costs: undefined,
+      ...(search.state === "pending" && !search.diagnostic
+        ? {
+            diagnostic: {
+              reason: "cancelled" as const,
+              detail: "stale_revision" as const,
+              options: 0,
+            },
+          }
+        : {}),
+    });
   const next = {
     round: room.round + 1,
     phase: "collecting" as const,

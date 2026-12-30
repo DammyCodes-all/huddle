@@ -23,6 +23,13 @@ import {
 import { siteReader } from "./venueSite.ts";
 import { minorUnits } from "../money.ts";
 import { meteredEstimate, routing, roundTrip } from "./travel.ts";
+import {
+  providerDetail,
+  recordFailure,
+  recordFound,
+  type DiagnosticDetail,
+  type PlanDiagnostic,
+} from "./diagnostic.ts";
 import type { Doc } from "../../convex/_generated/dataModel.js";
 
 type Destination = NonNullable<Doc<"rooms">["destination"]>;
@@ -129,6 +136,7 @@ export async function inspectListing(
   request: typeof fetch,
   checkSite: ReturnType<typeof siteReader>,
   missingHours?: (url: string, about?: string) => void,
+  diagnostic?: PlanDiagnostic,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
   const url = new URL("https://api.geoapify.com/v2/place-details");
@@ -138,8 +146,17 @@ export async function inspectListing(
     apiKey: key,
   }).toString();
   const res = await read(url, request, details);
-  if (res.status !== "ok")
-    return res.status === "invalid" || res.status === "empty" ? null : "stop";
+  if (res.status !== "ok") {
+    if (res.status === "invalid" || res.status === "empty") return null;
+    recordFailure(
+      diagnostic,
+      "provider",
+      providerDetail(res.status),
+      "details",
+      "geoapify",
+    );
+    return "stop";
+  }
   // Geoapify can re-encode place IDs in details. Require a single
   // matching public venue at the same location before using its tags.
   const props = res.value.features[0]?.properties;
@@ -326,17 +343,21 @@ function matchProposal(
   const end = Math.min(item.hours[1], idea.hours[1]);
   return end - start >= 60 ? { ...item, hours: [start, end] } : null;
 }
-function canSchedule(input: Input, items: Listing[]) {
-  if (!items.every((x) => supportsAccess(input, x))) return false;
+type ScreenResult = "ok" | "access" | "budget" | "schedule";
+function screen(input: Input, items: Listing[]): ScreenResult {
+  if (!items.every((x) => supportsAccess(input, x))) return "access";
   const fit = costFit(input, items);
-  if (fit === "overBudget" || fit === "unverified") return false;
+  if (fit === "overBudget" || fit === "unverified") return "budget";
   let t = Math.max(...input.answers.map((a) => a.trip!.from));
   const end = Math.min(...input.answers.map((a) => a.trip!.until));
   for (const x of items) {
     t = Math.ceil(Math.max(t, x.hours[0]) / 15) * 15 + 60;
-    if (t > Math.min(end, x.hours[1])) return false;
+    if (t > Math.min(end, x.hours[1])) return "schedule";
   }
-  return true;
+  return "ok";
+}
+function canSchedule(input: Input, items: Listing[]) {
+  return screen(input, items) === "ok";
 }
 // Optimistic ordering only. Actual travel and fairness stay in evaluateListings.
 function comparePool(input: Input, pool: Listing[]) {
@@ -375,25 +396,91 @@ export async function discover(
   current: () => Promise<boolean>,
   request: typeof fetch = fetch,
   costs?: Cost[][],
+  diagnostic?: PlanDiagnostic,
 ) {
-  const place = location.parse(input.destination);
+  const place = location.safeParse(input.destination).data;
   const key = env.GEOAPIFY_API_KEY;
-  if (
-    !place ||
-    !key ||
-    place.currency !== input.destination.currency ||
-    place.digits !== input.destination.digits ||
-    input.destination.day < localDay(place.zone, Date.now())
-  )
+  if (!place) {
+    recordFailure(
+      diagnostic,
+      "invalid_input",
+      "destination_invalid",
+      "preflight",
+    );
     return [];
+  }
+  if (!key) {
+    recordFailure(
+      diagnostic,
+      "configuration",
+      "missing_geoapify_key",
+      "preflight",
+    );
+    return [];
+  }
+  if (
+    place.currency !== input.destination.currency ||
+    place.digits !== input.destination.digits
+  ) {
+    recordFailure(
+      diagnostic,
+      "invalid_input",
+      "currency_mismatch",
+      "preflight",
+    );
+    return [];
+  }
+  if (input.destination.day < localDay(place.zone, Date.now())) {
+    recordFailure(diagnostic, "invalid_input", "past_date", "preflight");
+    return [];
+  }
+  if (input.answers.length < 2 || input.answers.length > 12) {
+    recordFailure(
+      diagnostic,
+      "invalid_input",
+      "participant_count",
+      "preflight",
+    );
+    return [];
+  }
+  try {
+    if (elapsed(input.destination.day, place.zone, 1440) !== 1440) {
+      recordFailure(diagnostic, "invalid_input", "clock_change", "preflight");
+      return [];
+    }
+  } catch {
+    recordFailure(diagnostic, "invalid_input", "clock_change", "preflight");
+    return [];
+  }
   const votes = new Map<Category, number>();
   for (const { trip, details } of input.answers) {
-    if (
-      !trip?.travel?.consent ||
-      trip.currency !== place.currency ||
-      Object.values(details ?? {}).some((item) => item?.firm)
-    )
+    if (!trip?.travel?.consent) {
+      recordFailure(
+        diagnostic,
+        "consent",
+        "missing_travel_consent",
+        "preflight",
+      );
       return [];
+    }
+    if (trip.currency !== place.currency) {
+      recordFailure(
+        diagnostic,
+        "invalid_input",
+        "currency_mismatch",
+        "preflight",
+      );
+      return [];
+    }
+    if (Object.values(details ?? {}).some((item) => item?.firm)) {
+      recordFailure(
+        diagnostic,
+        "firm_need",
+        "firm_need_unverified",
+        "preflight",
+      );
+      return [];
+    }
     if (trip.interest !== "any")
       votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
@@ -433,6 +520,10 @@ export async function discover(
   const examined = new Set<string>();
   const found = new Map<string, Listing>();
   const eligible: Listing[] = [];
+  const screened = { access: 0, budget: 0, schedule: 0, proposal: 0 };
+  const bump = (key: "searches" | "details" | "leads" | "rejected", by = 1) => {
+    if (diagnostic) diagnostic[key] = (diagnostic[key] ?? 0) + by;
+  };
   let comparison: ReturnType<typeof comparePool> | undefined;
   let submitted: Suggestion[] | undefined;
   const primary = idea ? groups : groups.slice(0, Math.max(2, requested));
@@ -442,9 +533,18 @@ export async function discover(
     if (searchesLeft < 6) await pause();
     if (!(await current())) {
       stopped = true;
+      recordFailure(
+        diagnostic,
+        "cancelled",
+        "stale_revision",
+        "places",
+        undefined,
+        true,
+      );
       return;
     }
     searchesLeft--;
+    bump("searches");
     if (mode === "wide") g.widened = true;
     if (mode === "page") g.paged = true;
     const hits = await places(
@@ -457,6 +557,13 @@ export async function discover(
     );
     if (hits.status !== "ok" && hits.status !== "empty") {
       stopped = true;
+      recordFailure(
+        diagnostic,
+        "provider",
+        providerDetail(hits.status),
+        "places",
+        "geoapify",
+      );
       return;
     }
     const items = hits.status === "ok" ? hits.value : [];
@@ -469,6 +576,7 @@ export async function discover(
         !examined.has(h.source),
     );
     g.added = fresh.length;
+    bump("leads", fresh.length);
     // Sample across page two instead of spending every lookup on adjacent hits.
     if (mode === "page") {
       const n = Math.min(detailsLeft, fresh.length);
@@ -491,9 +599,18 @@ export async function discover(
       examined.add(hit.source);
       count--;
       detailsLeft--;
+      bump("details");
       await pause();
       if (!(await current())) {
         stopped = true;
+        recordFailure(
+          diagnostic,
+          "cancelled",
+          "stale_revision",
+          "details",
+          undefined,
+          true,
+        );
         return;
       }
       const item = await inspectListing(
@@ -503,19 +620,41 @@ export async function discover(
         key!,
         request,
         checkSite,
+        undefined,
+        diagnostic,
       );
       if (item === "stop") {
+        if (diagnostic && !diagnostic.reason)
+          recordFailure(
+            diagnostic,
+            "provider",
+            "unavailable",
+            "details",
+            "geoapify",
+          );
         stopped = true;
         return;
       }
       if (!item || found.has(item.url)) {
         g.rejected++;
+        bump("rejected");
         continue;
       }
       found.set(item.url, item);
       const candidate = matchProposal(item, idea);
-      if (!candidate || !canSchedule(input, [candidate])) continue;
+      if (!candidate) {
+        screened.proposal++;
+        bump("rejected");
+        continue;
+      }
+      const fit = screen(input, [candidate]);
+      if (fit !== "ok") {
+        screened[fit]++;
+        bump("rejected");
+        continue;
+      }
       eligible.push(candidate);
+      if (diagnostic) diagnostic.candidates = eligible.length;
       if (comparison) comparison = comparePool(input, eligible);
       if (first && primary.length > 1) break;
     }
@@ -566,8 +705,66 @@ export async function discover(
       },
     },
   });
+  const finish = (result: Suggestion[]) => {
+    if (result.length) recordFound(diagnostic, result.length);
+    else if (diagnostic && !diagnostic.reason)
+      recordFailure(diagnostic, "no_feasible_plan", "unclassified", "ranking");
+    else if (diagnostic) diagnostic.options = 0;
+    return result;
+  };
   const finalize = async () => {
-    if (stopped || !(await current())) return [];
+    if (stopped || !(await current())) {
+      if (diagnostic && !diagnostic.reason)
+        recordFailure(
+          diagnostic,
+          stopped ? "provider" : "cancelled",
+          stopped ? "unavailable" : "stale_revision",
+          stopped ? "details" : "preflight",
+        );
+      return [];
+    }
+    if (diagnostic) diagnostic.candidates = eligible.length;
+    if (diagnostic && !eligible.length && !diagnostic.reason) {
+      if (!found.size) {
+        recordFailure(
+          diagnostic,
+          "no_candidates",
+          diagnostic.leads ? "no_eligible_venues" : "no_venues",
+          diagnostic.leads ? "details" : "places",
+        );
+      } else {
+        const pick = (
+          Object.entries(screened) as [keyof typeof screened, number][]
+        )
+          .sort((a, b) => b[1] - a[1])
+          .find(([, count]) => count > 0)?.[0];
+        if (pick === "proposal")
+          recordFailure(
+            diagnostic,
+            "no_candidates",
+            "proposal_mismatch",
+            "filter",
+          );
+        else if (pick === "access")
+          recordFailure(
+            diagnostic,
+            "no_feasible_plan",
+            "access_requirements",
+            "filter",
+          );
+        else if (pick === "budget")
+          recordFailure(diagnostic, "no_feasible_plan", "budget", "filter");
+        else if (pick === "schedule")
+          recordFailure(diagnostic, "no_feasible_plan", "schedule", "filter");
+        else
+          recordFailure(
+            diagnostic,
+            "no_feasible_plan",
+            "unclassified",
+            "filter",
+          );
+      }
+    }
     const { best } = comparison ?? comparePool(input, eligible);
     const pool = [...best, ...eligible.filter((x) => !best.includes(x))];
     return evaluateListings(
@@ -577,6 +774,7 @@ export async function discover(
       routing(env, request),
       Date.now(),
       costs,
+      diagnostic,
     );
   };
   async function apply({ move, group: index }: Choice) {
@@ -622,7 +820,7 @@ export async function discover(
     detailsLeft &&
     !enough()
   ) {
-    await researchAgent(
+    const report = await researchAgent(
       {
         current: async () =>
           !stopped && submitted === undefined && (await current()),
@@ -632,8 +830,25 @@ export async function discover(
       env,
       request,
     );
+    if (diagnostic) diagnostic.research = report.reason;
+  } else if (diagnostic) {
+    if (env.HUDDLE_RESEARCH_AGENT !== "on") diagnostic.research = "off";
+    else if (!stopped && enough()) diagnostic.research = "covered";
   }
-  if (submitted !== undefined) return (await current()) ? submitted : [];
+  if (submitted !== undefined) {
+    if (!(await current())) {
+      recordFailure(
+        diagnostic,
+        "cancelled",
+        "stale_revision",
+        "preflight",
+        undefined,
+        true,
+      );
+      return [];
+    }
+    return finish(submitted);
+  }
   // Same budgets and queues for rules, failed calls and partial research.
   for (const [group, g] of groups.entries()) {
     if (stopped || !detailsLeft || enough()) break;
@@ -644,7 +859,7 @@ export async function discover(
     if (!enough() && !g.widened) await apply({ move: "searchWider", group });
     if (!enough()) await inspect(g, detailsLeft);
   }
-  return finalize();
+  return finish(await finalize());
 }
 
 export async function evaluateListings(
@@ -654,26 +869,49 @@ export async function evaluateListings(
   providers: Parameters<typeof roundTrip>[3],
   now = Date.now(),
   costs?: Cost[][],
+  diagnostic?: PlanDiagnostic,
 ) {
+  const fail = (
+    reason: Parameters<typeof recordFailure>[1],
+    detail: DiagnosticDetail,
+    stage?: Parameters<typeof recordFailure>[3],
+    provider?: Parameters<typeof recordFailure>[4],
+  ) => recordFailure(diagnostic, reason, detail, stage, provider, true);
+  const result = (items: Suggestion[]) => {
+    if (items.length) recordFound(diagnostic, items.length);
+    else if (diagnostic && !diagnostic.reason)
+      recordFailure(diagnostic, "no_feasible_plan", "final_checks", "ranking");
+    return items;
+  };
   const { destination: place, revision, answers } = input;
   const { day, currency, zone } = place;
-  const checked = location.parse(place);
-  if (
-    !checked ||
-    checked.currency !== currency ||
-    checked.digits !== place.digits ||
-    answers.length < 2 ||
-    answers.length > 12
-  )
-    return [];
+  const checked = location.safeParse(place).data;
+  if (!checked) {
+    fail("invalid_input", "destination_invalid", "preflight");
+    return result([]);
+  }
+  if (checked.currency !== currency || checked.digits !== place.digits) {
+    fail("invalid_input", "currency_mismatch", "preflight");
+    return result([]);
+  }
+  if (answers.length < 2 || answers.length > 12) {
+    fail("invalid_input", "participant_count", "preflight");
+    return result([]);
+  }
   const room: Group = { place, day, revision, members: {} };
   for (const [i, { trip, details }] of answers.entries()) {
-    if (
-      !trip?.travel?.consent ||
-      trip.currency !== currency ||
-      Object.values(details ?? {}).some((x) => x?.firm)
-    )
-      return [];
+    if (!trip?.travel?.consent) {
+      fail("consent", "missing_travel_consent", "preflight");
+      return result([]);
+    }
+    if (trip.currency !== currency) {
+      fail("invalid_input", "currency_mismatch", "preflight");
+      return result([]);
+    }
+    if (Object.values(details ?? {}).some((x) => x?.firm)) {
+      fail("firm_need", "firm_need_unverified", "preflight");
+      return result([]);
+    }
     room.members["m" + i] = {
       from: trip.from,
       until: trip.until,
@@ -717,7 +955,19 @@ export async function evaluateListings(
   const today = localDay(zone, now);
   // Same-day runs must leave time to depart after publication. Reject local
   // clock changes until the UI can disambiguate them.
-  if (day < today || elapsed(day, zone, 1440) !== 1440) return [];
+  try {
+    if (day < today) {
+      fail("invalid_input", "past_date", "preflight");
+      return result([]);
+    }
+    if (elapsed(day, zone, 1440) !== 1440) {
+      fail("invalid_input", "clock_change", "preflight");
+      return result([]);
+    }
+  } catch {
+    fail("invalid_input", "clock_change", "preflight");
+    return result([]);
+  }
   const instant =
     Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone);
   const localNow = day === today ? instant.hour * 60 + instant.minute + 15 : 0;
@@ -742,17 +992,41 @@ export async function evaluateListings(
     bounded(providers[1]),
   ];
   const idea = parseProposal(input.proposal);
-  const pool = listings
-    .map((item) => matchProposal(item, idea))
-    .filter((item) => item !== null)
-    .filter(
-      (item) =>
-        supportsAccess(input, item) &&
-        item.checked <= now &&
-        now - item.checked <= 15 * 60000,
-    )
-    .slice(0, 3);
+  const pool: Listing[] = [];
+  let proposalMiss = 0,
+    accessMiss = 0,
+    staleMiss = 0;
+  for (const item of listings) {
+    const matched = matchProposal(item, idea);
+    if (!matched) {
+      proposalMiss++;
+      continue;
+    }
+    if (!supportsAccess(input, matched)) {
+      accessMiss++;
+      continue;
+    }
+    if (!(matched.checked <= now && now - matched.checked <= 15 * 60000)) {
+      staleMiss++;
+      continue;
+    }
+    if (pool.length < 3) pool.push(matched);
+  }
+  if (!pool.length) {
+    if (!listings.length) fail("no_candidates", "no_venues", "filter");
+    else if (proposalMiss === listings.length)
+      fail("no_candidates", "proposal_mismatch", "filter");
+    else if (accessMiss)
+      fail("no_feasible_plan", "access_requirements", "filter");
+    else if (staleMiss) fail("no_candidates", "stale_evidence", "filter");
+    else fail("no_candidates", "no_eligible_venues", "filter");
+    return result([]);
+  }
   const requested = place.stops ?? 1;
+  let budgetFailures = 0,
+    scheduleFailures = 0,
+    routeFailures = 0,
+    lastRouteFailure: DiagnosticDetail | undefined;
   // Prefer the requested length. Fall back to shorter itineraries only
   // when none fit every member, including the last leg home.
   for (let size = Math.min(requested, pool.length); size > 0; size--) {
@@ -762,6 +1036,16 @@ export async function evaluateListings(
     if (pool.length === 3 && size > 1)
       candidates.push(...candidates.map((items) => [...items].reverse()));
     for (const [index, items] of candidates.entries()) {
+      const fit = screen(input, items);
+      if (fit === "budget") {
+        budgetFailures++;
+        continue;
+      }
+      if (fit === "schedule") {
+        scheduleFailures++;
+        continue;
+      }
+      if (fit === "access") continue;
       const id = "p" + size + "_" + index;
       const journeys: Plan["journeys"] = {};
       const privateCosts: Cost[] = [];
@@ -771,17 +1055,14 @@ export async function evaluateListings(
       );
       const arrivals = items.map((item) => item.hours[0]);
       for (const [i, answer] of answers.entries()) {
-        const { travel, from, interest, budgetMinor } = answer.trip!;
+        const { travel, from, interest } = answer.trip!;
         const { mode, lat, lon } = travel!;
         const fare = fareBound(travel);
-        if (
-          budgetMinor !== "flexible" &&
-          (fare === undefined ||
-            fare * (size + 1) > budgetMinor ||
-            items.some((item) => !item.free && item.paidMinor === undefined))
-        )
-          break;
-        if (!(await current())) return [];
+        if (!(await current())) {
+          fail("cancelled", "stale_revision", "routing");
+          return result([]);
+        }
+        if (diagnostic) diagnostic.routes = (diagnostic.routes ?? 0) + 1;
         const route = await roundTrip(
           { lat, lon },
           items,
@@ -790,9 +1071,21 @@ export async function evaluateListings(
           current,
           true,
         );
-        if (route.status === "quota" || route.status === "configuration")
-          return best();
-        if (route.status !== "ok") break;
+        if (route.status === "quota" || route.status === "configuration") {
+          const approved = best();
+          if (!approved.length)
+            fail("provider", providerDetail(route.status), "routing");
+          return result(approved);
+        }
+        if (route.status !== "ok") {
+          if (!(await current())) {
+            fail("cancelled", "stale_revision", "routing");
+            return result([]);
+          }
+          routeFailures++;
+          lastRouteFailure = providerDetail(route.status);
+          break;
+        }
         const total =
           fare !== undefined
             ? fare * route.legs.length
@@ -876,7 +1169,13 @@ export async function evaluateListings(
         break;
     }
     const approved = best();
-    if (approved.length) return approved;
+    if (approved.length) return result(approved);
   }
-  return [];
+  if (routeFailures && routeFailures > budgetFailures + scheduleFailures)
+    fail("provider", lastRouteFailure ?? "routing_failed", "routing");
+  else if (budgetFailures && budgetFailures >= scheduleFailures)
+    fail("no_feasible_plan", "budget", "filter");
+  else if (scheduleFailures) fail("no_feasible_plan", "schedule", "filter");
+  else fail("no_feasible_plan", "final_checks", "ranking");
+  return result([]);
 }

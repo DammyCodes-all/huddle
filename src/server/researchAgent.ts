@@ -21,6 +21,14 @@ const descriptions = {
 };
 export type Move = keyof typeof descriptions;
 export type Choice = { move: Move; group: number };
+export type ResearchReason =
+  | "unconfigured"
+  | "covered"
+  | "cancelled"
+  | "exhausted"
+  | "fallback"
+  | "submitted"
+  | "limit";
 type Env = Record<string, string | undefined>;
 export type Coverage = z.infer<typeof summary>;
 type Research = {
@@ -119,7 +127,7 @@ export async function researchAgent(
   let calls = 0,
     permitted = false;
   const start = Date.now();
-  const result = (reason: string) => ({
+  const result = (reason: ResearchReason) => ({
     reason,
     choices,
     calls,
