@@ -655,3 +655,60 @@ test("Sol retries an activity acknowledgement missing its structured answer", as
   if (result.status === "ok")
     assert.equal(result.draft.details.interests?.text, "Picnic");
 });
+
+test("update_reply captures several answers while preserving earlier private limits", async () => {
+  const draft = {
+    ...emptyDraft(),
+    budget: { kind: "firm" as const, amountMinor: 2000000 },
+    details: { dietary: { firm: true, text: "No nuts" } },
+  };
+  const result = await converseTurn(
+    input({
+      draft,
+      message: "I'm free all day for a gallery visit. I also need a ramp.",
+    }),
+    env,
+    async (_, options) => {
+      const body = JSON.parse(String(options?.body));
+      assert.equal(body.tools.length, 1);
+      assert.equal(body.tools[0].function.name, "update_reply");
+      assert.ok(body.tools[0].function.parameters.properties.changes);
+      const args = {
+        reply: "Check your reply.",
+        chips: ["Edit time"],
+        changes: {
+          time: { from: "00:00", until: "24:00" },
+          details: {
+            interests: { text: "Gallery", firm: false },
+            accessibility: { text: "Ramp", firm: true },
+          },
+        },
+      };
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                {
+                  function: {
+                    name: "update_reply",
+                    arguments: JSON.stringify(args),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      });
+    },
+  );
+  assert.equal(result.status, "ok");
+  if (result.status === "ok") {
+    assert.deepEqual(result.draft.time, { from: 0, until: 1440 });
+    assert.deepEqual(result.draft.budget, draft.budget);
+    assert.deepEqual(result.draft.details.dietary, draft.details.dietary);
+    assert.equal(result.draft.details.interests?.text, "Gallery");
+    assert.equal(result.draft.details.accessibility?.firm, true);
+  }
+});

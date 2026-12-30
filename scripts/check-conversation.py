@@ -140,37 +140,13 @@ with sync_playwright() as pw:
             page.locator('[data-state="thinking"]').wait_for()
             page.get_by_role("textbox").fill("Maybe a park")
             held.pop()[0].fulfill(status=503,body="{}")
-            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
+            assert page.get_by_role("textbox").input_value()=="Maybe a park"
+            page.get_by_role("textbox").fill("")
             tap("Try Sol again")
-            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
+            page.get_by_text("Sol couldn’t process that message",exact=False).wait_for()
             assert events==["converse","converse"]
-            page.get_by_text("Maybe a park",exact=True).wait_for()
-            tap("Discard unsent message")
-            page.get_by_label("Free from").fill("17:00")
-            page.get_by_label("Back by").fill("21:00")
-            tap("Use times")
-            page.get_by_label("Amount (NGN)").fill("12000")
-            page.get_by_label("Limit").select_option("firm")
-            tap("Use budget")
-            page.get_by_label("Activity").select_option("park")
-            tap("Use activity")
-            page.get_by_label("Type").select_option("dietary")
-            page.get_by_role("textbox", name="Need", exact=True).fill("No nuts")
-            tap("Save need")
-            summary=page.locator(".sol-reply .summary")
-            summary.get_by_text("₦12,000 · Firm maximum",exact=True).wait_for()
-            assert "Park" in summary.inner_text() and "No nuts · Firm" in summary.inner_text()
-            tap("Confirm reply")
-            tap("Edit my reply")
-            tap("Change time")
-            page.get_by_text("Sol’s AI is unavailable right now",exact=False).wait_for()
-            summary=page.locator(".sol-reply .summary")
-            assert "₦12,000 · Firm maximum" in summary.inner_text()
-            assert "No nuts · Firm" in summary.inner_text()
-            assert "Park" in summary.inner_text()
-            assert page.get_by_label("Free from").input_value()=="17:00"
-            assert page.get_by_label("Amount (NGN)").input_value()=="12000"
-            assert events==["converse","converse","converse"]
+            assert page.get_by_label("Free from").count()==0
+            assert page.get_by_role("button",name="Review my reply").count()==0
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.close()
             continue
@@ -226,7 +202,7 @@ with sync_playwright() as pw:
         for bubble,corner in [("p.mine","borderBottomRightRadius"),("p:not(.mine)","borderBottomLeftRadius")]:
             assert page.locator(".thread > "+bubble).last.evaluate("(el,corner)=>getComputedStyle(el)[corner]",corner)=="3px"
         tap("No nuts")
-        page.get_by_text("Noted: no nuts",exact=False).wait_for()
+        page.get_by_text("Check your answers below.",exact=False).wait_for()
         assert page.locator(".thread .summary").is_visible()
         assert page.locator(".review-footer").inner_text().strip()=="Confirm reply"
         assert page.get_by_role("dialog").count()==0
@@ -286,4 +262,4 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.close()
     browser.close()
-    print("Conversation controls, AI chips, structured fallback and private saves passed")
+    print("Conversation controls, AI chips, AI retry and private saves passed")

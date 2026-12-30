@@ -488,3 +488,53 @@ test("Sol fills missing answers from the conversation on the last turn", () => {
   );
   assert.equal(clear.draft.time, null);
 });
+
+test("an early AI invitation cannot skip needs, and any last answer can unlock review", () => {
+  const draft = {
+    ...emptyDraft(),
+    time: { from: 720, until: 1020 },
+    budget: { kind: "rough" as const, amountMinor: 2600000 },
+  };
+  const ideas = {
+    interest: "cafe" as const,
+    details: { interests: { text: "Hiking", firm: false } },
+  };
+  const early = guideReview(
+    {
+      draft: { ...draft, ...ideas },
+      reply: "Sounds fun. Let's confirm the details.",
+      chips: ["Review"],
+    },
+    "Hiking, maybe a cafe",
+    "What activity?",
+    draft,
+  );
+  assert.match(early.reply, /needs/);
+  assert.equal(readyForReview(early.draft), false);
+  const needs = guideReview(
+    {
+      draft: {
+        ...early.draft,
+        details: {
+          ...ideas.details,
+          accessibility: { text: "Step-free access", firm: true },
+        },
+      },
+      reply: "What is your budget?",
+      chips: ["Flexible"],
+    },
+    "Step-free access",
+    early.reply,
+    early.draft,
+  );
+  assert.ok(readyForReview(needs.draft));
+  assert.match(needs.reply, /Confirm reply/);
+  assert.deepEqual(needs.draft.details.interests, ideas.details.interests);
+  const budgetLast = guideReview(
+    { ...needs, reply: "When are you free?" },
+    "About 26k",
+    "What budget?",
+    { ...needs.draft, budget: null },
+  );
+  assert.match(budgetLast.reply, /Confirm reply/);
+});

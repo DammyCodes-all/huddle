@@ -33,6 +33,14 @@ const prompts = {
   },
 };
 
+const topics = {
+  time: /\b(time|when|free|available|availability|hours?)\b/i,
+  budget: /\b(budget|spend|limit|maximum|how much|cap)\b/i,
+  activity: /\b(activities|activity|interests?|what.*(?:do|fun)|where.*go)\b/i,
+  needs:
+    /\b(needs?|requirements?|deal[ -]?breakers?|dietary|allergies|accessibility|avoid)\b/i,
+};
+
 function nextStep(draft: ConversationDraft) {
   const missing = missingField(draft);
   return missing
@@ -95,12 +103,20 @@ export function guideReview(
       needsSkipped: decline || before.needsSkipped || draft.needsSkipped,
     };
   }
+  const missing = missingField(draft);
+  // Sol extracts the answers. The app owns the transition, even when
+  // Sol asks to confirm too early or repeats a question already answered.
+  const question = turn.reply.split(/[.!]/).at(-1) ?? "";
+  const advanced = missingField(before) !== missing;
+  const offTopic =
+    missing && (!question.includes("?") || !topics[missing].test(question));
   if (
+    (advanced && offTopic) ||
     decline ||
     (time &&
       /\b(time|free|available|availability)\b[^.!?]*\?/i.test(turn.reply)) ||
     (!readyForReview(before) && readyForReview(draft)) ||
-    /\b(all set|enjoy your outing|locked in|please review|here[’']s (?:a|your) summary|confirm your reply)\b/i.test(
+    /\b(all set|enjoy your outing|locked in|let[’']s confirm|please review|here[’']s (?:a|your) summary|confirm your reply)\b/i.test(
       turn.reply,
     )
   )

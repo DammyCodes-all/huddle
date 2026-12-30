@@ -3,6 +3,7 @@ import { z } from "zod";
 import { models } from "./benchmark.ts";
 import {
   applyTurn,
+  modelTurn,
   conversationInput,
   emptyDraft,
   providerMessages,
@@ -97,15 +98,50 @@ const resultSchema = z.discriminatedUnion("status", [
   }),
 ]);
 
+const { $schema: _schema, ...parameters } = z.toJSONSchema(modelTurn, {
+  io: "input",
+  target: "draft-7",
+  unrepresentable: "any",
+});
+const updateTool = {
+  type: "function",
+  function: {
+    name: "update_reply",
+    description:
+      "Record the participant's explicit answers in their private draft. Include every new preference in changes. This never confirms or submits.",
+    parameters,
+  },
+};
 function decode(value: unknown) {
-  const text = z
+  const parsed = z
     .object({
       choices: z.array(
-        z.object({ message: z.object({ content: z.string() }) }),
+        z.object({
+          message: z.object({
+            content: z.string().nullish(),
+            tool_calls: z
+              .array(
+                z.object({
+                  function: z.object({
+                    name: z.literal("update_reply"),
+                    arguments: z.union([
+                      z.string(),
+                      z.record(z.string(), z.unknown()),
+                    ]),
+                  }),
+                }),
+              )
+              .max(1)
+              .nullish(),
+          }),
+        }),
       ),
     })
     .safeParse(value);
-  const content = text.data?.choices[0]?.message.content.trim();
+  const message = parsed.data?.choices[0]?.message;
+  const args = message?.tool_calls?.[0]?.function.arguments;
+  if (typeof args === "object") return args;
+  const content = (args ?? message?.content)?.trim();
   if (!content) return;
   let raw: unknown;
   try {
@@ -168,7 +204,8 @@ export async function converseTurn(
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-          const messages = providerMessages(fullInput);
+          const useTool = model === "llama" && fullInput.mode === "message";
+          const messages = providerMessages(fullInput, useTool);
           if (firstTurn)
             messages[0]!.content +=
               "\nCheck changes against the latest message before asking the next question. Include every explicit answer in changes, including free-text activities in details.interests. If ambiguous, ask for clarification.";
@@ -185,6 +222,9 @@ export async function converseTurn(
               body: JSON.stringify({
                 model: models[model],
                 messages,
+                ...(useTool
+                  ? { tools: [updateTool], tool_choice: "required" }
+                  : {}),
                 max_tokens: 1024,
                 stream: false,
               }),

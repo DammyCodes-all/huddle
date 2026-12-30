@@ -356,14 +356,14 @@ with sync_playwright() as pw:
     draft = dict(time={"from":0, "until":1440}, budget=dict(kind="firm", amountMinor=4000000),
                  interest=None, details={})
     sol_turn("All day, 40k, beach and food", "Any specific needs or deal-breakers?", draft)
-    text("Any specific needs or deal-breakers?").wait_for()
+    text("I still need an activity for your reply. What sounds fun?").wait_for()
     # Older bubbles must survive even when the model context rolls over.
     for index in range(8):
         sol_turn("Keep my budget " + str(index), "Any needs or deal-breakers?", draft)
         expect(button("Send reply")).to_be_disabled()
         page.get_by_text("Any needs or deal-breakers?", exact=True).nth(index).wait_for()
     sol_turn("none", "Here’s a summary. Please review", draft)
-    text("I still need an activity for your reply. What sounds fun?").wait_for()
+    expect(text("I still need an activity for your reply. What sounds fun?")).to_have_count(2)
     assert "save" not in held
     text("Draft saved").wait_for()
     page.evaluate("sessionStorage.clear()")
