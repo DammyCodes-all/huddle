@@ -71,6 +71,7 @@ type Visit = {
   duration: number;
 };
 export type Suggestion = Visit & {
+  venueOnly?: "idea" | "review";
   onward?: Visit[];
   costIncomplete: boolean;
   comparison?: "tradeoff" | "shorter";
@@ -390,6 +391,37 @@ function comparePool(input: Input, pool: Listing[]) {
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+// A time to consider at the venue. It says nothing about anyone's journey.
+function venueSlot(input: Input, item: Listing, now: number) {
+  const { day, zone } = input.destination;
+  const local =
+    Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone);
+  if (
+    day < local.toPlainDate().toString() ||
+    item.checked > now ||
+    now - item.checked > 900000
+  )
+    return;
+  const earliest =
+    day === local.toPlainDate().toString()
+      ? local.hour * 60 + local.minute + 15
+      : 0;
+  const start =
+    Math.ceil(
+      Math.max(
+        earliest,
+        item.hours[0],
+        ...input.answers.map((a) => a.trip!.from),
+      ) / 15,
+    ) * 15;
+  if (
+    start + 60 >
+      Math.min(item.hours[1], ...input.answers.map((a) => a.trip!.until)) ||
+    start > (item.facts?.lastEntry ?? 1440)
+  )
+    return;
+  return start;
+}
 export async function discover(
   input: Input,
   env: Record<string, string | undefined>,
@@ -397,6 +429,7 @@ export async function discover(
   request: typeof fetch = fetch,
   costs?: Cost[][],
   diagnostic?: PlanDiagnostic,
+  mode: "verified" | "includeVenues" = "verified",
 ) {
   const place = location.safeParse(input.destination).data;
   const key = env.GEOAPIFY_API_KEY;
@@ -452,9 +485,24 @@ export async function discover(
     recordFailure(diagnostic, "invalid_input", "clock_change", "preflight");
     return [];
   }
+  const firm = input.answers.some((a) =>
+    Object.values(a.details ?? {}).some((d) => d?.firm),
+  );
+  const capped = input.answers.some(
+    (a) => typeof a.trip?.budgetMinor === "number",
+  );
+  const venues =
+    mode === "includeVenues" &&
+    (firm ||
+      input.answers.some(
+        ({ trip }) =>
+          !trip?.travel?.consent ||
+          (trip.budgetMinor !== "flexible" &&
+            fareBound(trip.travel) === undefined),
+      ));
   const votes = new Map<Category, number>();
   for (const { trip, details } of input.answers) {
-    if (!trip?.travel?.consent) {
+    if (!trip || (!venues && !trip.travel?.consent)) {
       recordFailure(
         diagnostic,
         "consent",
@@ -472,7 +520,7 @@ export async function discover(
       );
       return [];
     }
-    if (Object.values(details ?? {}).some((item) => item?.firm)) {
+    if (!venues && Object.values(details ?? {}).some((item) => item?.firm)) {
       recordFailure(
         diagnostic,
         "firm_need",
@@ -481,6 +529,8 @@ export async function discover(
       );
       return [];
     }
+    if (venues && /\bbeach(?:es)?\b/i.test(details?.interests?.text ?? ""))
+      votes.set("beach", (votes.get("beach") ?? 0) + 1);
     if (trip.interest !== "any")
       votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
@@ -589,8 +639,10 @@ export async function discover(
     } else g.queue.unshift(...fresh);
   }
   const enough = () =>
-    eligible.length >= requested &&
-    comparePool(input, eligible).best.length >= requested;
+    venues
+      ? eligible.length >= limit
+      : eligible.length >= requested &&
+        comparePool(input, eligible).best.length >= requested;
   const full = () => eligible.length >= limit && enough();
   async function inspect(g: Bucket, count: number, first = false) {
     while (!stopped && g.queue.length && count && detailsLeft && !full()) {
@@ -647,7 +699,15 @@ export async function discover(
         bump("rejected");
         continue;
       }
-      const fit = screen(input, [candidate]);
+      const fit = !venues
+        ? screen(input, [candidate])
+        : !supportsAccess(input, candidate)
+          ? "access"
+          : costFit(input, [candidate]) === "overBudget"
+            ? "budget"
+            : venueSlot(input, candidate, Date.now()) === undefined
+              ? "schedule"
+              : "ok";
       if (fit !== "ok") {
         screened[fit]++;
         bump("rejected");
@@ -764,6 +824,35 @@ export async function discover(
             "filter",
           );
       }
+    }
+    if (venues) {
+      const options: Suggestion[] = [];
+      for (const item of eligible) {
+        const start = venueSlot(input, item, Date.now());
+        if (start === undefined) continue;
+        const { name, url, activity, lat, lon, about, facts } = item;
+        options.push({
+          name,
+          url,
+          activity,
+          point: { lat, lon },
+          ...(about ? { about } : {}),
+          ...(facts ? { facts } : {}),
+          start,
+          duration: 60,
+          venueOnly: firm || capped ? "idea" : "review",
+          costIncomplete: true,
+        });
+        costs?.push(
+          input.answers.map(() => ({
+            travelMinor: null,
+            admissionMinor: item.free ? 0 : (item.paidMinor ?? null),
+            estimated: false,
+          })),
+        );
+        if (options.length === limit) break;
+      }
+      return options;
     }
     const { best } = comparison ?? comparePool(input, eligible);
     const pool = [...best, ...eligible.filter((x) => !best.includes(x))];

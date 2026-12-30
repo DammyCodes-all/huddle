@@ -105,6 +105,7 @@ const stop = {
   duration: v.number(),
 };
 export const recommendation = v.object({
+  venueOnly: v.optional(v.union(v.literal("idea"), v.literal("review"))),
   ...stop,
   comparison: v.optional(v.union(v.literal("tradeoff"), v.literal("shorter"))),
   onward: v.optional(v.array(v.object(stop))),
