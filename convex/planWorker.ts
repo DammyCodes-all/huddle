@@ -12,6 +12,10 @@ import {
   type Input,
   type Cost,
 } from "../src/server/itineraries.ts";
+import {
+  finishDiagnostic,
+  type PlanDiagnostic,
+} from "../src/server/diagnostic.ts";
 export const run = internalAction({
   args: { id: v.id("searches"), revision: v.string() },
   returns: v.null(),
@@ -23,6 +27,7 @@ export const run = internalAction({
     if (!input) return null;
     let options: Suggestion[] = [];
     const costs: Cost[][] = [];
+    const diagnostic: PlanDiagnostic = {};
     try {
       options = await discover(
         input,
@@ -30,10 +35,24 @@ export const run = internalAction({
         () => ctx.runQuery(internal.planning.current, args),
         fetch,
         costs,
+        diagnostic,
       );
     } catch {
       /* Publish a generic gap without private inputs. */
+      diagnostic.reason = "error";
+      diagnostic.detail = "worker_exception";
+      diagnostic.stage = "worker";
+      delete diagnostic.provider;
+      console.error("Plan search worker failed", args.id);
     }
+    const finalDiagnostic = finishDiagnostic(diagnostic, options.length);
+    if (!options.length)
+      console.warn(
+        "Plan search gap",
+        args.id,
+        finalDiagnostic.reason,
+        finalDiagnostic.detail ?? "unknown",
+      );
     const boundary = (Math.floor(Date.now() / 15000) + 1) * 15000;
     // Keep the existing room publication boundary even when wording is slow.
     await writeVenueCopy(
@@ -45,6 +64,7 @@ export const run = internalAction({
     await ctx.scheduler.runAt(boundary, internal.planning.release, {
       ...args,
       options,
+      diagnostic: finalDiagnostic,
       ...(options.length ? { costs } : {}),
     });
     return null;

@@ -9,7 +9,13 @@ import {
   type QueryCtx,
 } from "./_generated/server.js";
 import { verify } from "./guests.ts";
-import { reply, destination, recommendation, privateCost } from "./schema.ts";
+import {
+  reply,
+  destination,
+  recommendation,
+  privateCost,
+  planDiagnostic,
+} from "./schema.ts";
 
 const runArgs = { id: v.id("searches"), revision: v.string() };
 export async function participants(
@@ -132,7 +138,17 @@ export const request = mutation({
     await ctx.scheduler.runAt(
       Math.ceil((started + 120000) / 15000) * 15000,
       internal.planning.release,
-      { id, revision, options: [] },
+      {
+        id,
+        revision,
+        options: [],
+        diagnostic: {
+          reason: "timeout",
+          detail: "deadline",
+          stage: "worker",
+          options: 0,
+        },
+      },
     );
     return null;
   },
@@ -154,6 +170,38 @@ async function active(
   const input = await participants(ctx, run.roomId, run.round);
   return input?.revision === revision ? { input, run } : null;
 }
+// Server-only view of the latest search for local development checks. Never
+// returns costs, replies, origins, routes or provider payloads.
+export const diagnose = internalQuery({
+  args: { roomId: v.id("rooms") },
+  returns: v.union(
+    v.null(),
+    v.object({
+      state: v.union(
+        v.literal("pending"),
+        v.literal("done"),
+        v.literal("cancelled"),
+      ),
+      round: v.number(),
+      started: v.number(),
+      diagnostic: v.optional(planDiagnostic),
+    }),
+  ),
+  handler: async (ctx, { roomId }) => {
+    const run = await ctx.db
+      .query("searches")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .unique();
+    return run
+      ? {
+          state: run.state,
+          round: run.round,
+          started: run.started,
+          ...(run.diagnostic ? { diagnostic: run.diagnostic } : {}),
+        }
+      : null;
+  },
+});
 export const load = internalQuery({
   args: runArgs,
   returns: v.union(
@@ -178,9 +226,10 @@ export const release = internalMutation({
     ...runArgs,
     options: v.array(recommendation),
     costs: v.optional(v.array(v.array(privateCost))),
+    diagnostic: v.optional(planDiagnostic),
   },
   returns: v.boolean(),
-  handler: async (ctx, { id, revision, options, costs }) => {
+  handler: async (ctx, { id, revision, options, costs, diagnostic }) => {
     const state = await active(
       ctx,
       id,
@@ -207,7 +256,11 @@ export const release = internalMutation({
       searching: undefined,
       reveal: { options, expires },
     });
-    await ctx.db.patch(id, { state: "done", costs });
+    await ctx.db.patch(id, {
+      state: "done",
+      costs,
+      ...(diagnostic ? { diagnostic } : {}),
+    });
     await ctx.scheduler.runAt(expires, internal.planning.expire, {
       roomId,
       round,

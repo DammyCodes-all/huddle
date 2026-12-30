@@ -1,4 +1,5 @@
 import { costFit, discover, type Input } from "../src/server/itineraries.ts";
+import type { PlanDiagnostic } from "../src/server/diagnostic.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { researchAgent, type Choice } from "../src/server/researchAgent.ts";
@@ -151,6 +152,7 @@ test("room planner sends a bounded discovery gap, recovers on quota, and ranks t
   for (const scenario of ["widen", "quota", "easy", "disabled"]) {
     const requests: string[] = [];
     let searches = 0;
+    const diagnostic: PlanDiagnostic = {};
     const result = await discover(
       input,
       {
@@ -206,8 +208,24 @@ test("room planner sends a bounded discovery gap, recovers on quota, and ranks t
           features: [{ properties: { time: 700, distance: 800 } }],
         });
       },
+      undefined,
+      diagnostic,
     );
     assert.equal(result[0]?.name, "Public Museum", scenario);
+    assert.equal(diagnostic.reason, "found", scenario);
+    assert.equal(diagnostic.options, result.length, scenario);
+    assert.equal(
+      diagnostic.research,
+      { widen: "covered", quota: "fallback", easy: "covered", disabled: "off" }[
+        scenario
+      ],
+      scenario,
+    );
+    assert.doesNotMatch(
+      JSON.stringify(diagnostic),
+      /London|museum|private|secret|91723|51\.|GBP/i,
+      scenario,
+    );
     assert.equal(
       requests.length,
       ["easy", "disabled"].includes(scenario) ? 0 : 1,

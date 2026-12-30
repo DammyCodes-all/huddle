@@ -10,6 +10,7 @@ import {
   evaluateListings,
   type Input,
 } from "../src/server/itineraries.ts";
+import type { PlanDiagnostic } from "../src/server/diagnostic.ts";
 
 const now = Date.parse("2026-12-26T06:00:00Z");
 const destination = {
@@ -44,6 +45,13 @@ const option = {
   duration: 60,
   costIncomplete: false,
 };
+function testInput(): Input {
+  return {
+    destination: structuredClone(destination),
+    revision: "private-revision",
+    answers: [structuredClone(answer), structuredClone(answer)],
+  };
+}
 afterEach(() => mock.timers.reset());
 async function ready(isIdea = false, partial = false) {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now });
@@ -200,7 +208,7 @@ test("closed roster, host-only request, atomic current revision and one-use reve
   assert.equal((await read()).reveal, undefined);
 });
 test("withdrawal revokes a running job before routing and release", async () => {
-  const { t, guest, args, release, read } = await ready();
+  const { t, host, guest, args, release, read } = await ready();
   assert.equal((await read()).searching, true);
   await t.mutation(api.guests.save, {
     ...guest,
@@ -208,11 +216,27 @@ test("withdrawal revokes a running job before routing and release", async () => 
   });
   assert.equal(await t.query(internal.planning.current, args), false);
   assert.equal(await release(), false);
-  assert.equal((await read()).reveal, undefined);
-  assert.equal((await read()).searching, true);
+  const cancelled = await t.query(internal.planning.diagnose, {
+    roomId: host.roomId,
+  });
+  assert.equal(cancelled?.state, "cancelled");
+  assert.deepEqual(cancelled?.diagnostic, {
+    reason: "cancelled",
+    detail: "stale_revision",
+    options: 0,
+  });
+  const snapshot = await read();
+  assert.equal(snapshot.reveal, undefined);
+  assert.equal(snapshot.searching, true);
+  assert.doesNotMatch(JSON.stringify(snapshot), /diagnostic|stale_revision/);
   mock.timers.tick(15000);
   await t.finishInProgressScheduledFunctions();
   assert.equal((await read()).searching, undefined);
+  assert.equal(
+    (await t.query(internal.planning.diagnose, { roomId: host.roomId }))
+      ?.diagnostic?.reason,
+    "cancelled",
+  );
 });
 test("simple opening windows are accepted, exceptions and split hours are not guessed", () => {
   assert.deepEqual(regularHours("Mo-Su 09:00-17:00"), [540, 1020]);
@@ -377,13 +401,30 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
         : { routes: [{ summary: { duration: 600, distance: 800 } }] },
     );
   };
-  const search = () => discover(input, env, async () => true, request);
+  const search = (diagnostic?: PlanDiagnostic) =>
+    discover(input, env, async () => true, request, undefined, diagnostic);
   const mapped = {
     ...option,
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };
-  assert.deepEqual(await search(), [mapped]);
+  const found: PlanDiagnostic = {};
+  assert.deepEqual(await search(found), [mapped]);
+  assert.equal(found.reason, "found");
+  assert.equal(found.detail, undefined);
+  assert.equal(found.stage, undefined);
+  assert.equal(found.provider, undefined);
+  assert.equal(found.searches, 1);
+  assert.equal(found.details, 1);
+  assert.equal(found.leads, 1);
+  assert.equal(found.candidates, 1);
+  assert.equal(found.routes, 2);
+  assert.equal(found.options, 1);
+  assert.equal(found.research, "off");
+  assert.doesNotMatch(
+    JSON.stringify(found),
+    /Private area|2750|51\.52|Test park|private-revision|journey/i,
+  );
   assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
@@ -436,6 +477,535 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   ]);
   assert.ok(categories.has("entertainment.cinema"));
   assert.ok(categories.has("leisure.park"));
+});
+
+test("search diagnostics separate preflight causes without leaking private inputs", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const env = { GEOAPIFY_API_KEY: "test" };
+  const request = (async () => {
+    throw new Error("No provider request expected");
+  }) as typeof fetch;
+  const cases: Array<{
+    label: string;
+    reason?: string;
+    detail: string;
+    env?: Record<string, string | undefined>;
+    change: (input: Input) => void;
+  }> = [
+    {
+      label: "missing key",
+      env: {},
+      reason: "configuration",
+      detail: "missing_geoapify_key",
+      change: () => {},
+    },
+    {
+      label: "invalid destination",
+      reason: "invalid_input",
+      detail: "destination_invalid",
+      change: (input) => {
+        input.destination.city = "";
+      },
+    },
+    {
+      label: "destination currency",
+      reason: "invalid_input",
+      detail: "currency_mismatch",
+      change: (input) => {
+        input.destination.currency = "USD";
+      },
+    },
+    {
+      label: "past date",
+      reason: "invalid_input",
+      detail: "past_date",
+      change: (input) => {
+        input.destination.day = "2026-12-25";
+      },
+    },
+    {
+      label: "participant count",
+      reason: "invalid_input",
+      detail: "participant_count",
+      change: (input) => {
+        input.answers.pop();
+      },
+    },
+    {
+      label: "clock change",
+      reason: "invalid_input",
+      detail: "clock_change",
+      change: (input) => {
+        input.destination.day = "2027-03-28";
+      },
+    },
+    {
+      label: "missing consent",
+      reason: "consent",
+      detail: "missing_travel_consent",
+      change: (input) => {
+        input.answers[0]!.trip!.travel = null;
+      },
+    },
+    {
+      label: "answer currency",
+      reason: "invalid_input",
+      detail: "currency_mismatch",
+      change: (input) => {
+        input.answers[0]!.trip!.currency = "USD";
+      },
+    },
+    {
+      label: "firm need",
+      reason: "firm_need",
+      detail: "firm_need_unverified",
+      change: (input) => {
+        input.answers[0]!.details = {
+          accessibility: { text: "Step free", firm: true },
+        };
+      },
+    },
+  ];
+  for (const c of cases) {
+    const input = testInput();
+    c.change(input);
+    const diagnostic: PlanDiagnostic = {};
+    assert.deepEqual(
+      await discover(
+        input,
+        c.env ?? env,
+        async () => true,
+        request,
+        undefined,
+        diagnostic,
+      ),
+      [],
+      c.label,
+    );
+    assert.equal(diagnostic.reason, c.reason, c.label);
+    assert.equal(diagnostic.detail, c.detail, c.label);
+    assert.equal(diagnostic.stage, "preflight", c.label);
+    assert.equal(diagnostic.options, 0, c.label);
+    assert.equal(diagnostic.searches, undefined, c.label);
+    assert.doesNotMatch(
+      JSON.stringify(diagnostic),
+      /London|private|revision|51\.52|GBP|Step free|2750|Private area/i,
+      c.label,
+    );
+  }
+});
+
+test("evaluation diagnostics classify filters, feasibility, routing, cancellation and success", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const listing = () => ({
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    paidMinor: undefined as number | undefined,
+    hours: [540, 1020] as [number, number],
+    checked: now,
+  });
+  const ok = async () => ({
+    status: "ok" as const,
+    value: { minutes: 12, meters: 100, fare: null },
+  });
+  const unavailable = async () => ({ status: "unavailable" as const });
+  const quota = async () => ({ status: "quota" as const });
+  const unused = async (): Promise<never> => {
+    throw new Error("Route should not run");
+  };
+  const evaluate = async (
+    change: (input: Input) => void = () => {},
+    listings = [listing()],
+    providers: Parameters<typeof evaluateListings>[3] = [ok, ok],
+    current = async () => true,
+  ) => {
+    const input = testInput();
+    change(input);
+    const diagnostic: PlanDiagnostic = {};
+    const result = await evaluateListings(
+      input,
+      listings,
+      current,
+      providers,
+      now,
+      undefined,
+      diagnostic,
+    );
+    return { result, diagnostic };
+  };
+  const preflight: Array<[string, string, (input: Input) => void]> = [
+    ["destination_invalid", "invalid_input", (i) => (i.destination.city = "")],
+    [
+      "currency_mismatch",
+      "invalid_input",
+      (i) => (i.destination.currency = "USD"),
+    ],
+    ["past_date", "invalid_input", (i) => (i.destination.day = "2026-12-25")],
+    [
+      "clock_change",
+      "invalid_input",
+      (i) => (i.destination.day = "2027-03-28"),
+    ],
+    ["participant_count", "invalid_input", (i) => i.answers.pop()],
+    [
+      "missing_travel_consent",
+      "consent",
+      (i) => (i.answers[0]!.trip!.travel = null),
+    ],
+    [
+      "firm_need_unverified",
+      "firm_need",
+      (i) => {
+        i.answers[0]!.details = {
+          accessibility: { text: "Step free", firm: true },
+        };
+      },
+    ],
+  ];
+  for (const [detail, reason, change] of preflight) {
+    const { result, diagnostic } = await evaluate(
+      change,
+      [listing()],
+      [unused, unused],
+    );
+    assert.deepEqual(result, [], detail);
+    assert.equal(diagnostic.reason, reason, detail);
+    assert.equal(diagnostic.detail, detail, detail);
+    assert.equal(diagnostic.stage, "preflight", detail);
+    assert.equal(diagnostic.options, 0, detail);
+  }
+  const failures: Array<{
+    label: string;
+    reason: string;
+    detail: string;
+    stage: string;
+    change?: (input: Input) => void;
+    listings?: ReturnType<typeof listing>[];
+    providers?: Parameters<typeof evaluateListings>[3];
+    current?: () => Promise<boolean>;
+  }> = [
+    {
+      label: "no venues",
+      reason: "no_candidates",
+      detail: "no_venues",
+      stage: "filter",
+      listings: [],
+    },
+    {
+      label: "proposal mismatch",
+      reason: "no_candidates",
+      detail: "proposal_mismatch",
+      stage: "filter",
+      change: (i) => (i.proposal = "Coffee"),
+    },
+    {
+      label: "stale evidence",
+      reason: "no_candidates",
+      detail: "stale_evidence",
+      stage: "filter",
+      listings: [{ ...listing(), checked: now - 16 * 60000 }],
+    },
+    {
+      label: "access",
+      reason: "no_feasible_plan",
+      detail: "access_requirements",
+      stage: "filter",
+      change: (i) => (i.answers[0]!.trip!.travel!.mode = "wheelchair"),
+    },
+    {
+      label: "budget",
+      reason: "no_feasible_plan",
+      detail: "budget",
+      stage: "filter",
+      listings: [{ ...listing(), free: false, paidMinor: 5000 }],
+      providers: [unused, unused],
+    },
+    {
+      label: "schedule",
+      reason: "no_feasible_plan",
+      detail: "schedule",
+      stage: "filter",
+      listings: [{ ...listing(), hours: [870, 900] }],
+      providers: [unused, unused],
+    },
+    {
+      label: "route unavailable",
+      reason: "provider",
+      detail: "unavailable",
+      stage: "routing",
+      providers: [unavailable, ok],
+    },
+    {
+      label: "route quota",
+      reason: "provider",
+      detail: "quota",
+      stage: "routing",
+      providers: [quota, ok],
+    },
+    {
+      label: "cancelled",
+      reason: "cancelled",
+      detail: "stale_revision",
+      stage: "routing",
+      current: async () => false,
+    },
+  ];
+  for (const c of failures) {
+    const { result, diagnostic } = await evaluate(
+      c.change,
+      c.listings ?? [listing()],
+      c.providers ?? [ok, ok],
+      c.current,
+    );
+    assert.deepEqual(result, [], c.label);
+    assert.equal(diagnostic.reason, c.reason, c.label);
+    assert.equal(diagnostic.detail, c.detail, c.label);
+    assert.equal(diagnostic.stage, c.stage, c.label);
+    assert.equal(diagnostic.options, 0, c.label);
+  }
+  const { result, diagnostic } = await evaluate();
+  assert.equal(result.length, 1);
+  assert.equal(diagnostic.reason, "found");
+  assert.equal(diagnostic.detail, undefined);
+  assert.equal(diagnostic.stage, undefined);
+  assert.equal(diagnostic.provider, undefined);
+  assert.equal(diagnostic.routes, 2);
+  assert.equal(diagnostic.options, 1);
+  assert.doesNotMatch(
+    JSON.stringify(diagnostic),
+    /Private area|2750|51\.52|Test park|private-revision|journey/i,
+  );
+});
+
+test("discovery diagnostics record provider, candidate and screening outcomes", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const env = { GEOAPIFY_API_KEY: "test", OPENROUTESERVICE_API_KEY: "test" };
+  const poi = {
+    lat: destination.lat,
+    lon: destination.lon,
+    name: "Test park",
+    country_code: "gb",
+    categories: ["leisure.park"],
+    place_id: "search",
+  };
+  const lead = () => Response.json({ features: [{ properties: poi }] });
+  for (const [make, detail] of [
+    [() => new Response("busy", { status: 429 }), "quota"],
+    [() => new Response("down", { status: 503 }), "unavailable"],
+    [() => new Response("denied", { status: 401 }), "configuration"],
+    [() => Response.json({ features: "bad" }), "invalid_response"],
+  ] as const) {
+    let calls = 0;
+    const diagnostic: PlanDiagnostic = {};
+    assert.deepEqual(
+      await discover(
+        testInput(),
+        env,
+        async () => true,
+        async () => {
+          calls++;
+          return make();
+        },
+        undefined,
+        diagnostic,
+      ),
+      [],
+    );
+    assert.equal(diagnostic.reason, "provider");
+    assert.equal(diagnostic.detail, detail);
+    assert.equal(diagnostic.stage, "places");
+    assert.equal(diagnostic.provider, "geoapify");
+    assert.equal(diagnostic.searches, 1);
+    assert.equal(diagnostic.options, 0);
+    assert.equal(calls, 1);
+  }
+  const run = async (request: typeof fetch) => {
+    const diagnostic: PlanDiagnostic = {};
+    const result = await discover(
+      testInput(),
+      env,
+      async () => true,
+      request,
+      undefined,
+      diagnostic,
+    );
+    return { result, diagnostic };
+  };
+  const detailFailure = await run(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/v2/places") return lead();
+    if (path === "/v2/place-details")
+      return new Response("busy", { status: 429 });
+    throw new Error("unexpected " + path);
+  });
+  assert.deepEqual(detailFailure.result, []);
+  assert.equal(detailFailure.diagnostic.reason, "provider");
+  assert.equal(detailFailure.diagnostic.detail, "quota");
+  assert.equal(detailFailure.diagnostic.stage, "details");
+  assert.equal(detailFailure.diagnostic.provider, "geoapify");
+  assert.equal(detailFailure.diagnostic.searches, 1);
+  assert.equal(detailFailure.diagnostic.details, 1);
+  assert.equal(detailFailure.diagnostic.leads, 1);
+  const noVenues = await run(async () => Response.json({ features: [] }));
+  assert.deepEqual(noVenues.result, []);
+  assert.equal(noVenues.diagnostic.reason, "no_candidates");
+  assert.equal(noVenues.diagnostic.detail, "no_venues");
+  assert.equal(noVenues.diagnostic.stage, "places");
+  assert.equal(noVenues.diagnostic.searches, 2);
+  assert.equal(noVenues.diagnostic.leads, 0);
+  assert.equal(noVenues.diagnostic.options, 0);
+  const noEligible = await run(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/v2/places") return lead();
+    if (path === "/v2/place-details") return Response.json({ features: [] });
+    throw new Error("unexpected " + path);
+  });
+  assert.deepEqual(noEligible.result, []);
+  assert.equal(noEligible.diagnostic.reason, "no_candidates");
+  assert.equal(noEligible.diagnostic.detail, "no_eligible_venues");
+  assert.equal(noEligible.diagnostic.stage, "details");
+  assert.equal(noEligible.diagnostic.leads, 1);
+  assert.equal(noEligible.diagnostic.rejected, 1);
+  const notScheduled = await run(async (url) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/v2/places") return lead();
+    if (path === "/v2/place-details")
+      return Response.json({
+        features: [
+          {
+            properties: {
+              ...poi,
+              opening_hours: "Mo-Su 14:30-15:00",
+              datasource: {
+                raw: { osm_type: "n", osm_id: 123, fee: "no" },
+              },
+            },
+          },
+        ],
+      });
+    throw new Error("unexpected " + path);
+  });
+  assert.deepEqual(notScheduled.result, []);
+  assert.equal(notScheduled.diagnostic.reason, "no_feasible_plan");
+  assert.equal(notScheduled.diagnostic.detail, "schedule");
+  assert.equal(notScheduled.diagnostic.stage, "filter");
+  assert.equal(notScheduled.diagnostic.candidates, 0);
+  assert.equal(notScheduled.diagnostic.options, 0);
+});
+
+test("search diagnostics stay server-side after release and on timeout", async () => {
+  const released = await ready();
+  const diagnostic = {
+    reason: "provider" as const,
+    detail: "quota" as const,
+    stage: "places" as const,
+    provider: "geoapify" as const,
+    searches: 2,
+    leads: 0,
+    options: 0,
+    research: "off" as const,
+  };
+  assert.equal(
+    await released.t.mutation(internal.planning.release, {
+      ...released.args,
+      options: [],
+      diagnostic,
+    }),
+    true,
+  );
+  const stored = await released.t.query(internal.planning.diagnose, {
+    roomId: released.host.roomId,
+  });
+  assert.equal(stored?.state, "done");
+  assert.deepEqual(stored?.diagnostic, diagnostic);
+  const shared = await released.read();
+  assert.equal(shared.searching, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(shared),
+    /diagnostic|quota|geoapify|research|searches/,
+  );
+
+  mock.timers.reset();
+  const timedOut = await ready();
+  mock.timers.tick(121000);
+  assert.equal(await timedOut.release(), false);
+  mock.timers.tick(15000);
+  await timedOut.t.finishInProgressScheduledFunctions();
+  assert.deepEqual((await timedOut.read()).reveal?.options, []);
+  const timeout = await timedOut.t.query(internal.planning.diagnose, {
+    roomId: timedOut.host.roomId,
+  });
+  assert.equal(timeout?.state, "done");
+  assert.equal(timeout?.diagnostic?.reason, "timeout");
+  assert.equal(timeout?.diagnostic?.detail, "deadline");
+  assert.equal(timeout?.diagnostic?.stage, "worker");
+  assert.equal(timeout?.diagnostic?.options, 0);
+  assert.doesNotMatch(
+    JSON.stringify(timeout),
+    /Private area|2750|consent|51\.52|revision|journey/,
+  );
+});
+
+test("worker exceptions persist a coarse diagnostic and no private fields", async () => {
+  const { t, host, read } = await ready();
+  const revision = await t.run(async (ctx) => {
+    const previous = await ctx.db.query("searches").unique();
+    assert.ok(previous);
+    await ctx.db.delete(previous._id);
+    const id = await ctx.db.insert("searches", {
+      roomId: previous.roomId,
+      round: previous.round,
+      revision: previous.revision,
+      started: Date.now(),
+      state: "pending",
+    });
+    return { id, revision: previous.revision };
+  });
+  const oldEnv = process.env;
+  const error = console.error,
+    warn = console.warn;
+  console.error = () => {};
+  console.warn = () => {};
+  try {
+    Object.defineProperty(process, "env", {
+      configurable: true,
+      value: new Proxy(oldEnv, {
+        get(target, property, receiver) {
+          if (property === "GEOAPIFY_API_KEY")
+            throw new Error("synthetic failure");
+          return Reflect.get(target, property, receiver);
+        },
+      }),
+    });
+    await t.action(internal.planWorker.run, revision);
+  } finally {
+    Object.defineProperty(process, "env", {
+      configurable: true,
+      value: oldEnv,
+    });
+    console.error = error;
+    console.warn = warn;
+  }
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  const result = await t.query(internal.planning.diagnose, {
+    roomId: host.roomId,
+  });
+  assert.equal(result?.state, "done");
+  assert.equal(result?.diagnostic?.reason, "error");
+  assert.equal(result?.diagnostic?.detail, "worker_exception");
+  assert.equal(result?.diagnostic?.stage, "worker");
+  assert.equal(result?.diagnostic?.options, 0);
+  assert.doesNotMatch(
+    JSON.stringify(result),
+    /Private area|2750|consent|51\.52|revision|journey|synthetic failure/,
+  );
+  const shared = await read();
+  assert.equal(shared.searching, undefined);
+  assert.doesNotMatch(JSON.stringify(shared), /diagnostic|worker_exception/);
 });
 
 test("a timed-out job gives a batched gap and rejects late results", async () => {

@@ -29,6 +29,19 @@ When exactly two distinct choices have equivalent cost coverage and at least fou
 
 An empty result can mean a coverage gap or no feasible plan. The room gives the same explanation for both. Only the host can retry after the cooldown, and members can review their own replies while edits remain open. Changing a confirmed reply invalidates the earlier result.
 
+### Server-side search diagnostics
+
+The latest search stores a compact diagnostic on its server-only [search record](../convex/schema.ts): a coarse reason (`configuration`, `invalid_input`, `consent`, `firm_need`, `provider`, `no_candidates`, `no_feasible_plan`, `cancelled`, `timeout`, `error` or `found`), optional detail, stage, provider and research outcome, and aggregate counts for searches, details, leads, rejections, candidates, route comparisons and options. Worker exceptions and the two-minute deadline fallback record `error` / `worker_exception` and `timeout` / `deadline`. The [worker](../convex/planWorker.ts) logs only the search ID and coarse reason/detail.
+
+Diagnostics never contain answers, origins, routes, prices, venue names, revision values, provider payloads or secrets. They are not part of shared snapshots, progress, room queries or the user interface; the generic “No match yet” message remains unchanged. Inspect a room’s latest search on the development deployment:
+
+```sh
+npx convex run planning:diagnose '{"roomId":"<room id>"}'
+npx convex data searches
+```
+
+Use synthetic rooms and treat search records as server-only. The shared snapshot still exposes only approved public options or the generic gap.
+
 ### Specific proposals · D12
 
 **Plan something for us** uses the title only for display. Existing rooms use this behaviour too. **I have something in mind** also uses the title to narrow the search. Changing that proposal invalidates any search in progress.
