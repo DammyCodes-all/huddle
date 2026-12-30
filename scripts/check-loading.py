@@ -52,15 +52,21 @@ def subscribe(ws):
     ws.on_message(receive)
 
 
+private_drafts = {}
 def guest(route):
     op = route.request.post_data_json["op"]
     if op in hold:
         held[op] = route
+    elif op == "saveDraft":
+        data = route.request.post_data_json
+        revision = data["revision"] + 1
+        private_drafts["unfinished"] = dict(body=data["body"], revision=revision)
+        route.fulfill(json=revision)
     elif op == "connect":
         route.fulfill(json=dict(viewer="b"*64, expiresAt=expires))
     elif op == "resume":
         route.fulfill(json=dict(name="Jo", round=1, role=role, phase=stage,
-                                destination=city, answer=None))
+                                destination=city, answer=None, **private_drafts))
     else:
         route.abort()
 
@@ -334,5 +340,58 @@ with sync_playwright() as pw:
     release("rsvp", {})
     button("Going").wait_for()
     print("Private cost retry and RSVP passed")
+    # Incomplete AI output must not strand a guest or save an unseen reply.
+    private_drafts.clear()
+    stage, role, hold = "collecting", "guest", {"converse", "save"}
+    page.set_viewport_size(dict(width=390, height=844))
+    page.goto(base + "/share/room" + room)
+    button("Reply privately").tap()
+    def sol_turn(message, reply, draft):
+        page.get_by_label("Reply to Sol").fill(message)
+        button("Send reply").tap()
+        release("converse", dict(reply=reply, draft=draft, chips=["Edit needs"]))
+    draft = dict(time={"from":0, "until":1440}, budget=dict(kind="firm", amountMinor=4000000),
+                 interest=None, details={})
+    sol_turn("All day, 40k, beach and food", "Any specific needs or deal-breakers?", draft)
+    text("Any specific needs or deal-breakers?").wait_for()
+    # Older bubbles must survive even when the model context rolls over.
+    for index in range(8):
+        sol_turn("Keep my budget " + str(index), "Any needs or deal-breakers?", draft)
+        expect(button("Send reply")).to_be_disabled()
+        page.get_by_text("Any needs or deal-breakers?", exact=True).nth(index).wait_for()
+    sol_turn("none", "Here’s a summary. Please review", draft)
+    text("I still need an activity for your reply. What sounds fun?").wait_for()
+    assert "save" not in held
+    text("Draft saved").wait_for()
+    page.evaluate("sessionStorage.clear()")
+    page.reload()
+    button("Reply privately").tap()
+    text("All day, 40k, beach and food").wait_for()
+    text("Keep my budget 7").wait_for()
+    button("Review my reply").tap()
+    expect(page.get_by_label("Amount (NGN)")).to_have_value("40000")
+    page.get_by_label("Activity").select_option("restaurant")
+    page.get_by_label("Other idea (optional)").fill("Beach")
+    button("Use activity").tap()
+    button("Confirm reply").wait_for()
+    button("Back to Sol").tap()
+    sol_turn("yes looks good", "Great! All set. Enjoy your outing.",
+             dict(draft, interest="restaurant", needsSkipped=True,
+                  details=dict(interests=dict(text="Beach",firm=False))))
+    text("Check your answers below. Tap Confirm reply to save them.").wait_for()
+    expect(button("Confirm reply")).to_be_enabled()
+    assert "save" not in held
+    button("Back to room").tap()
+    button("Reply privately").tap()
+    button("Confirm reply").wait_for()
+    button("Confirm reply").tap()
+    text("Saving…").wait_for()
+    trip = held["save"].request.post_data_json["answer"]["trip"]
+    assert trip["budgetMinor"] == 4000000 and trip["interest"] == "restaurant"
+    release("save", {})
+    button("Edit my reply").wait_for()
+    assert not page.evaluate("Object.keys(sessionStorage).some(k => k.includes(':draft:'))")
+    print("Sol partial review, reload, return to chat and explicit save passed")
+
     assert not errors, errors
     browser.close()

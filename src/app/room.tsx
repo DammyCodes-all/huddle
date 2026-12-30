@@ -36,6 +36,7 @@ import { ConfirmedPlan, Admission } from "./confirmed-plan";
 import { GroupMatch } from "./group-match";
 import { FindArea } from "./outing";
 import type { Location } from "../server/location";
+import { checkpoint, type Checkpoint } from "../solCheckpoint";
 import { Conversation } from "./conversation";
 import s from "./room.module.css";
 
@@ -499,6 +500,37 @@ function Session({
   back: () => void;
 }) {
   const { me } = props;
+  // Serialize private writes across screen changes. A stale tab cannot replace
+  // a newer checkpoint, and a delayed write cannot recreate a confirmed draft.
+  const [draftSync] = useState(() => ({
+    revision: me.unfinished?.revision ?? 0,
+    latest: me.unfinished
+      ? checkpoint.parse(JSON.parse(me.unfinished.body))
+      : undefined,
+    queue: Promise.resolve(),
+  }));
+  const [draftStatus, setDraftStatus] = useState("");
+  function autosave(value: Checkpoint) {
+    if (me.answer || JSON.stringify(value) === JSON.stringify(draftSync.latest))
+      return;
+    draftSync.latest = value;
+    setDraftStatus("Saving draft…");
+    draftSync.queue = draftSync.queue.then(async () => {
+      if (value !== draftSync.latest) return;
+      try {
+        draftSync.revision = await send<number>("saveDraft", {
+          roomId: me.roomId,
+          round: me.round,
+          revision: draftSync.revision,
+          body: JSON.stringify(value),
+        });
+        if (value === draftSync.latest) setDraftStatus("Draft saved");
+      } catch {
+        if (value === draftSync.latest) setDraftStatus("Draft not synced");
+      }
+    });
+  }
+
   const data = useQuery(api.guests.watch, {
     roomId: me.roomId,
     viewer: me.viewer,
@@ -549,6 +581,9 @@ function Session({
   return (
     <Room
       {...props}
+      unfinished={me.answer ? undefined : draftSync.latest}
+      autosave={autosave}
+      draftStatus={draftStatus}
       snapshot={data}
       isWebSocketConnected={isWebSocketConnected}
     />
@@ -560,9 +595,15 @@ function Room({
   open,
   setSaved,
   snapshot,
+  unfinished,
+  autosave,
+  draftStatus,
   isWebSocketConnected,
 }: RoomProps & {
   snapshot: Snapshot;
+  unfinished?: Checkpoint;
+  autosave: (draft: Checkpoint) => void;
+  draftStatus: string;
   isWebSocketConnected: boolean;
 }) {
   const { roomId, viewer } = me;
@@ -1044,6 +1085,9 @@ function Room({
   if (dest && step === "trip") {
     return (
       <Conversation
+        unfinished={unfinished}
+        autosave={autosave}
+        draftStatus={draftStatus}
         opening={data?.solOpening}
         dest={dest}
         saved={saved}
@@ -1071,6 +1115,7 @@ function Room({
           if (pending || !editable) return;
           void perform("Saving your reply…", async () => {
             await send("save", { roomId, round, answer });
+
             appendHistory(historyKey, messages);
             setSaved(answer);
             setStep("room");
