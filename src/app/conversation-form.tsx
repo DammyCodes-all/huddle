@@ -146,7 +146,7 @@ export function ConversationForm({
   }
   return (
     <div className="fallback-form" aria-label="Simple reply form">
-      <form onSubmit={applyTime} className="field-group">
+      <form data-field="time" onSubmit={applyTime} className="field-group">
         <h3>When are you free?</h3>
         <div className="times">
           <label>
@@ -189,7 +189,7 @@ export function ConversationForm({
           </p>
         )}
       </form>
-      <form onSubmit={applyBudget} className="field-group">
+      <form data-field="budget" onSubmit={applyBudget} className="field-group">
         <h3>Budget including your ride home</h3>
         <div className="budget-fields">
           <label>
@@ -216,7 +216,11 @@ export function ConversationForm({
           <button disabled={disabled}>Use budget</button>
         </div>
       </form>
-      <form onSubmit={applyInterest} className="field-group">
+      <form
+        data-field="activity"
+        onSubmit={applyInterest}
+        className="field-group"
+      >
         <h3>What sounds fun?</h3>
         <div className="budget-fields">
           <label>
@@ -248,7 +252,7 @@ export function ConversationForm({
           <button disabled={disabled}>Use activity</button>
         </div>
       </form>
-      <form onSubmit={applyNeed} className="field-group">
+      <form data-field="needs" onSubmit={applyNeed} className="field-group">
         <h3>Anything to plan around?</h3>
         <div className="budget-fields">
           <label>

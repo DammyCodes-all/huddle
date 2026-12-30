@@ -429,3 +429,53 @@ test("profile edits preserve membership and only publish the paired name and ava
   assert.deepEqual(data?.avatars, [11, 0]);
   assert.equal((await t.query(guest.resume, member)).role, "guest");
 });
+
+test("Sol drafts stay private, survive recovery, reject stale writes and clear on confirmation", async () => {
+  const { t, member, host, join } = await setup();
+  const other = { roomId: host.roomId, session: (await join()).session };
+  const body = JSON.stringify({
+    draft: { time: null, budget: null, interest: null, details: {} },
+    messages: [{ text: "Private example", mine: true }],
+  });
+  const payload = { ...member, round: 1, revision: 0, body };
+  const before = await t.query(guest.shared, host);
+  assert.equal(await t.mutation(guest.saveDraft, payload), 1);
+  assert.deepEqual(await t.query(guest.shared, host), before);
+  for (const person of [host, other]) {
+    assert.equal((await t.query(guest.resume, person)).unfinished, undefined);
+    const { viewer } = await t.mutation(guest.connect, person);
+    assert.ok(
+      !JSON.stringify(
+        await t.query(guest.watch, { roomId: host.roomId, viewer }),
+      ).includes("Private example"),
+    );
+  }
+  assert.equal((await t.query(guest.resume, member)).answer, null);
+  await assert.rejects(t.mutation(guest.saveDraft, payload));
+  await assert.rejects(
+    t.mutation(guest.saveDraft, { ...payload, round: 2, revision: 1 }),
+  );
+  await assert.rejects(
+    t.mutation(guest.saveDraft, { ...payload, revision: 1, body: "{}" }),
+  );
+  const { token } = await t.mutation(guest.issueRecovery, member);
+  const { session } = await t.mutation(guest.recover, {
+    roomId: member.roomId,
+    token,
+  });
+  const moved = { roomId: member.roomId, session };
+  await assert.rejects(t.query(guest.resume, member));
+  assert.deepEqual((await t.query(guest.resume, moved)).unfinished, {
+    revision: 1,
+    body,
+  });
+  await t.mutation(guest.save, { ...moved, round: 1, answer });
+  assert.equal((await t.query(guest.resume, moved)).unfinished, undefined);
+  await assert.rejects(t.mutation(guest.saveDraft, { ...payload, session }));
+  assert.equal(
+    await t.run(
+      async (ctx) => (await ctx.db.query("solDrafts").collect()).length,
+    ),
+    0,
+  );
+});

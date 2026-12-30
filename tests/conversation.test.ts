@@ -378,3 +378,46 @@ test("review needs time, budget, activity and an answer or skip for needs", () =
   };
   assert.ok(readyForReview({ ...partial, details }));
 });
+
+import { guideReview, missingField } from "../src/app/sol-draft.ts";
+
+test("A needs decline completes the captured reply, even if the model missed the skip", () => {
+  const draft = {
+    ...emptyDraft(),
+    time: { from: 0, until: 1440 },
+    budget: { kind: "firm" as const, amountMinor: 4000000 },
+    interest: "restaurant" as const,
+  };
+  const question =
+    "Do you have any specific needs or deal-breakers for the outing?";
+  const result = {
+    reply: "Great! All set. Enjoy your outing.",
+    draft,
+    chips: ["Edit needs"],
+  };
+  const review = guideReview(result, "none", question);
+  assert.ok(readyForReview(review.draft));
+  assert.match(review.reply, /Confirm reply/);
+  assert.equal(review.draft.budget?.amountMinor, 4000000);
+  for (const message of [
+    "yes looks good",
+    null,
+    "none except step-free access",
+  ]) {
+    const incomplete = guideReview(result, message, question);
+    assert.equal(missingField(incomplete.draft), "needs");
+    assert.doesNotMatch(incomplete.reply, /All set/);
+  }
+  assert.equal(
+    guideReview(result, "none", "What activity?").draft.needsSkipped,
+    undefined,
+  );
+  const missingActivity = guideReview(
+    { ...result, draft: { ...draft, interest: null } },
+    "none",
+    question,
+  );
+  assert.equal(missingField(missingActivity.draft), "activity");
+  assert.equal(missingActivity.draft.needsSkipped, true);
+  assert.match(missingActivity.reply, /activity/);
+});

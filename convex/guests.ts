@@ -1,3 +1,4 @@
+import { checkpoint } from "../src/solCheckpoint.ts";
 import { internal } from "./_generated/api.js";
 import { scheduleProgress } from "./batches.ts";
 import { ConvexError, v } from "convex/values";
@@ -206,6 +207,50 @@ export const join = mutation({
     return addMember(ctx, room, name, "guest", avatar);
   },
 });
+function findDraft(ctx: QueryCtx, memberId: Id<"members">, round: number) {
+  return ctx.db
+    .query("solDrafts")
+    .withIndex("by_member_round", (q) =>
+      q.eq("memberId", memberId).eq("round", round),
+    )
+    .unique();
+}
+export const saveDraft = mutation({
+  args: { ...access, revision: v.number(), body: v.string() },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const { room, member } = await verify(ctx, args);
+    if (room.respondents || args.body.length > 200000) deny();
+    let parsed;
+    try {
+      parsed = checkpoint.safeParse(JSON.parse(args.body));
+    } catch {
+      deny();
+    }
+    if (!parsed.success) deny();
+    const row = await findDraft(ctx, member._id, room.round);
+    if ((row?.revision ?? 0) !== args.revision)
+      throw new ConvexError("Draft changed");
+    const confirmed = await ctx.db
+      .query("privateReplies")
+      .withIndex("by_member_round", (q) =>
+        q.eq("memberId", member._id).eq("round", room.round),
+      )
+      .unique();
+    if (confirmed) deny();
+    const revision = args.revision + 1,
+      body = JSON.stringify(parsed.data);
+    if (row) await ctx.db.patch(row._id, { revision, body });
+    else
+      await ctx.db.insert("solDrafts", {
+        memberId: member._id,
+        round: room.round,
+        revision,
+        body,
+      });
+    return revision;
+  },
+});
 export const resume = query({
   args: auth,
   returns: v.object({
@@ -216,6 +261,9 @@ export const resume = query({
     round: v.number(),
     destination: v.optional(destination),
     answer: v.union(reply, v.null()),
+    unfinished: v.optional(
+      v.object({ revision: v.number(), body: v.string() }),
+    ),
   }),
   handler: async (ctx, args) => {
     const { member, room } = await verify(ctx, args);
@@ -225,7 +273,19 @@ export const resume = query({
         q.eq("memberId", member._id).eq("round", room.round),
       )
       .unique();
+    const unfinished =
+      !own && room.phase === "collecting" && !room.respondents
+        ? await findDraft(ctx, member._id, room.round)
+        : null;
     return {
+      ...(unfinished
+        ? {
+            unfinished: {
+              body: unfinished.body,
+              revision: unfinished.revision,
+            },
+          }
+        : {}),
       name: member.name,
       ...(member.avatar === undefined ? {} : { avatar: member.avatar }),
       role: member.role,
@@ -627,6 +687,8 @@ export const save = mutation({
         await scheduleProgress(ctx, room);
       }
     }
+    const unfinished = await findDraft(ctx, member._id, room.round);
+    if (unfinished) await ctx.db.delete(unfinished._id);
     const revision = mint();
     if (row) await ctx.db.patch(row._id, { answer, revision });
     else {

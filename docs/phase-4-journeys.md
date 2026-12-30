@@ -18,7 +18,7 @@ Use the room as the place everyone returns to. Give each member one next action 
 | Current plan | After admission, one shared itinerary with directions and calendar action | Share the current invitation or RSVP privately |
 | Recovery | A separate private device transfer | Confirm transfer and return to the latest room state |
 
-These are destinations within a flow, not a permanent navigation bar. Keep host controls in the room. Back from a venue returns to the same selection. Back from private input returns to the room without publishing a draft. Warn before discarding unsaved changes. Reload restores confirmed answers only. Recheck membership, stage and version on return.
+These are destinations within a flow, not a permanent navigation bar. Keep host controls in the room. Back from a venue returns to the same selection. Back from private input returns to the room without publishing a draft. Warn before discarding unsaved changes. Reopening private input restores the latest synced first reply for the verified member and active collecting round, including after device transfer. Confirmed answers take precedence. Recheck membership, stage and version on return.
 
 ## Walk through one Saturday in Lagos
 

@@ -335,6 +335,12 @@ export default defineSchema({
     .index("by_viewer", ["viewerHash"])
     .index("by_session", ["sessionHash"])
     .index("by_recovery", ["recoveryHash"]),
+  solDrafts: defineTable({
+    memberId: v.id("members"),
+    round: v.number(),
+    revision: v.number(),
+    body: v.string(),
+  }).index("by_member_round", ["memberId", "round"]),
   privateReplies: defineTable({
     memberId: v.id("members"),
     round: v.number(),

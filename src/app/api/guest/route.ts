@@ -185,6 +185,23 @@ export async function POST(request: NextRequest) {
         });
         return NextResponse.json(text, { headers });
       }
+      case "saveDraft":
+        if (
+          !Number.isSafeInteger(round) ||
+          !Number.isSafeInteger(data.revision) ||
+          typeof data.body !== "string" ||
+          data.body.length > 200000
+        )
+          return fail(400);
+        return NextResponse.json(
+          await db.mutation(guests.saveDraft, {
+            ...auth,
+            round,
+            body: data.body,
+            revision: data.revision,
+          }),
+          { headers },
+        );
       case "converse": {
         if (
           data.consent !== true ||

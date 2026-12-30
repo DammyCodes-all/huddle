@@ -27,6 +27,8 @@ import {
 import { TravelSettings } from "./travel-settings";
 import { Voice } from "./voice";
 import { ConversationForm } from "./conversation-form";
+import type { Checkpoint } from "../solCheckpoint";
+import { guideReview, missingField } from "./sol-draft";
 import "./conversation.css";
 
 export type Destination = NonNullable<Identity["destination"]>;
@@ -41,6 +43,9 @@ type Turn = {
   previous?: ConversationInput["previous"];
 };
 type Props = {
+  unfinished?: Checkpoint;
+  autosave: (draft: Checkpoint) => void;
+  draftStatus: string;
   opening?: { reply: string; chips: string[] };
   dest: Destination;
   saved: Identity["answer"];
@@ -86,6 +91,9 @@ function travelLabel(travel: Trip["travel"], price: (n: number) => string) {
 }
 
 export function Conversation({
+  unfinished,
+  autosave,
+  draftStatus,
   opening,
   dest,
   saved,
@@ -98,6 +106,7 @@ export function Conversation({
   transcribe,
 }: Props) {
   const previous = saved?.trip;
+  const [resume] = useState(unfinished);
   const day = new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
     weekday: "long",
@@ -105,6 +114,7 @@ export function Conversation({
     month: "short",
   }).format(new Date(dest.day));
   const [draft, setDraft] = useState<ConversationDraft>(() => {
+    if (resume) return resume.draft;
     const details: ConversationDraft["details"] = {};
     for (const key of mutableDetails) {
       if (saved?.details?.[key]) details[key] = { ...saved.details[key] };
@@ -127,6 +137,7 @@ export function Conversation({
     };
   });
   const [details, setDetails] = useState<Details>(() => {
+    if (resume) return { ...resume.draft.details };
     const initial: Details = {};
     for (const key of mutableDetails) {
       if (saved?.details?.[key]) initial[key] = { ...saved.details[key] };
@@ -154,10 +165,21 @@ export function Conversation({
           chips: ["All day", "12–5 PM", "5–9 PM"],
         }),
   );
-  const [messages, setMessages] = useState<Message[]>([{ text: first.reply }]);
+  // A message interrupted by a reload can be retried but never auto-sent.
+  const last = resume?.messages.at(-1);
+  const retryText = last?.mine ? last.text : "";
+  const [messages, setMessages] = useState<Message[]>(() =>
+    resume
+      ? retryText
+        ? resume.messages.slice(0, -1)
+        : resume.messages
+      : [{ text: first.reply }],
+  );
   const [mode, setMode] = useState<"ai" | "form">("ai");
-  const [text, setText] = useState("");
-  const [chips, setChips] = useState(first.chips);
+  const [text, setText] = useState(retryText);
+  const [chips, setChips] = useState(
+    resume ? (resume.previous?.at(-1)?.chips ?? []) : first.chips,
+  );
   const [focus, setFocus] = useState<Focus | null>(null);
   const [problem, setProblem] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -167,10 +189,10 @@ export function Conversation({
   const controls = useRef<HTMLDivElement>(null);
   const travelDialog = useRef<HTMLDialogElement>(null);
   const thread = useRef<HTMLElement>(null);
-  const recent = useRef<NonNullable<Turn["previous"]>>([
-    { message: null, ...first },
-  ]);
-  const summaryRef = useRef<string | undefined>(undefined);
+  const recent = useRef<NonNullable<Turn["previous"]>>(
+    resume?.previous ?? [{ message: null, ...first }],
+  );
+  const summaryRef = useRef<string | undefined>(resume?.summary);
   function resetContext() {
     recent.current = [];
     summaryRef.current = undefined;
@@ -184,8 +206,33 @@ export function Conversation({
   const period = draft.time
     ? clockRange(draft.time.from, draft.time.until)
     : "";
-  const [clarifying, setClarifying] = useState(false);
-  const complete = readyForReview(draft) && (mode === "form" || !clarifying);
+  const complete = readyForReview(draft);
+  const missing = missingField(draft);
+  const checkpointMessages =
+    resume &&
+    retryText &&
+    text === retryText &&
+    messages.length === resume.messages.length - 1
+      ? resume.messages
+      : messages;
+  useEffect(() => {
+    if (saved || !editable || pending) return;
+    if (
+      checkpointMessages.length === 1 &&
+      !draft.time &&
+      !draft.budget &&
+      !draft.interest &&
+      !draft.needsSkipped &&
+      !Object.keys(draft.details).length
+    )
+      return;
+    autosave({
+      draft,
+      messages: checkpointMessages,
+      previous: recent.current,
+      summary: summaryRef.current,
+    });
+  }, [draft, saved, editable, pending, checkpointMessages]);
   const price = (n: number) =>
     new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -273,7 +320,10 @@ export function Conversation({
     const el = thread.current;
     if (!el) return;
     if (mode === "form") {
-      el.scrollTop = 0;
+      const target = missing
+        ? el.querySelector('[data-field="' + missing + '"]')
+        : el.querySelector(".summary");
+      target?.scrollIntoView({ block: "start" });
       return;
     }
     const latest = el.querySelector(":scope > p:last-of-type");
@@ -284,7 +334,7 @@ export function Conversation({
         parseFloat(getComputedStyle(el).paddingTop)
       : el.scrollHeight;
     el.scrollTo({ top, behavior: reduced() ? "instant" : "smooth" });
-  }, [messages, mode, voice, problem, proposal, complete]);
+  }, [messages, mode, voice, problem, proposal, complete, missing]);
   useLayoutEffect(() => {
     if (input.current) {
       input.current.style.height = "auto";
@@ -352,13 +402,13 @@ export function Conversation({
     result: NonNullable<typeof proposal>,
     message: string | null,
   ) {
+    result = guideReview(result, message, recent.current.at(-1)?.reply ?? "");
     recent.current = [
       ...recent.current,
       { message, reply: result.reply, chips: result.chips },
     ].slice(-exchangeLimit);
     summaryRef.current = result.summary;
     setProposal(null);
-    setClarifying(result.reply.includes("?"));
     applyDraft(result.draft);
     setMessages((history) => [...history, { text: result.reply }]);
     setChips(result.chips);
@@ -371,7 +421,7 @@ export function Conversation({
     setMode("ai");
     setProblem("");
     setFailed(null);
-    void runTurn(null, previous ? "review" : null, false);
+    setFocus(null);
   }
   function retryAi() {
     if (!failed || thinking || disabled || voice) return;
@@ -546,7 +596,10 @@ export function Conversation({
           <button className="back" onClick={onBack} disabled={pending}>
             Back to room
           </button>
-          <span>{lockIcon}Only you</span>
+          <span>
+            {lockIcon}
+            {draftStatus || "Only you"}
+          </span>
         </div>
         <ConversationSol
           state={
@@ -577,6 +630,12 @@ export function Conversation({
                   {m.text}
                 </p>
               ))}
+              {resume && messages.length === resume.messages.length && (
+                <p>
+                  Your unfinished reply is here. You can keep chatting or review
+                  your answers.
+                </p>
+              )}
               {mode === "form" && (
                 <div id="simple-form">
                   {text.trim() && (
@@ -701,15 +760,21 @@ export function Conversation({
                       disabled={disabled || thinking}
                       onClick={startAi}
                     >
-                      Start with Sol
+                      Back to Sol
                     </button>
                   )}
                 </>
               )}
               {mode === "ai" && !proposal && (
                 <>
-                  {!thinking && !voice && !text.trim() && chips.length > 0 && (
+                  {!thinking && !voice && !text.trim() && (
                     <div className="choices">
+                      {!complete &&
+                        (resume || messages.length > 1) &&
+                        choice("Review my reply", () => {
+                          setProblem("");
+                          setMode("form");
+                        })}
                       {chips
                         .filter(
                           (label) =>
