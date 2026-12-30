@@ -71,6 +71,7 @@ type Visit = {
   duration: number;
 };
 export type Suggestion = Visit & {
+  hoursUnverified?: true;
   venueOnly?: "idea" | "review";
   onward?: Visit[];
   costIncomplete: boolean;
@@ -136,7 +137,11 @@ export async function inspectListing(
   key: string,
   request: typeof fetch,
   checkSite: ReturnType<typeof siteReader>,
-  missingHours?: (url: string, about?: string) => void,
+  missingHours?: (
+    url: string,
+    about: string | undefined,
+    listing: Omit<Listing, "hours">,
+  ) => void,
   diagnostic?: PlanDiagnostic,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
@@ -210,15 +215,7 @@ export async function inspectListing(
   );
   if (site === "closed") return null;
   const hours = mapped ?? site?.hours;
-  if (!hours) {
-    if (!rules)
-      missingHours?.(
-        "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
-        about,
-      );
-    return null;
-  }
-  if (site?.hours) {
+  if (hours && site?.hours) {
     hours[0] = Math.max(hours[0], site.hours[0]);
     hours[1] = Math.min(hours[1], site.hours[1]);
     if (hours[1] <= hours[0]) return null;
@@ -227,8 +224,10 @@ export async function inspectListing(
   if (site?.lastEntry !== undefined) {
     facts.lastEntry = site.lastEntry;
     // All current stops last 60 minutes. Enforce last entry after routing too.
-    hours[1] = Math.min(hours[1], site.lastEntry + 60);
-    if (hours[1] - hours[0] < 60) return null;
+    if (hours) {
+      hours[1] = Math.min(hours[1], site.lastEntry + 60);
+      if (hours[1] - hours[0] < 60) return null;
+    }
   }
   if (site?.setMeal !== undefined) facts.setMealMinor = site.setMeal;
   if (site?.extraCharge) facts.extraCharge = true;
@@ -272,7 +271,7 @@ export async function inspectListing(
       : undefined;
   if (meal !== undefined) facts.mealTotal = true;
   const paidMinor = meal ?? admission;
-  return {
+  const listing = {
     ...(about ? { about } : {}),
     ...(Object.keys(facts).length ? { facts } : {}),
     ...(paidMinor !== undefined ? { paidMinor } : {}),
@@ -280,7 +279,6 @@ export async function inspectListing(
     lat: hit.lat,
     lon: hit.lon,
     activity,
-    hours,
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
     free:
@@ -290,14 +288,20 @@ export async function inspectListing(
       raw.charge === undefined &&
       ["park", "museum"].includes(activity),
   };
+  if (!hours) {
+    if (!rules) missingHours?.(listing.url, about, listing);
+    return null;
+  }
+  return { ...listing, hours };
 }
+
 function fareBound(travel: NonNullable<Answer["trip"]>["travel"]) {
   if (!travel) return;
   return travel.mode === "drive"
     ? (travel.fixedFareMinor ?? travel.maxFareMinor)
     : 0;
 }
-function supportsAccess(input: Input, item: Listing) {
+function supportsAccess(input: Input, item: Pick<Listing, "facts">) {
   return (
     !input.answers.some((a) => a.trip?.travel?.mode === "wheelchair") ||
     (item.facts?.wheelchair === true && item.facts.stepFree === true)
@@ -392,7 +396,12 @@ function comparePool(input: Input, pool: Listing[]) {
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
 // A time to consider at the venue. It says nothing about anyone's journey.
-function venueSlot(input: Input, item: Listing, now: number) {
+function venueSlot(
+  input: Input,
+  item: Omit<Listing, "hours">,
+  now: number,
+  window: readonly number[],
+) {
   const { day, zone } = input.destination;
   const local =
     Temporal.Instant.fromEpochMilliseconds(now).toZonedDateTimeISO(zone);
@@ -410,13 +419,13 @@ function venueSlot(input: Input, item: Listing, now: number) {
     Math.ceil(
       Math.max(
         earliest,
-        item.hours[0],
+        window[0]!,
         ...input.answers.map((a) => a.trip!.from),
       ) / 15,
     ) * 15;
   if (
     start + 60 >
-      Math.min(item.hours[1], ...input.answers.map((a) => a.trip!.until)) ||
+      Math.min(window[1]!, ...input.answers.map((a) => a.trip!.until)) ||
     start > (item.facts?.lastEntry ?? 1440)
   )
     return;
@@ -529,7 +538,10 @@ export async function discover(
       );
       return [];
     }
-    if (venues && /\bbeach(?:es)?\b/i.test(details?.interests?.text ?? ""))
+    if (
+      mode === "includeVenues" &&
+      /\bbeach(?:es)?\b/i.test(details?.interests?.text ?? "")
+    )
       votes.set("beach", (votes.get("beach") ?? 0) + 1);
     if (trip.interest !== "any")
       votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
@@ -570,6 +582,8 @@ export async function discover(
   const examined = new Set<string>();
   const found = new Map<string, Listing>();
   const eligible: Listing[] = [];
+  // Never pass unverified hours into the verified itinerary engine.
+  const tentative = new Map<string, Omit<Listing, "hours">>();
   const screened = { access: 0, budget: 0, schedule: 0, proposal: 0 };
   const bump = (key: "searches" | "details" | "leads" | "rejected", by = 1) => {
     if (diagnostic) diagnostic[key] = (diagnostic[key] ?? 0) + by;
@@ -672,7 +686,15 @@ export async function discover(
         key!,
         request,
         checkSite,
-        undefined,
+        mode === "includeVenues"
+          ? (url, _about, listing) => {
+              if (
+                supportsAccess(input, listing) &&
+                costFit(input, [listing]) !== "overBudget"
+              )
+                tentative.set(url, listing);
+            }
+          : undefined,
         diagnostic,
       );
       if (item === "stop") {
@@ -705,7 +727,8 @@ export async function discover(
           ? "access"
           : costFit(input, [candidate]) === "overBudget"
             ? "budget"
-            : venueSlot(input, candidate, Date.now()) === undefined
+            : venueSlot(input, candidate, Date.now(), candidate.hours) ===
+                undefined
               ? "schedule"
               : "ok";
       if (fit !== "ok") {
@@ -825,10 +848,15 @@ export async function discover(
           );
       }
     }
-    if (venues) {
+    const unverified = !eligible.length && tentative.size > 0;
+    if (venues || unverified) {
       const options: Suggestion[] = [];
-      for (const item of eligible) {
-        const start = venueSlot(input, item, Date.now());
+      const pool: Array<Omit<Listing, "hours"> & { hours?: Listing["hours"] }> =
+        unverified ? [...tentative.values()] : eligible;
+      for (const item of pool) {
+        // With no listed hours, propose only a time the group shares.
+        const window = item.hours ?? idea?.hours ?? [0, 1440];
+        const start = venueSlot(input, item, Date.now(), window);
         if (start === undefined) continue;
         const { name, url, activity, lat, lon, about, facts } = item;
         options.push({
@@ -840,6 +868,7 @@ export async function discover(
           ...(facts ? { facts } : {}),
           start,
           duration: 60,
+          ...(unverified ? { hoursUnverified: true as const } : {}),
           venueOnly: firm || capped ? "idea" : "review",
           costIncomplete: true,
         });

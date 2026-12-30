@@ -373,6 +373,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     place_id: "search",
   };
   const extra: Record<string, string> = {};
+  let hours: string | undefined = "Tu-Fr 09:00-17:00";
   let name = poi.name,
     routes = 0;
   const request: typeof fetch = async (url) => {
@@ -387,7 +388,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
               ...poi,
               name,
               place_id: "canonical",
-              opening_hours: "Tu-Fr 09:00-17:00",
+              opening_hours: hours,
               datasource: {
                 raw: { osm_type: "w", osm_id: 123, fee: "no", ...extra },
               },
@@ -450,12 +451,25 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   );
   for (const a of skipped.answers) a.trip!.budgetMinor = "flexible";
   assert.equal((await venues())[0]?.venueOnly, "review");
+  hours = undefined;
+  const [proposed] = await venues();
+  assert.equal(proposed?.hoursUnverified, true);
+  assert.equal(proposed?.venueOnly, "review");
+  assert.equal(proposed?.start, 600);
+  assert.equal(proposed?.facts?.siteHours, undefined);
+  assert.deepEqual(await search(), []);
+  hours = "Mo-We 09:00-18:00";
+  assert.deepEqual(await venues(), []);
+  hours = "unknown";
+  assert.deepEqual(await venues(), []);
+  hours = undefined;
   skipped.answers[1]!.details = {
     needs: { text: "must have shade", firm: true },
   };
   assert.equal((await venues())[0]?.venueOnly, "idea");
   skipped.answers[1]!.trip!.until = 650;
   assert.deepEqual(await venues(), []);
+  hours = "Tu-Fr 09:00-17:00";
   assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
