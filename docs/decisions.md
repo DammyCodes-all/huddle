@@ -30,13 +30,13 @@ Choose a display name and customise an assigned avatar. Resume on the same devic
 
 ## D05 · Speak, type or tap
 
-Ask one short question at a time. Accept a voice message, a written answer or quick choices. Keep retries in the AI conversation. Show an editable summary automatically when the draft is complete so each friend can check what Huddle understood before confirming.
+Ask one short question at a time. Keep departure and the deadline for getting home separately until both are known, unless the person explicitly says all day. Preserve the other end when one changes. Clarify a budget only when its limit or coverage is unclear. Accept a voice message, a written answer or quick choices. Keep retries in the AI conversation. Show an editable summary automatically when the draft is complete so each friend can check what Huddle understood before confirming.
 
 **Check** · Correct a transcript before saving and test the typed fallback.
 
 ## D06 · Share only what matters
 
-Ask for a name, availability and a budget or “I’m flexible”. A starting neighbourhood enables travel estimates. Transport, interests, dietary needs, accessibility requirements and deal-breakers are optional. Let people mark what is firm and what can change.
+Ask for a name, availability and a budget or “I’m flexible”. Each person can privately choose a public starting point and allow travel estimates. Save that choice separately from the conversation sent to Sol. Transport, interests, dietary needs, accessibility requirements and deal-breakers are optional. Let people mark what is firm and what can change.
 
 **Check** · Keep a firm budget unchanged after edits to interests.
 
@@ -50,7 +50,9 @@ New rooms plan for one place. Keep short itineraries available for existing room
 
 ## D02 · Lead with one recommendation
 
-Reveal Best Match first. Offer Budget Hero for affordability and Wildcard for a surprise. Show fewer if there are no suitable alternatives. Explain the trade-offs, including whether one friend would face a much longer journey, without naming anyone.
+When travel checks are unavailable, suggest individual places using the outing area, opening hours and shared time window. Label travel and total costs unchecked. Allow the group to decide after checking their own journeys only when there are no unverified firm requirements or caps. Otherwise show ideas for exploration only and reject votes on the server. Never label these suggestions Best Match.
+
+For verified itineraries reveal Best Match first. Offer Budget Hero for affordability and Wildcard for a surprise. Show fewer if there are no suitable alternatives. Explain the trade-offs, including whether one friend would face a much longer journey, without naming anyone.
 
 **Check** · Show only one viable result without filler or identifying explanations.
 

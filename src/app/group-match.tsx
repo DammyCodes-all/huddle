@@ -292,8 +292,13 @@ export function GroupMatch({
     const paid = visit.facts?.mealTotal
       ? visit.facts.setMealMinor
       : visit.facts?.admissionMinor;
-    const why =
-      option.comparison === "tradeoff"
+    const warning =
+      option.venueOnly === "idea"
+        ? "We can’t verify every requirement, so this place is for exploring only. Travel hasn’t been checked."
+        : "Check your journey both ways and the total cost before voting.";
+    const why = option.venueOnly
+      ? warning
+      : option.comparison === "tradeoff"
         ? "This shortens the longest round trip, though the average trip is longer."
         : option.comparison === "shorter"
           ? "This shortens the longest round trip without increasing average travel time."
@@ -324,8 +329,9 @@ export function GroupMatch({
             )
           }
           match
-          best={index === 0}
-          label={view.label}
+          venueOnly={!!option.venueOnly}
+          best={index === 0 && !option.venueOnly}
+          label={option.venueOnly ? "Place to consider" : view.label}
           venues={shown.map((v, i) => ({
             ...v,
             meta:
@@ -340,27 +346,39 @@ export function GroupMatch({
           info={() => sources.current?.showModal()}
           status={error || (progress ? <Progress>{progress}</Progress> : null)}
           description={
-            view.message ?? (
+            option.venueOnly ? (
               <>
-                {experience}{" "}
-                {itinerary
-                  ? "This stop fits the group’s day."
-                  : timing + " fits everyone’s schedule."}
-                {paid !== undefined && paid > 0 && (
-                  <small className="cost-note">
-                    {money(dest, paid)}{" "}
-                    {visit.facts?.mealTotal ? "set meal" : "entry"}
-                  </small>
-                )}
-                {option.costIncomplete && (
-                  <small className="cost-note">Some costs are unknown</small>
-                )}
+                {view.message} {warning}
               </>
+            ) : (
+              (view.message ?? (
+                <>
+                  {experience}{" "}
+                  {itinerary
+                    ? "This stop fits the group’s day."
+                    : timing + " fits everyone’s schedule."}
+                  {paid !== undefined && paid > 0 && (
+                    <small className="cost-note">
+                      {money(dest, paid)}{" "}
+                      {visit.facts?.mealTotal ? "set meal" : "entry"}
+                    </small>
+                  )}
+                  {option.costIncomplete && (
+                    <small className="cost-note">Some costs are unknown</small>
+                  )}
+                </>
+              ))
             )
           }
           actions={
             <>
-              {view.actions}
+              {option.venueOnly === "idea"
+                ? review && (
+                    <button className="secondary" onClick={review}>
+                      Edit my reply
+                    </button>
+                  )
+                : view.actions}
               <Directions venue={visit} />
             </>
           }
@@ -391,13 +409,15 @@ export function GroupMatch({
                 price={paid}
                 format={(n) => money(dest, n)}
                 notice={
-                  view.message ??
-                  (visit.activity === "gallery" &&
-                  visit.duration === 60 &&
-                  !itinerary &&
-                  !option.comparison
-                    ? undefined
-                    : why)
+                  option.venueOnly
+                    ? warning
+                    : (view.message ??
+                      (visit.activity === "gallery" &&
+                      visit.duration === 60 &&
+                      !itinerary &&
+                      !option.comparison
+                        ? undefined
+                        : why))
                 }
                 step={(d) => {
                   const i = (selected + d + shown.length) % shown.length;

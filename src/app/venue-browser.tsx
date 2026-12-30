@@ -17,6 +17,7 @@ type Props = {
   select: (index: number) => void;
   label: string;
   match?: boolean;
+  venueOnly?: boolean;
   best?: boolean;
   info: () => void;
   description: ReactNode;
@@ -93,6 +94,7 @@ export function VenueBrowser({
   label,
   info,
   match,
+  venueOnly,
   best,
   description,
   extra,
@@ -153,7 +155,7 @@ export function VenueBrowser({
       aria-controls="extra"
       onClick={() => setLevel(expanded ? "middle" : "high")}
     >
-      {match
+      {match && !venueOnly
         ? expanded
           ? "Close plan"
           : "Review plan"
