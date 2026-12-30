@@ -58,14 +58,51 @@ export function Opening({
   );
 }
 
+export function RoomNotice({
+  title,
+  children,
+  retry,
+  updates,
+}: {
+  title: string;
+  children: ReactNode;
+  retry?: string;
+  updates?: ReactNode;
+}) {
+  return (
+    <main className={s.opening}>
+      <div>
+        <div className={s.sol} aria-hidden="true" />
+        {updates && (
+          <div className={"decision-room " + s.updates}>{updates}</div>
+        )}
+        <div role="status">{title}</div>
+        <div className={s.help}>
+          <p>{children}</p>
+          {retry && <button onClick={() => location.reload()}>{retry}</button>}
+          <a href="/">Back home</a>
+        </div>
+      </div>
+    </main>
+  );
+}
+
 // The server cannot see URL fragments. Set only a boolean before first paint,
 // so a room link never flashes the welcome controls while JS downloads.
-export function FirstPaint({ children }: { children: ReactNode }) {
+export function FirstPaint({
+  children,
+  pending,
+  error,
+}: {
+  children?: ReactNode;
+  pending?: boolean;
+  error?: string;
+}) {
   const [initial, setInitial] = useState(true);
   useEffect(() => setInitial(false), []);
   return (
     <>
-      {initial && (
+      {(initial || pending) && (
         <>
           <script
             suppressHydrationWarning
@@ -74,8 +111,8 @@ export function FirstPaint({ children }: { children: ReactNode }) {
                 'if(location.hash.startsWith("#room=")) document.currentScript.dataset.room=""',
             }}
           />
-          <div className={s.boot}>
-            <Opening />
+          <div className={pending ? undefined : s.boot}>
+            <Opening error={error} />
           </div>
         </>
       )}

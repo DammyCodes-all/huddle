@@ -122,3 +122,9 @@ script[data-room] + .boot {
     transform: translateY(-6px);
   }
 }
+.updates {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  font: 400 17px/1.45 var(--body);
+}

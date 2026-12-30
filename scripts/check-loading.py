@@ -20,8 +20,12 @@ feed = dict(expires=expires, pending=False, items=[place], shared=[], saved=[])
 
 
 def snapshot(stage):
+    if stage == "expired":
+        return None
     value = dict(title="Test day", phase="collecting", names=["Jo"], avatars=[0],
                  entryOpen=True, round=1, progress=None)
+    if stage == "reopened":
+        value["round"] = 2
     if stage in ("confirmed", "vote"):
         decision = dict(current=dict(stage=stage, version=1, choices=[0], closes=expires),
                         eligible=True, submitted=False)
@@ -55,7 +59,7 @@ def guest(route):
     elif op == "connect":
         route.fulfill(json=dict(viewer="b"*64, expiresAt=expires))
     elif op == "resume":
-        route.fulfill(json=dict(name="Jo", round=1, role="host", phase=stage,
+        route.fulfill(json=dict(name="Jo", round=1, role=role, phase=stage,
                                 destination=city, answer=None))
     else:
         route.abort()
@@ -80,6 +84,7 @@ with sync_playwright() as pw:
     page.route("**/api/guest", guest)
     button = lambda label: page.get_by_role("button", name=label, exact=True)
     text = lambda label: page.get_by_text(label, exact=True)
+    role = "host"
     stage, hold, held = "collecting", set(), {}
 
     for path in ["/", "/recover"] + ["/share/" + k for k in
@@ -116,6 +121,48 @@ with sync_playwright() as pw:
     button("Try again").press("Enter")
     button("Explore places").wait_for(timeout=8000)
     print("Room pre-hydration, reduced motion, network failure and keyboard retry passed")
+
+    # Observe painted frames, including those before hydration. A returning
+    # guest must never pass through Welcome or the extra check-in card.
+    page.add_init_script("""
+        window.roomFrames = [];
+        function sample() {
+            const body = document.body;
+            if (body && location.hash.startsWith('#room=')) {
+                const copy = body.innerText.trim();
+                const main = document.querySelector('main');
+                const frame = copy.startsWith('Opening your room…') && main &&
+                    getComputedStyle(main).display === 'grid' ? 'opening' :
+                    document.querySelector('.waiting.decision-room') ? 'room' :
+                    copy.slice(0, 50);
+                if ((copy || roomFrames.length) && roomFrames.at(-1) !== frame)
+                    roomFrames.push(frame);
+            }
+            requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+    """)
+    role = "guest"
+    for width in [390, 1280]:
+        page.set_viewport_size(dict(width=width, height=844))
+        hold = {"resume"}
+        page.reload()
+        page.wait_for_function("roomFrames.includes('opening')")
+        release("resume", dict(name="Jo", round=1, role=role, phase=stage,
+                                destination=city, answer=None))
+        button("Explore places").wait_for()
+        page.wait_for_function("roomFrames.includes('room')")
+        frames = page.evaluate("roomFrames")
+        assert frames == ["opening", "room"], frames
+    stage, hold = "expired", set()
+    page.reload()
+    text("Session ended").wait_for()
+    expect(page.locator("main")).to_have_css("display", "grid")
+    stage = "reopened"
+    page.reload()
+    button("Join the new round").wait_for()
+    stage = "collecting"
+    print("Guest refresh went directly to the room, expired session stayed styled")
 
     for width in [390, 1280]:
         page.set_viewport_size(dict(width=width, height=844))

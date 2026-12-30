@@ -1,5 +1,5 @@
 "use client";
-import { FirstPaint, Opening, Progress } from "./progress";
+import { FirstPaint, Opening, Progress, RoomNotice } from "./progress";
 import { isRoomPath, sharePath } from "../social";
 import { CheckIn, deadlineText } from "./check-in";
 import { Explore } from "./explore";
@@ -171,11 +171,8 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setLoading(true);
       resume(link)
         .then((m) => {
-          if (current) {
-            setMe(m);
-            if (m.role === "guest" && m.phase !== "confirmed")
-              open("returning");
-          }
+          // Restoring an existing session is not a new check-in.
+          if (current) setMe(m);
         })
         .catch((e) => {
           if (!current) return;
@@ -285,7 +282,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setPending(false);
     }
   }
-  if (loading || resumeError) return <Opening error={resumeError} />;
+  if (loading || resumeError) return <FirstPaint pending error={resumeError} />;
   // Only this tab's successful creation has a preview. Restored sessions and
   // guests bypass the celebration, even if the invitation is still open.
   if (me && preview && me.role === "host" && me.invite)
@@ -646,31 +643,26 @@ function Room({
   }, [me.expiresAt]);
   if (expired || data === null)
     return (
-      <>
-        <h2>Session ended</h2>
-        <p>Use your private recovery link or return to your active device.</p>
-        <a href="/">Back home</a>
-      </>
+      <RoomNotice title="Session ended">
+        Use your private recovery link or return to your active device.
+      </RoomNotice>
     );
   if (!data) return <Opening />;
   if (data.round !== me.round)
     return (
-      <div className="waiting">
-        <main>
-          <section>
+      <RoomNotice
+        title="Suggestions are open again"
+        retry="Join the new round"
+        updates={
+          <>
             {updates.bell}
             {updates.panel}
-            <h2>Suggestions are open again</h2>
-            <p>
-              Everyone gets a fresh reply. Check your limits and include your
-              ride home.
-            </p>
-            <button className="primary" onClick={() => location.reload()}>
-              Join the new round
-            </button>
-          </section>
-        </main>
-      </div>
+          </>
+        }
+      >
+        Everyone gets a fresh reply. Check your limits and include your ride
+        home.
+      </RoomNotice>
     );
   if (data.decision?.winner && dest)
     return (
