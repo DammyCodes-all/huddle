@@ -62,7 +62,7 @@ type Props = {
   transcribe: (audio: string) => Promise<string | null>;
 };
 const activities = {
-  restaurant: "Food",
+  restaurant: "Restaurant",
   cafe: "Café",
   park: "Park",
   museum: "Museum",
@@ -144,7 +144,7 @@ export function Conversation({
     return initial;
   });
   const [travel, setTravel] = useState<Trip["travel"]>(
-    previous?.travel ?? null,
+    resume?.travel === undefined ? (previous?.travel ?? null) : resume.travel,
   );
   // Snapshot the first question once. A late room greeting must never change
   // what the participant is answering or what Sol sees as the previous turn.
@@ -221,11 +221,12 @@ export function Conversation({
       return;
     autosave({
       draft,
+      travel,
       messages: checkpointMessages,
       previous: recent.current,
       summary: summaryRef.current,
     });
-  }, [draft, saved, editable, pending, checkpointMessages]);
+  }, [draft, saved, editable, pending, checkpointMessages, travel]);
   const price = (n: number) =>
     new Intl.NumberFormat("en-NG", {
       style: "currency",
@@ -408,6 +409,12 @@ export function Conversation({
       return;
     void runTurn(value, focus, true);
   }
+  const withdrawing = !!previous?.travel && !travel;
+  const needsFare =
+    travel?.mode === "drive" &&
+    draft.budget?.kind === "firm" &&
+    travel.fixedFareMinor === undefined &&
+    travel.maxFareMinor === undefined;
   function confirm() {
     if (!complete || !draft.time || !draft.budget || busy || text.trim())
       return;
@@ -475,7 +482,12 @@ export function Conversation({
   const summary: ReactNode = complete ? (
     <section className="summary" inert={busy} aria-label="Your reply">
       <h1>Your {day.split(" ")[0]}</h1>
-      {row(day + " · " + dest.city, period, "availability", () => edit("time"))}
+      {row(
+        day + " · " + dest.city + " · Out and back home",
+        period,
+        "availability",
+        () => edit("time"),
+      )}
       {row("Budget including your ride home", budgetLabel, "budget", () =>
         edit("budget"),
       )}
@@ -529,6 +541,23 @@ export function Conversation({
         >
           + Add travel estimates
         </button>
+      )}
+      {withdrawing && (
+        <p className="route-note">
+          Confirm your changes to stop future route checks.
+        </p>
+      )}
+      {needsFare && (
+        <p className="route-note">
+          Without a guaranteed fare, I can suggest places but can’t verify your
+          full trip cost.
+        </p>
+      )}
+      {draft.time && draft.time.until - draft.time.from < 60 && (
+        <p className="route-note">
+          This window is shorter than the one hour needed for a visit, before
+          travel.
+        </p>
       )}
       <div className="review-footer">
         {error && (

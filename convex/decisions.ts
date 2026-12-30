@@ -100,6 +100,7 @@ export const start = mutation({
     const reveal = snapshot?.reveal;
     if (
       !reveal?.options.length ||
+      reveal.options.some((o) => o.venueOnly === "idea") ||
       reveal.expires !== expires ||
       run?.state !== "done" ||
       run.round !== round ||

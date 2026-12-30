@@ -36,6 +36,7 @@ export const run = internalAction({
         fetch,
         costs,
         diagnostic,
+        "includeVenues",
       );
     } catch {
       /* Publish a generic gap without private inputs. */

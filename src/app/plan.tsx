@@ -29,6 +29,7 @@ function Artwork({ visit }: { visit: Visit }) {
 }
 export function Plan({
   visit,
+  hoursUnverified,
   date,
   city,
   price,
@@ -38,6 +39,7 @@ export function Plan({
   format,
 }: {
   visit: Visit;
+  hoursUnverified?: boolean;
   date: string;
   city: string;
   price?: number;
@@ -99,7 +101,7 @@ export function Plan({
             <dd>{date}</dd>
           </div>
           <div>
-            <dt>Time</dt>
+            <dt>{hoursUnverified ? "Proposed time" : "Time"}</dt>
             <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
           </div>
           <div>

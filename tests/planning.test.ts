@@ -8,6 +8,7 @@ import {
   regularHours,
   discover,
   evaluateListings,
+  type Cost,
   type Input,
 } from "../src/server/itineraries.ts";
 import type { PlanDiagnostic } from "../src/server/diagnostic.ts";
@@ -372,6 +373,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     place_id: "search",
   };
   const extra: Record<string, string> = {};
+  let hours: string | undefined = "Tu-Fr 09:00-17:00";
   let name = poi.name,
     routes = 0;
   const request: typeof fetch = async (url) => {
@@ -386,7 +388,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
               ...poi,
               name,
               place_id: "canonical",
-              opening_hours: "Tu-Fr 09:00-17:00",
+              opening_hours: hours,
               datasource: {
                 raw: { osm_type: "w", osm_id: 123, fee: "no", ...extra },
               },
@@ -425,6 +427,52 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     JSON.stringify(found),
     /Private area|2750|51\.52|Test park|private-revision|journey/i,
   );
+  const skipped = testInput();
+  skipped.answers[0]!.trip!.travel = null;
+  const costs: Cost[][] = [];
+  const venues = (diagnostic: PlanDiagnostic = {}) =>
+    discover(
+      skipped,
+      env,
+      async () => true,
+      request,
+      costs,
+      diagnostic,
+      "includeVenues",
+    );
+  assert.equal((await venues())[0]?.venueOnly, "idea");
+  assert.deepEqual(
+    costs[0],
+    skipped.answers.map(() => ({
+      travelMinor: null,
+      admissionMinor: 0,
+      estimated: false,
+    })),
+  );
+  for (const a of skipped.answers) a.trip!.budgetMinor = "flexible";
+  assert.equal((await venues())[0]?.venueOnly, "review");
+  hours = undefined;
+  const tentativeReport: PlanDiagnostic = {};
+  const [proposed] = await venues(tentativeReport);
+  assert.equal(tentativeReport.candidates, 1);
+  assert.equal(tentativeReport.rejected, 0);
+  assert.equal(proposed?.hoursUnverified, true);
+  assert.equal(proposed?.venueOnly, "review");
+  assert.equal(proposed?.start, 600);
+  assert.equal(proposed?.facts?.siteHours, undefined);
+  assert.deepEqual(await search(), []);
+  hours = "Mo-We 09:00-18:00";
+  assert.deepEqual(await venues(), []);
+  hours = "unknown";
+  assert.deepEqual(await venues(), []);
+  hours = undefined;
+  skipped.answers[1]!.details = {
+    needs: { text: "must have shade", firm: true },
+  };
+  assert.equal((await venues())[0]?.venueOnly, "idea");
+  skipped.answers[1]!.trip!.until = 650;
+  assert.deepEqual(await venues(), []);
+  hours = "Tu-Fr 09:00-17:00";
   assert.equal(routes, 4);
   for (const key of [
     "fee:conditional",
@@ -1566,4 +1614,18 @@ test("D14 late admission requires host approval and single use proof, preserves 
   await t.mutation(api.decisions.rsvp, { ...auth, reply: "Can’t make it" });
   assert.deepEqual((await view()).decision, winner);
   assert.equal((await view(auth)).decision?.eligible, false);
+});
+
+test("venue ideas cannot be submitted to a binding vote", async () => {
+  const { t, args, read, host } = await ready();
+  assert.ok(
+    await t.mutation(internal.planning.release, {
+      ...args,
+      options: [{ ...option, venueOnly: "idea", costIncomplete: true }],
+    }),
+  );
+  const expires = (await read()).reveal!.expires;
+  await assert.rejects(
+    t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
+  );
 });

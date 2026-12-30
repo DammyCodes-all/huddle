@@ -1189,3 +1189,25 @@
     }
   }
 }
+
+.sol-reply .route-note {
+  background: #f1f4ff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 8px 2px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.sol-reply .travel-settings {
+  padding: 22px;
+  line-height: 1.4;
+}
+.sol-reply .travel-settings h3 {
+  font-size: 22px;
+}
+.sol-reply .travel-settings button {
+  min-height: 44px;
+}
+.sol-reply .travel-settings button:disabled {
+  opacity: 0.55;
+}

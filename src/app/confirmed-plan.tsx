@@ -399,6 +399,13 @@ export function ConfirmedPlan({
                   Join requests ({requests.length})
                 </button>
               )}
+              {venue.venueOnly && (
+                <p className="note">
+                  {venue.hoursUnverified &&
+                    "Check opening hours with the venue. "}
+                  Check your journey and total cost before heading out.
+                </p>
+              )}
               <div className="ticket">
                 <div className="cover">
                   <Thumbnail venue={venue} />

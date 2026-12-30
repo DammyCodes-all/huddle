@@ -1,3 +1,4 @@
+import { clock } from "../time.ts";
 import type { Checkpoint } from "../solCheckpoint.ts";
 import {
   readyForReview,
@@ -8,7 +9,7 @@ import {
 // The model's prose is never evidence that a field was captured.
 export function missingField(draft: ConversationDraft) {
   if (!draft.time) return "time";
-  if (!draft.budget) return "budget";
+  if (!draft.budget || draft.budgetPending) return "budget";
   if (!draft.interest && !draft.details.interests) return "activity";
   if (!readyForReview(draft)) return "needs";
   return null;
@@ -24,7 +25,7 @@ const prompts = {
     chips: ["Flexible"],
   },
   activity: {
-    reply: "I still need an activity for your reply. What sounds fun?",
+    reply: "What activity sounds fun, or are you open to anything?",
     chips: ["No preference", "Restaurant", "Cinema"],
   },
   needs: {
@@ -43,6 +44,35 @@ const topics = {
 
 function nextStep(draft: ConversationDraft) {
   const missing = missingField(draft);
+  const partial = draft.partialTime;
+  if (missing === "budget" && draft.budgetPending === "kind")
+    return {
+      reply: "Is that your absolute maximum, or more of a rough target?",
+      chips: ["Firm maximum", "Rough target"],
+    };
+  if (missing === "budget" && draft.budgetPending === "total")
+    return {
+      reply:
+        "What’s your total budget once you include getting there and back?",
+      chips: ["Flexible"],
+    };
+  if (missing === "time" && partial) {
+    if (partial.from !== undefined) {
+      const start = partial.from;
+      return {
+        reply: `You can head out at ${clock(start)}. What time do you need to be back home?`,
+        chips: [960, 1080, 1200, 1320]
+          .filter((t) => t > start)
+          .slice(0, 3)
+          .map(clock),
+      };
+    }
+    const end = partial.until!;
+    return {
+      reply: `Home by ${clock(end)}. What’s the earliest you can head out?`,
+      chips: [480, 600, 720].filter((t) => t < end).map(clock),
+    };
+  }
   return missing
     ? prompts[missing]
     : {
@@ -86,6 +116,7 @@ export function guideReview(
   if (
     before.time &&
     !draft.time &&
+    !draft.partialTime &&
     (addedBudget || addedActivity) &&
     !/\b(time|hours?|availability|free|available|day|change|clear|forget|remove|reset|start over|scratch|cancel|instead|unsure)\b|\d\s*(?:am|pm)\b/i.test(
       answer,
@@ -96,12 +127,14 @@ export function guideReview(
   if (time || decline) {
     // Preserve captured fields while accepting missing answers Sol recovered.
     draft = {
+      ...draft,
       time: time ?? before.time ?? draft.time,
       budget: before.budget ?? draft.budget,
       interest: before.interest ?? draft.interest,
       details: { ...draft.details, ...before.details },
       needsSkipped: decline || before.needsSkipped || draft.needsSkipped,
     };
+    if (draft.time) delete draft.partialTime;
   }
   const missing = missingField(draft);
   // Sol extracts the answers. The app owns the transition, even when
@@ -111,7 +144,9 @@ export function guideReview(
   const offTopic =
     missing && (!question.includes("?") || !topics[missing].test(question));
   if (
-    (advanced && offTopic) ||
+    (missing === "budget" && draft.budgetPending) ||
+    draft.partialTime ||
+    (offTopic && (advanced || question.includes("?"))) ||
     decline ||
     (time &&
       /\b(time|free|available|availability)\b[^.!?]*\?/i.test(turn.reply)) ||
@@ -119,8 +154,28 @@ export function guideReview(
     /\b(all set|enjoy your outing|locked in|let[’']s confirm|please review|here[’']s (?:a|your) summary|confirm your reply)\b/i.test(
       turn.reply,
     )
-  )
-    return { ...turn, draft, ...nextStep(draft) };
+  ) {
+    const step = nextStep(draft);
+    if (step.reply === lastQuestion && missing === "activity")
+      return {
+        ...turn,
+        draft,
+        ...step,
+        reply: "Any preference for what to do? I can keep it open.",
+      };
+    if (step.reply === lastQuestion && draft.partialTime) {
+      return {
+        ...turn,
+        draft,
+        ...step,
+        reply:
+          draft.partialTime.from !== undefined
+            ? "I’ve got your start time. How late can you get home?"
+            : "Got your return time. When can you head out?",
+      };
+    }
+    return { ...turn, draft, ...step };
+  }
   return { ...turn, draft };
 }
 
@@ -142,6 +197,7 @@ export function resumeReview(saved?: Checkpoint): Checkpoint | undefined {
   const time = explicitTime(last.message.trim());
   if (!time) return saved;
   const draft = { ...saved.draft, time };
+  delete draft.partialTime;
   const step = nextStep(draft);
   return {
     ...saved,

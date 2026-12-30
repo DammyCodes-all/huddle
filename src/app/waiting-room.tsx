@@ -36,7 +36,7 @@ export const states = [
     "thinking",
     "Sol’s ",
     "on it.",
-    "Sol is looking for a plan that works for the group, including the trip home.",
+    "Sol is checking places and times for your group.",
   ],
 ] as const;
 import { useRef, useEffect, type ReactNode } from "react";
