@@ -28,3 +28,34 @@ The environment blocked native Convex WebSockets. The harness answered the brows
 - Run `npm run check` and affected browser scripts in [scripts](../../scripts). The merged baseline passed 173 tests. Record which checks used fixtures, live services or workarounds. Include screenshots, diagnostics without private data and remaining gaps in the next PR.
 
 Check the deployment before testing. Development search quotas are shared across rooms. Inspect [planning](../../convex/planning.ts) for current limits. Do not reset counters or bypass checks to force a result.
+
+## How to run and report the next review
+
+### A. Establish the evidence before using provider quota
+
+Start with deterministic tests for all [worked discovery cases](discovery-details.md). Use a fixed local date, synthetic replies and a known set of public venue facts. Vary one thing at a time. A missing hours field, a confirmed closure and a malformed opening rule must produce distinct outcomes. Repeat with an unavailable photo and a failed map to isolate presentation from eligibility.
+
+For [contextual information](context.md), hold the venue constant and change the requested experience. Record the questions Sol chose to research, which facts were supported and which controls appeared. Repeat with a new activity outside the examples. A generic price row or a different image alone is a failure.
+
+### B. Exercise the product as two people
+
+1. Use two isolated browser sessions on the same development build. Create through the UI, copy the invitation, join from the second session and check both rosters. Record the commit, date, timezone and environment without exposing invite tokens.
+2. Give the host a departure time only. Refresh before supplying the return deadline. Give the guest a combined answer with budget, availability, two interests and no extra requirements. Verify every field and the automatic preview before confirming.
+3. Confirm independently, close entry and use Find a plan. Compare the displayed results with the server’s aggregate diagnosis. Check the map and the list independently. Open more choices and select one beyond the initial display.
+4. Let the guest request an adjustment first. Confirm that the proposed alternative, private costs and decision controls align in both sessions. Then agree through normal controls. Reload the final ticket and verify unresolved checks remain visible. RSVP separately.
+5. Repeat with a strict budget, incomplete cost coverage and one participant declining travel. Verify that required checks cannot be bypassed through the UI or a direct mutation in an isolated automated test. Never patch the room to make it pass.
+
+### C. Capture failure and recovery
+
+| Trigger | Expected behaviour | Evidence to keep |
+| --- | --- | --- |
+| Draft save interrupted | Visible unsynced status, retry without duplicates, no false saved confirmation | Before and after reload, confirmed revision |
+| Live connection drops | Honest reconnecting state, no duplicate vote or stale winner | Both sessions after reconnect |
+| Search interrupted by an edit | Late result discarded, current replies retained | Revision change and cancellation stage |
+| Only missing-hours options | Proposed time and warning stay visible through agreement | Result card and final ticket |
+| Photo blocked or map unavailable | A usable list, place identity, comparison and actions | Narrow screen and desktop captures |
+| Firm requirement unresolved | No binding vote, private reason stays private | Server rejection test and public copy |
+
+### D. Handoff format
+
+For each scenario report the expected outcome, observed outcome, result, evidence and remaining gap. Label checks **live**, **fixture**, **workaround** or **untested**. Say which providers actually responded, whether native subscriptions and maps worked, and whether humans or automation chose the winner. Redact secrets, session links and private answers. Include the commands run, passing and failing counts, screenshots at the decision points, and the exact commit tested. Never equate a merged PR, a successful deployment and a verified production journey.

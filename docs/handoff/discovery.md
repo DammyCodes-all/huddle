@@ -1,5 +1,7 @@
 # Discovery decisions and engineering plan
 
+Read [the worked examples and acceptance checks](discovery-details.md) alongside each numbered section. The examples cover everyday cases, missing evidence and failure recovery.
+
 ## Implementation order
 
 ### 1. Separate discovery depth from display count

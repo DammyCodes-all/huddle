@@ -6,11 +6,23 @@ People should be able to describe a day out once, see genuinely different option
 
 ## Read in order
 
-1. [Dynamic experience](dynamic-ui.md) defines how the interface adapts to the actual outing. Treat this as a design requirement across every workstream.
-2. [Search, prices and photography](discovery.md) defines data and ranking decisions, implementation order and code entry points.
-3. [Evidence and release checks](verification.md) explains what happened in two live rooms and what still needs testing.
+1. [Contextual information](context.md) is the primary requirement. Decide which questions matter for this experience before choosing any visual treatment.
+2. [Dynamic experience](dynamic-ui.md) defines how the interface adapts to the actual outing. Treat this as a design requirement across every workstream.
+3. [Search, prices and photography](discovery.md) defines data and ranking decisions, implementation order and code entry points. Read [the matching worked cases](discovery-details.md) before implementation.
+4. [Evidence and release checks](verification.md) explains what happened in two live rooms and what still needs testing.
 
 Read [the repository instructions](../../AGENTS.md), [decisions](../decisions.md), [design](../design.md) and [current discovery implementation](../discovery.md) alongside these notes. The new targets below supersede old presentation and result-count guidance where they conflict. Keep the existing privacy, consent and firm-limit protections.
+
+## What is settled and what is open
+
+| Settled product direction | Engineering decisions still open |
+| --- | --- |
+| Context follows the specific outing, even for unseen activities. Keep navigation familiar. | Fact schema, component boundaries and how research questions are selected. |
+| Search beyond the initial display, offer distinct alternatives and preserve existing replies. | Provider budgets, paging strategy and performance targets. |
+| Show meaningful cost units and evidence, trustworthy imagery and honest gaps. | Source selection, confidence rules, freshness windows and permitted media retention. |
+| Protect consent and firm limits through confirmation. | How to present additional verified evidence without disrupting an active review. |
+
+The worked examples and proposed implementation details are guidance. Preserve the product outcomes and document engineering trade-offs. Do not assume a provider, a fee or new access to personal data has been approved.
 
 ## Where to start coding
 

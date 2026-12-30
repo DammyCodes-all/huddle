@@ -1,4 +1,6 @@
-# Dynamic UI is a core product decision
+# Adaptive presentation of contextual information
+
+Start with [what the group needs to know](context.md). Keep a familiar shell. The selected facts determine the layout, component order and level of detail.
 
 A longer list of fixed venue templates will still fail this brief. Compose each screen from the outing, available evidence, the decision the person is making and the space on their device. Two restaurants may need very different presentations. A venue type introduced next month must work without a bespoke page.
 
@@ -33,6 +35,22 @@ Build a reusable set of sections. Each declares what evidence it requires, where
 4. Sol may summarise supplied facts. Keep eligibility, ordering, prices, links and actions in validated application code. Never let model-generated markup, guesses or random rotation decide the UI.
 5. Keep the same venue, evidence labels and selection across list, map, details, group review, wallet, confirmation and refresh. Preserve focus, scroll and selected option on retry or image failure. Avoid late layout jumps and reshuffling during a vote.
 6. Keep one clear primary action, accessible labels, 48 px touch targets, keyboard navigation and reduced motion. Use local currency and time. Test long names, mixed units and warnings at 320 px.
+
+## How to choose the presentation
+
+Use a consistent header, selected place, decision state and primary action. Within that shell, let the evidence decide which sections earn space. Keep the current selection when switching between map, list and details.
+
+| Available information | Recommended presentation | When evidence is missing |
+| --- | --- | --- |
+| One time window or several bookable sessions | A time summary or a chronological slot selector with duration and end time | Show a proposed shared window only when allowed. Avoid a fake schedule or implied reservation. |
+| Exact prices, ranges or several cost components | A price with its unit, a labelled range or a breakdown separating required costs and extras | Give a relevant source action or explain the important uncertainty. Avoid a row of empty fields. |
+| Trustworthy photos, menus, equipment or preparation guidance | A photo strip, menu examples or a short checklist, according to what helps the decision | Promote supported details. Keep the first screen useful without artwork. |
+| Several comparable places | Align meaningful shared units, then highlight the distinguishing facts of each place | Explain why amounts cannot be compared when units or coverage differ. |
+| Time-sensitive notices | Put a material change near the decision action and retain it on the final ticket | Never imply that an unavailable advisory service established safe conditions. |
+
+**Worked example** · A cinema with three applicable screenings needs a time choice and a clear end time. If only one screening remains, show its time and duration directly. If the listing is for the building alone, remove the screening controls and offer a verified programme link if available. Selecting a slot changes the actual proposal, so revalidate it before binding the group. Loading a photograph does not change the proposal or move the action.
+
+For the same outing on a narrow phone, put the most important fact and the next action above secondary detail. On desktop, allow side-by-side comparison with the map. A failed map should collapse to a useful list. On slow connections, reserve media space only while a real image is pending. Keep text, focus and controls stable during retries.
 
 ## Design review gate
 
