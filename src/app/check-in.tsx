@@ -10,9 +10,9 @@ import {
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { SolPose } from "./sol-pose";
 import { Avatar, Choices } from "./avatars";
-import { Progress, Opening } from "./progress";
-import { useQuery } from "convex/react";
-import { api } from "../../convex/_generated/api";
+import { Progress } from "./progress";
+import type { FunctionReturnType } from "convex/server";
+import type { api } from "../../convex/_generated/api";
 import type { Identity } from "./room";
 import "./check-in.css";
 const intro = {
@@ -205,6 +205,7 @@ type Send = <T>(op: string, data: object) => Promise<T>;
 type Screen = "joined" | "returning" | "profile" | "host" | "recovery";
 type Props = {
   me?: Identity;
+  data?: NonNullable<FunctionReturnType<typeof api.guests.watch>>;
   screen?: Screen;
   manual?: boolean;
   enter?: (e: FormEvent<HTMLFormElement>) => void;
@@ -228,6 +229,7 @@ function localInput(ms: number, zone: string) {
 }
 export function CheckIn({
   me,
+  data,
   screen,
   manual,
   enter,
@@ -238,10 +240,6 @@ export function CheckIn({
   update,
   failure,
 }: Props) {
-  const data = useQuery(
-    api.guests.watch,
-    me ? { roomId: me.roomId, viewer: me.viewer } : "skip",
-  );
   const [view, setView] = useState<Page>(screen ?? "guest");
   const page = failure && view === "guest" ? failure : view;
   const [name, setName] = useState(me?.name ?? "");
@@ -323,14 +321,6 @@ export function CheckIn({
       },
     );
   }
-  if (me && data === undefined) return <Opening />;
-  if (me && data === null)
-    return (
-      <Frame page="room">
-        <p role="status">Session ended. Open the room on your active device.</p>
-        <Action onClick={back}>Back</Action>
-      </Frame>
-    );
   let card;
   switch (page) {
     case "profile":

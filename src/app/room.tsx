@@ -1,5 +1,5 @@
 "use client";
-import { FirstPaint, Opening, Progress } from "./progress";
+import { FirstPaint, Opening, Progress, RoomNotice } from "./progress";
 import { isRoomPath, sharePath } from "../social";
 import { CheckIn, deadlineText } from "./check-in";
 import { Explore } from "./explore";
@@ -171,11 +171,8 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setLoading(true);
       resume(link)
         .then((m) => {
-          if (current) {
-            setMe(m);
-            if (m.role === "guest" && m.phase !== "confirmed")
-              open("returning");
-          }
+          // Restoring an existing session is not a new check-in.
+          if (current) setMe(m);
         })
         .catch((e) => {
           if (!current) return;
@@ -234,6 +231,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
             url &&
             [sharePath("plan"), sharePath("invite")].includes(url.pathname)
           ) {
+            setLoading(true);
             location.assign(url.href);
             return;
           }
@@ -285,11 +283,7 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       setPending(false);
     }
   }
-  if (loading || resumeError) return <Opening error={resumeError} />;
-  // Only this tab's successful creation has a preview. Restored sessions and
-  // guests bypass the celebration, even if the invitation is still open.
-  if (me && preview && me.role === "host" && me.invite)
-    return <CreatedRoom me={me} enter={() => setPreview(false)} />;
+  if (loading || resumeError) return <FirstPaint pending error={resumeError} />;
   if (!me && preview && city)
     return (
       <RoomPreview
@@ -325,17 +319,6 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
         pending={pending}
         error={error}
         back={() => location.assign("/")}
-      />
-    );
-  if (me && screen)
-    return (
-      <CheckIn
-        key={me.viewer}
-        me={me}
-        screen={screen}
-        send={send}
-        update={(profile) => setMe({ ...me, ...profile })}
-        back={() => open(undefined)}
       />
     );
   if (!me)
@@ -431,8 +414,13 @@ export default function Huddle({ art }: { art: WelcomeArt }) {
       </FirstPaint>
     );
   return (
-    <Room
+    <Session
       key={me.viewer}
+      preview={preview}
+      enter={() => setPreview(false)}
+      screen={screen}
+      update={(profile) => setMe({ ...me, ...profile })}
+      back={() => open(undefined)}
       me={me}
       open={open}
       setSaved={(answer) => setMe({ ...me, answer })}
@@ -488,7 +476,29 @@ function PrivateLayout({ children }: { children: ReactNode }) {
   );
 }
 
-function CreatedRoom({ me, enter }: { me: Identity; enter: () => void }) {
+type Snapshot = NonNullable<FunctionReturnType<typeof api.guests.watch>>;
+type RoomProps = {
+  me: Identity;
+  open: (screen: "profile" | "host" | "recovery") => void;
+  setSaved: (answer: Identity["answer"]) => void;
+};
+
+// Keep one verified subscription across check-in, controls and the room.
+function Session({
+  preview,
+  enter,
+  screen,
+  update,
+  back,
+  ...props
+}: RoomProps & {
+  preview: boolean;
+  enter: () => void;
+  screen?: "joined" | "returning" | "profile" | "host" | "recovery";
+  update: (profile: Pick<Identity, "name" | "avatar">) => void;
+  back: () => void;
+}) {
+  const { me } = props;
   const data = useQuery(api.guests.watch, {
     roomId: me.roomId,
     viewer: me.viewer,
@@ -502,21 +512,45 @@ function CreatedRoom({ me, enter }: { me: Identity; enter: () => void }) {
     );
     return () => clearTimeout(timer);
   }, [me.expiresAt]);
-  const notice =
-    expired || data === null
-      ? "Session ended."
-      : !isWebSocketConnected || !data
-        ? "Connecting to Huddle…"
-        : !data.entryOpen || data.phase !== "collecting"
-          ? "Entry is closed."
-          : data.names.length >= 12
-            ? "The room is full."
-            : "";
+  if (expired || data === null)
+    return (
+      <RoomNotice title="Session ended">
+        Use your private recovery link or return to your active device.
+      </RoomNotice>
+    );
+  if (!data) return <Opening />;
+  if (preview && me.role === "host" && me.invite) {
+    const notice = !isWebSocketConnected
+      ? "Connecting to Huddle…"
+      : !data.entryOpen || data.phase !== "collecting"
+        ? "Entry is closed."
+        : data.names.length >= 12
+          ? "The room is full."
+          : "";
+    return (
+      <Invitation
+        link={notice ? undefined : invitation(me)}
+        notice={notice}
+        enter={enter}
+      />
+    );
+  }
+  if (screen)
+    return (
+      <CheckIn
+        me={me}
+        data={data}
+        screen={screen}
+        send={send}
+        update={update}
+        back={back}
+      />
+    );
   return (
-    <Invitation
-      link={notice ? undefined : invitation(me)}
-      notice={notice}
-      enter={enter}
+    <Room
+      {...props}
+      snapshot={data}
+      isWebSocketConnected={isWebSocketConnected}
     />
   );
 }
@@ -525,15 +559,19 @@ function Room({
   me,
   open,
   setSaved,
-}: {
-  me: Identity;
-  open: (screen: "profile" | "host" | "recovery") => void;
-  setSaved: (answer: Identity["answer"]) => void;
+  snapshot,
+  isWebSocketConnected,
+}: RoomProps & {
+  snapshot: Snapshot;
+  isWebSocketConnected: boolean;
 }) {
   const { roomId, viewer } = me;
-  const data = useQuery(api.guests.watch, { roomId, viewer });
-  const { isWebSocketConnected } = useConvexConnectionState();
-  const [expired, setExpired] = useState(false);
+  // The HTTP acknowledgement can arrive before the subscription advances.
+  const [answered, setAnswered] = useState<number>();
+  const data =
+    snapshot.decision && answered === snapshot.decision.current.version
+      ? { ...snapshot, decision: { ...snapshot.decision, submitted: true } }
+      : snapshot;
   const [hiddenResult, hideResult] = useState<number>();
   const [adjust, setAdjust] = useState<{ index: number; version: number }>();
   const historyKey = "huddle:sol:" + roomId + ":" + viewer.slice(-16);
@@ -637,40 +675,21 @@ function Room({
     sheet.current?.showModal();
   }
 
-  useEffect(() => {
-    const timer = setTimeout(
-      () => setExpired(true),
-      Math.max(0, me.expiresAt - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [me.expiresAt]);
-  if (expired || data === null)
-    return (
-      <>
-        <h2>Session ended</h2>
-        <p>Use your private recovery link or return to your active device.</p>
-        <a href="/">Back home</a>
-      </>
-    );
-  if (!data) return <Opening />;
   if (data.round !== me.round)
     return (
-      <div className="waiting">
-        <main>
-          <section>
+      <RoomNotice
+        title="Suggestions are open again"
+        retry="Join the new round"
+        updates={
+          <>
             {updates.bell}
             {updates.panel}
-            <h2>Suggestions are open again</h2>
-            <p>
-              Everyone gets a fresh reply. Check your limits and include your
-              ride home.
-            </p>
-            <button className="primary" onClick={() => location.reload()}>
-              Join the new round
-            </button>
-          </section>
-        </main>
-      </div>
+          </>
+        }
+      >
+        Everyone gets a fresh reply. Check your limits and include your ride
+        home.
+      </RoomNotice>
     );
   if (data.decision?.winner && dest)
     return (
@@ -833,6 +852,7 @@ function Room({
                     ? { preferred }
                     : {}),
                 });
+                setAnswered(adjust.version);
                 setAdjust(undefined);
               })
             }
@@ -862,6 +882,8 @@ function Room({
                       : "Reopening the room…",
                   async () => {
                     await send(op, { roomId, round, ...payload });
+                    if (op === "respond")
+                      setAnswered(decision?.current.version);
                   },
                 ),
             }}
