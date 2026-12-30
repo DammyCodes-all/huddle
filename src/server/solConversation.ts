@@ -1,3 +1,4 @@
+import { clarifyBudget } from "./solBudget.ts";
 import { applyAvailability } from "./availability.ts";
 import {
   messageLimit,
@@ -49,6 +50,7 @@ export const detail = z.strictObject({
 });
 export const wireDraft = z
   .strictObject({
+    budgetPending: z.enum(["kind", "total"]).optional(),
     partialTime: z
       .strictObject({
         from: z.number().int().min(0).max(1439).optional(),
@@ -91,6 +93,7 @@ export function readyForReview(draft: ConversationDraft) {
   return !!(
     draft.time &&
     draft.budget &&
+    !draft.budgetPending &&
     (draft.interest || draft.details.interests) &&
     (draft.needsSkipped ||
       mutableDetails.some((key) => key !== "interests" && draft.details[key]))
@@ -262,6 +265,7 @@ export function providerMessages(input: ConversationInput, useTool = false) {
   const draft = mode === "open" ? emptyDraft() : input.draft;
   const draftForProvider = {
     partialTime: draft.partialTime,
+    budgetPending: draft.budgetPending,
     time: draft.time
       ? {
           fromMinutes: draft.time.from,
@@ -331,7 +335,7 @@ Rules for reply:
 Rules for changes:
 - Include explicit additions and changes from the latest message and any missing answers recovered as above. Omit every unchanged field so the draft stays intact. Never change the draft on an open turn: use "changes":{}.
 - time: from is when they can head out, until is when they need to be HOME, including the trip back. Use 24-hour HH:MM. Supply only the boundary they gave. "From 8am" gives {"from":"08:00"} and "home by 4pm" gives {"until":"16:00"}. Never invent midnight. Keep the other boundary on edits. partialTime contains known minutes since midnight. Ask only for the missing boundary. "All day" explicitly gives {"from":"00:00","until":"24:00"}. Clarify vague or overnight ranges. Never assume a time from a budget or a suggestion.
-- budget: amount is in whole major units of the outing currency (for example naira, pounds or dollars), not minor units/cents. Accept k or thousand (15k = 15000). kind "firm" means a maximum/hard cap/no more than/max; "rough" means around/about/target/unqualified amount; "flexible" means explicitly flexible with amount null. A stated amount with no firmness word is rough. If an existing firm budget is being changed, do not relax it silently: only change it when they clearly give a new firm cap or explicitly ask for rough/flexible, otherwise keep it unchanged and ask. Never infer a fare or transport inclusion. Use null to clear.
+- budget: amount is in whole major units of the outing currency (for example naira, pounds or dollars), not minor units/cents. Accept k or thousand (15k = 15000). kind "firm" means a maximum/hard cap/no more than/max; "rough" means around/about/target/unqualified amount; "flexible" means explicitly flexible with amount null. For an unqualified amount use rough provisionally and ask if it is a firm maximum or a rough target. If budgetPending is kind, keep the amount when they clarify. If total, ask for a total including travel. Never ask again if they stated a maximum, approximate target or flexibility. If an existing firm budget is being changed, do not relax it silently: only change it when they clearly give a new firm cap or explicitly ask for rough/flexible, otherwise keep it unchanged and ask. Never infer a fare or transport inclusion. Use null to clear.
 - interest: one of "restaurant","cafe","park","museum","cinema","any" when they clearly choose an activity or say no preference/skip; otherwise null to clear. Preserve ALL activity ideas, including tentative alternatives. Use "any" only for explicit no preference. For a supported activity plus another idea set interest to the supported activity AND store the other idea in details.interests. For example "hiking or maybe a cafe" gives interest "cafe" and details.interests {"text":"Hiking","firm":false}. Never drop later alternatives. Do not treat the absence of a restriction as a firm need.
 - needsSkipped: set true only if the participant explicitly declines needs, says none, or skips that question. Use false to reopen it. Never infer this from silence or from skipping an activity.
 - details: keys may only be needs, dietary, accessibility, dealBreakers, interests. Each value is {"text":"short wording from the participant, including any negation","firm":true or false} or null to remove that key. dealBreakers must always be firm true. Use firm true for requirements and exclusions; false for preferences. Do not add a detail they did not state. Remove a detail when they ask to remove/forget it.
@@ -408,6 +412,8 @@ export function applyTurn(
       }
     }
   }
+  if (input.message && extra.allowChanges !== false)
+    clarifyBudget(input.draft, next, input.message);
   if ("interest" in raw.changes) {
     next.interest = raw.changes.interest ?? null;
   }
@@ -419,6 +425,35 @@ export function applyTurn(
       else if (item) {
         if (key === "dealBreakers" && !item.firm) return;
         next.details[key] = item;
+      }
+    }
+  }
+  if (input.message && extra.allowChanges !== false) {
+    const question = input.previous?.at(-1)?.reply ?? "";
+    const declines =
+      /^(?:none|no|nope|nothing|skip(?: needs)?|no needs|no deal[ -]?breakers)[.!]*$/i.test(
+        input.message.trim(),
+      ) &&
+      /\b(needs?|deal[ -]?breakers?|requirements?|restrictions?|avoid|allergies)\b[^.!?]*\?$/i.test(
+        question,
+      );
+    if (
+      declines ||
+      /\b(?:no (?:special |specific |other )?(?:needs|requirements|deal[ -]?breakers|restrictions)|nothing to avoid)\b/i.test(
+        input.message,
+      )
+    )
+      next.needsSkipped = true;
+    for (const key of mutableDetails) {
+      const item = next.details[key];
+      if (
+        item &&
+        /^(none|no (?:special |specific |dietary )?(?:needs|requirements|restrictions|deal[ -]?breakers|allergies)|no dietary restrictions)[.!]?$/i.test(
+          item.text,
+        )
+      ) {
+        delete next.details[key];
+        if (key !== "interests") next.needsSkipped = true;
       }
     }
   }

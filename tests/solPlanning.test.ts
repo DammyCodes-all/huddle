@@ -96,3 +96,42 @@ test("no fabricated hours for vague answers or an unrelated edit", () => {
   );
   assert.deepEqual(answer(rest, "8am to 4pm", {}).draft.time, draft.time);
 });
+
+test("a bare amount needs one clarification, not another request for the amount", () => {
+  const draft = { ...rest, time: { from: 480, until: 960 }, budget: null };
+  const start = answer(
+    draft,
+    "20k",
+    { budget: { amount: 20000, kind: "rough" } },
+    "What is your budget?",
+  );
+  assert.equal(start.draft.budgetPending, "kind");
+  assert.match(start.reply, /maximum/);
+  assert.equal(readyForReview(start.draft), false);
+  const end = answer(start.draft, "Firm maximum", {}, start.reply);
+  assert.deepEqual(end.draft.budget, { kind: "firm", amountMinor: 2000000 });
+  assert.ok(readyForReview(end.draft));
+  const edited = answer(end.draft, "Actually back by 3pm", { budget: null });
+  assert.deepEqual(edited.draft.budget, end.draft.budget);
+});
+test("transport exclusions, an approximate total and no restrictions", () => {
+  const initial = answer(
+    { ...emptyDraft(), interest: "park" },
+    "All day, 10k excluding transport, no special needs",
+    {
+      budget: { kind: "rough", amount: 10000 },
+      details: { needs: { text: "No special needs", firm: true } },
+    },
+  );
+  assert.equal(initial.draft.budgetPending, "total");
+  assert.equal(initial.draft.details.needs, undefined);
+  assert.match(initial.reply, /getting there and back/);
+  const result = answer(
+    initial.draft,
+    "Around 16k including transport",
+    { budget: { kind: "rough", amount: 16000 } },
+    initial.reply,
+  );
+  assert.ok(readyForReview(result.draft));
+  assert.equal(result.draft.budget?.kind, "rough");
+});

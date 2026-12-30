@@ -9,7 +9,7 @@ import {
 // The model's prose is never evidence that a field was captured.
 export function missingField(draft: ConversationDraft) {
   if (!draft.time) return "time";
-  if (!draft.budget) return "budget";
+  if (!draft.budget || draft.budgetPending) return "budget";
   if (!draft.interest && !draft.details.interests) return "activity";
   if (!readyForReview(draft)) return "needs";
   return null;
@@ -45,6 +45,17 @@ const topics = {
 function nextStep(draft: ConversationDraft) {
   const missing = missingField(draft);
   const partial = draft.partialTime;
+  if (missing === "budget" && draft.budgetPending === "kind")
+    return {
+      reply: "Is that your absolute maximum, or more of a rough target?",
+      chips: ["Firm maximum", "Rough target"],
+    };
+  if (missing === "budget" && draft.budgetPending === "total")
+    return {
+      reply:
+        "What’s your total budget once you include getting there and back?",
+      chips: ["Flexible"],
+    };
   if (missing === "time" && partial) {
     if (partial.from !== undefined) {
       const start = partial.from;
@@ -133,8 +144,9 @@ export function guideReview(
   const offTopic =
     missing && (!question.includes("?") || !topics[missing].test(question));
   if (
+    (missing === "budget" && draft.budgetPending) ||
     draft.partialTime ||
-    (advanced && offTopic) ||
+    (offTopic && (advanced || question.includes("?"))) ||
     decline ||
     (time &&
       /\b(time|free|available|availability)\b[^.!?]*\?/i.test(turn.reply)) ||
@@ -142,8 +154,21 @@ export function guideReview(
     /\b(all set|enjoy your outing|locked in|let[’']s confirm|please review|here[’']s (?:a|your) summary|confirm your reply)\b/i.test(
       turn.reply,
     )
-  )
-    return { ...turn, draft, ...nextStep(draft) };
+  ) {
+    const step = nextStep(draft);
+    if (step.reply === lastQuestion && draft.partialTime) {
+      return {
+        ...turn,
+        draft,
+        ...step,
+        reply:
+          draft.partialTime.from !== undefined
+            ? "I’ve got your start time. How late can you get home?"
+            : "Got your return time. When can you head out?",
+      };
+    }
+    return { ...turn, draft, ...step };
+  }
   return { ...turn, draft };
 }
 
