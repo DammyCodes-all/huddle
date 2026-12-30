@@ -47,7 +47,9 @@ function VisitDetails({
   dest,
   date,
   number,
+  hoursUnverified,
 }: {
+  hoursUnverified?: boolean;
   visit: NonNullable<Result["options"][number]["onward"]>[number];
   dest: Destination;
   date: string;
@@ -88,7 +90,7 @@ function VisitDetails({
       </div>
       <dl className="facts">
         <div>
-          <dt>Visit time</dt>
+          <dt>{hoursUnverified ? "Proposed time" : "Visit time"}</dt>
           <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
         </div>
         <div>
@@ -111,8 +113,12 @@ function VisitDetails({
       <div className="notes">
         <h4>Before you go</h4>
         <p>
-          {f?.siteHours ? "Venue hours checked. " : ""}Times are local. Confirm
-          special hours before leaving.
+          {hoursUnverified
+            ? "Opening hours unknown. "
+            : f?.siteHours
+              ? "Venue hours checked. "
+              : ""}
+          Times are local. Confirm special hours before leaving.
           {f?.lastEntry !== undefined &&
             " Last entry is at " + clock(f.lastEntry) + "."}
         </p>
@@ -293,9 +299,12 @@ export function GroupMatch({
       ? visit.facts.setMealMinor
       : visit.facts?.admissionMinor;
     const warning =
-      option.venueOnly === "idea"
+      (option.hoursUnverified
+        ? "Suggested time only. Check opening hours with the venue. "
+        : "") +
+      (option.venueOnly === "idea"
         ? "We can’t verify every requirement, so this place is for exploring only. Travel hasn’t been checked."
-        : "Check your journey both ways and the total cost before voting.";
+        : "Check your journey both ways and the total cost before voting.");
     const why = option.venueOnly
       ? warning
       : option.comparison === "tradeoff"
@@ -339,6 +348,7 @@ export function GroupMatch({
                 ? "Stop " + (i + 1)
                 : (galleryProfile(v)?.area ?? dest.city)) +
               " · " +
+              (option.hoursUnverified ? "Proposed " : "") +
               time(v),
           }))}
           index={selected}
@@ -402,6 +412,7 @@ export function GroupMatch({
                   </button>
                 ))}
               <Plan
+                hoursUnverified={option.hoursUnverified}
                 key={visit.url}
                 visit={visit}
                 date={date}
@@ -466,6 +477,7 @@ export function GroupMatch({
                 visit={visit}
                 dest={dest}
                 date={date}
+                hoursUnverified={option.hoursUnverified}
                 number={visits.length > 1 ? i + 1 : undefined}
               />
             ))}

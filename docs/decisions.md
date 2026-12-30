@@ -50,6 +50,8 @@ New rooms plan for one place. Keep short itineraries available for existing room
 
 ## D02 · Lead with one recommendation
 
+Prefer venues with verified hours. If no eligible venue has known hours, use the group’s shared availability for a proposed time and ask them to check opening hours. Keep known closures and conflicting or unsupported hours excluded. Retain the warning after group agreement.
+
 When travel checks are unavailable, suggest individual places using the outing area, opening hours and shared time window. Label travel and total costs unchecked. Allow the group to decide after checking their own journeys only when there are no unverified firm requirements or caps. Otherwise show ideas for exploration only and reject votes on the server. Never label these suggestions Best Match.
 
 For verified itineraries reveal Best Match first. Offer Budget Hero for affordability and Wildcard for a surprise. Show fewer if there are no suitable alternatives. Explain the trade-offs, including whether one friend would face a much longer journey, without naming anyone.
