@@ -1,3 +1,4 @@
+import type { Checkpoint } from "../solCheckpoint.ts";
 import {
   readyForReview,
   type ConversationTurn,
@@ -32,38 +33,104 @@ const prompts = {
   },
 };
 
+function nextStep(draft: ConversationDraft) {
+  const missing = missingField(draft);
+  return missing
+    ? prompts[missing]
+    : {
+        reply: "Check your answers below. Tap Confirm reply to save them.",
+        chips: [],
+      };
+}
+
+// Only standalone statements are unambiguous. Leave exceptions, multiple
+// answers and corrections to Sol.
+function explicitTime(message: string) {
+  if (
+    /^(?:(?:i[’']?ll be|i am|i[’']?m) )?(?:(?:free|available) )?all day[.!]*$/i.test(
+      message,
+    )
+  )
+    return { from: 0, until: 1440 };
+  if (message === "12–5 PM") return { from: 720, until: 1020 };
+  if (message === "5–9 PM") return { from: 1020, until: 1260 };
+}
+
 export function guideReview(
   turn: ConversationTurn,
   message: string | null,
   lastQuestion: string,
+  before: ConversationDraft = turn.draft,
 ) {
+  const answer = message?.trim() ?? "";
+  const time = explicitTime(answer);
   let draft = turn.draft;
-  // Only interpret a short decline when it answers a needs question.
+  const decline =
+    !Object.keys(before.details).some((key) => key !== "interests") &&
+    /^(none|no needs|skip needs)[.!]*$/i.test(answer) &&
+    /\b(needs|deal[ -]?breakers)\b[^.!?]*\?$/i.test(lastQuestion.trim());
+  // A budget or activity patch sometimes contains a spurious time:null.
+  const addedBudget = !before.budget && draft.budget;
+  const addedActivity =
+    !before.interest &&
+    !before.details.interests &&
+    (draft.interest || draft.details.interests);
   if (
-    !draft.needsSkipped &&
-    !Object.keys(draft.details).some((key) => key !== "interests") &&
-    /^(none|no needs|skip needs)[.!]?$/i.test(message?.trim() ?? "") &&
-    /\b(needs|deal[ -]?breakers)\b[^.!?]*\?$/i.test(lastQuestion.trim())
+    before.time &&
+    !draft.time &&
+    (addedBudget || addedActivity) &&
+    !/\b(time|hours?|availability|free|available|day|change|clear|forget|remove|reset|start over|scratch|cancel|instead|unsure)\b|\d\s*(?:am|pm)\b/i.test(
+      answer,
+    )
   ) {
-    draft = { ...draft, needsSkipped: true };
+    draft = { ...draft, time: before.time };
   }
-  const missing = missingField(draft);
+  if (time || decline) {
+    // Preserve captured fields while accepting missing answers Sol recovered.
+    draft = {
+      time: time ?? before.time ?? draft.time,
+      budget: before.budget ?? draft.budget,
+      interest: before.interest ?? draft.interest,
+      details: { ...draft.details, ...before.details },
+      needsSkipped: decline || before.needsSkipped || draft.needsSkipped,
+    };
+  }
   if (
-    draft !== turn.draft ||
+    decline ||
+    (time &&
+      /\b(time|free|available|availability)\b[^.!?]*\?/i.test(turn.reply)) ||
+    (!readyForReview(before) && readyForReview(draft)) ||
     /\b(all set|enjoy your outing|locked in|please review|here[’']s (?:a|your) summary|confirm your reply)\b/i.test(
       turn.reply,
     )
-  ) {
-    return {
-      ...turn,
-      draft,
-      ...(missing
-        ? prompts[missing]
-        : {
-            reply: "Check your answers below. Tap Confirm reply to save them.",
-            chips: [],
-          }),
-    };
-  }
+  )
+    return { ...turn, draft, ...nextStep(draft) };
   return { ...turn, draft };
+}
+
+// Repair only the stalled last exchange from older builds. Never replay
+// earlier messages over subsequent edits or an interrupted send.
+export function resumeReview(saved?: Checkpoint): Checkpoint | undefined {
+  const last = saved?.previous?.at(-1);
+  if (
+    !saved ||
+    saved.draft.time ||
+    !last?.message ||
+    last.reply !== prompts.time.reply ||
+    saved.messages.at(-1)?.text !== last.reply ||
+    saved.messages.at(-1)?.mine ||
+    !saved.messages.at(-2)?.mine ||
+    saved.messages.at(-2)?.text !== last.message
+  )
+    return saved;
+  const time = explicitTime(last.message.trim());
+  if (!time) return saved;
+  const draft = { ...saved.draft, time };
+  const step = nextStep(draft);
+  return {
+    ...saved,
+    draft,
+    previous: [...saved.previous!.slice(0, -1), { ...last, ...step }],
+    messages: [...saved.messages.slice(0, -1), { text: step.reply }],
+  };
 }

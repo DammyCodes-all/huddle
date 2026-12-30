@@ -626,3 +626,32 @@ test("room creation prepares one public-context greeting for host and guest", as
     );
   }
 });
+
+test("Sol retries an activity acknowledgement missing its structured answer", async () => {
+  let calls = 0;
+  const draft = {
+    ...emptyDraft(),
+    time: { from: 0, until: 1440 },
+    budget: { kind: "rough" as const, amountMinor: 2000000 },
+  };
+  const result = await converseTurn(
+    input({ draft, focus: null, message: "A picnic by the lake" }),
+    env,
+    async (_, options) => {
+      calls++;
+      if (calls === 2) assert.match(String(options?.body), /Check changes/);
+      return respond({
+        reply: "Any needs or deal-breakers?",
+        chips: ["None"],
+        changes:
+          calls === 1
+            ? {}
+            : { details: { interests: { text: "Picnic", firm: false } } },
+      });
+    },
+  );
+  assert.equal(calls, 2);
+  assert.equal(result.status, "ok");
+  if (result.status === "ok")
+    assert.equal(result.draft.details.interests?.text, "Picnic");
+});

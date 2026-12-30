@@ -6,6 +6,7 @@ import {
   conversationInput,
   emptyDraft,
   providerMessages,
+  readyForReview,
   wireDraft,
   type ConversationInput,
   type ConversationTurn,
@@ -117,6 +118,29 @@ function decode(value: unknown) {
   return raw;
 }
 
+// An acknowledgement can be fluent while the JSON changes are empty.
+// Give the second model a chance to extract the answer before advancing.
+function skippedAnswer(input: ConversationInput, turn: ConversationTurn) {
+  const { draft, reply } = turn;
+  if (readyForReview(draft)) return false;
+  const previous = input.previous?.at(-1)?.reply ?? "";
+  if (
+    /\b(needs|deal[ -]?breakers)\b[^.!?]*\?$/i.test(previous) &&
+    (!draft.time ||
+      !draft.budget ||
+      (!draft.interest && !draft.details.interests))
+  )
+    return true;
+  const question = reply.split(/[.!]/).at(-1) ?? "";
+  if (!question.includes("?")) return false;
+  if (/\b(needs|deal[ -]?breakers)\b/i.test(question))
+    return !draft.interest && !draft.details.interests;
+  if (/\b(activity|activities|what would you like to do)\b/i.test(question))
+    return !draft.budget;
+  if (/\b(budget|spend|how much)\b/i.test(question)) return !draft.time;
+  return false;
+}
+
 export async function converseTurn(
   rawInput: ConversationInput,
   env: Record<string, string | undefined>,
@@ -138,11 +162,16 @@ export async function converseTurn(
     outputSchema: resultSchema,
     execute: async (): Promise<z.infer<typeof resultSchema>> => {
       let attempts = 0;
+      let firstTurn: ConversationTurn | undefined;
       for (const model of ["llama", "oss"] as const) {
         attempts++;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
+          const messages = providerMessages(fullInput);
+          if (firstTurn)
+            messages[0]!.content +=
+              "\nCheck changes against the latest message before asking the next question. Include every explicit answer in changes, including free-text activities in details.interests. If ambiguous, ask for clarification.";
           const response = await request(
             `https://api.cloudflare.com/client/v4/accounts/${id}/ai/v1/chat/completions`,
             {
@@ -155,7 +184,7 @@ export async function converseTurn(
               },
               body: JSON.stringify({
                 model: models[model],
-                messages: providerMessages(fullInput),
+                messages,
                 max_tokens: 1024,
                 stream: false,
               }),
@@ -168,6 +197,15 @@ export async function converseTurn(
           }
           const raw = decode(await response.json().catch(() => null));
           const turn = applyTurn(fullInput, raw);
+          if (
+            turn &&
+            model === "llama" &&
+            fullInput.mode === "message" &&
+            skippedAnswer(fullInput, turn)
+          ) {
+            firstTurn = turn;
+            continue;
+          }
           if (turn)
             return {
               status: "ok",
@@ -181,6 +219,8 @@ export async function converseTurn(
           clearTimeout(timer);
         }
       }
+      if (firstTurn)
+        return { status: "ok", model: "llama", attempts, ...firstTurn };
       return { status: "unavailable", attempts };
     },
   });

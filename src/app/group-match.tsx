@@ -541,7 +541,7 @@ export function GroupMatch({
           {review && (
             <button className="secondary" onClick={review}>
               <Icon name="edit" />
-              Review my reply
+              Edit my reply
             </button>
           )}
 
