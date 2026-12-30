@@ -789,8 +789,18 @@ export async function discover(
     },
   });
   const finish = (result: Suggestion[]) => {
-    if (result.length) recordFound(diagnostic, result.length);
-    else if (diagnostic && !diagnostic.reason)
+    if (result.length) {
+      // Missing hours exclude a listing from verified ranking. A listing
+      // actually returned as a suggestion is not a rejected result.
+      if (diagnostic && result[0]?.hoursUnverified) {
+        diagnostic.candidates = result.length;
+        diagnostic.rejected = Math.max(
+          0,
+          (diagnostic.rejected ?? 0) - result.length,
+        );
+      }
+      recordFound(diagnostic, result.length);
+    } else if (diagnostic && !diagnostic.reason)
       recordFailure(diagnostic, "no_feasible_plan", "unclassified", "ranking");
     else if (diagnostic) diagnostic.options = 0;
     return result;

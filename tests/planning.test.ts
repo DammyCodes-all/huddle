@@ -430,14 +430,14 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   const skipped = testInput();
   skipped.answers[0]!.trip!.travel = null;
   const costs: Cost[][] = [];
-  const venues = () =>
+  const venues = (diagnostic: PlanDiagnostic = {}) =>
     discover(
       skipped,
       env,
       async () => true,
       request,
       costs,
-      {},
+      diagnostic,
       "includeVenues",
     );
   assert.equal((await venues())[0]?.venueOnly, "idea");
@@ -452,7 +452,10 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   for (const a of skipped.answers) a.trip!.budgetMinor = "flexible";
   assert.equal((await venues())[0]?.venueOnly, "review");
   hours = undefined;
-  const [proposed] = await venues();
+  const tentativeReport: PlanDiagnostic = {};
+  const [proposed] = await venues(tentativeReport);
+  assert.equal(tentativeReport.candidates, 1);
+  assert.equal(tentativeReport.rejected, 0);
   assert.equal(proposed?.hoursUnverified, true);
   assert.equal(proposed?.venueOnly, "review");
   assert.equal(proposed?.start, 600);
