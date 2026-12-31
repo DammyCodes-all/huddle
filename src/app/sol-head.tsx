@@ -17,25 +17,16 @@ const rays = [
 ] as const;
 
 function outline(phase: number, motion = 1) {
-  // Each curl springs outward, settles back and leans into its next bounce.
-  // Moving the shoulders with the tip keeps the ends rounded at full reach.
-  const poses = rays.map((_, i) => {
-    const t = phase - (i * 6 * Math.PI) / rays.length;
-    return {
-      lift: motion * (11 * Math.cos(t) + 3 * Math.cos(2 * t)),
-      sway: motion * 0.088 * Math.sin(t),
-    };
-  });
+  // A small radial pulse passes between curls without moving them sideways.
+  const lifts = rays.map(
+    (_, i) => motion * 4.5 * Math.cos(phase - (i * 6 * Math.PI) / rays.length),
+  );
   function point(x: number, y: number, i: number, weight: number) {
-    const { lift, sway } = poses[i]!;
-    const angle = sway * weight;
     const dx = x - 100,
       dy = y - 100;
-    const scale = 1 + (weight * lift) / Math.hypot(dx, dy);
-    const c = scale * Math.cos(angle),
-      s = scale * Math.sin(angle);
+    const scale = 1 + (weight * lifts[i]!) / Math.hypot(dx, dy);
     const round = (v: number) => Math.round(v * 10) / 10;
-    return `${round(100 + dx * c - dy * s)} ${round(100 + dx * s + dy * c)}`;
+    return `${round(100 + dx * scale)} ${round(100 + dy * scale)}`;
   }
   let path = "M" + point(89, 17, rays.length - 1, 0.5);
   for (const [i, [qx, qy, ax, ay, bx, by, cx, cy, dx, dy]] of rays.entries()) {
@@ -53,7 +44,7 @@ const rayShapes = Object.fromEntries(
   ]),
 ) as CSSProperties;
 
-// Keep the face still while the outer rays travel around it.
+// Facial expressions and the ray pulse animate independently.
 export function SolHead({ wink = false }: { wink?: boolean }) {
   return (
     <svg

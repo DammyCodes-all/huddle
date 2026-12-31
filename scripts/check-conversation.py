@@ -137,30 +137,25 @@ with sync_playwright() as pw:
         assert page.get_by_role("textbox").is_enabled()
         rays = page.locator(".chat .sol-rays")
         motion = rays.evaluate("el => getComputedStyle(el).animationName")
-        assert motion == ("sol-rays, sol-ripple" if width == 390 else "none")
+        assert motion == ("sol-ripple" if width == 390 else "none")
+        eyes = page.locator(".chat #eyes")
+        assert eyes.evaluate("el => getComputedStyle(el).animationName") == (
+            "sol-blink" if width == 390 else "none"
+        )
         if width == 390:
             assert rays.evaluate("""el => {
-                const [loop, ripple] = el.getAnimations();
-                ripple.pause();
-                ripple.currentTime = 0;
-                const initial = getComputedStyle(el).d;
-                ripple.currentTime = ripple.effect.getTiming().duration / 2;
-                // The shoulders of the curls move too, beyond just the tips.
-                const firstShoulder = d => d.split("C")[0];
-                const changed = firstShoulder(getComputedStyle(el).d) !== firstShoulder(initial);
-                const eyes = el.ownerSVGElement.querySelector("#eyes");
-                if (eyes.getAnimations().length) return false;
-                ripple.play();
-                const face = el.ownerSVGElement.querySelector("#face");
-                const pose = () => JSON.stringify(face.getBoundingClientRect());
-                loop.pause();
-                loop.currentTime = 0;
-                const start = pose();
-                loop.currentTime = loop.effect.getTiming().duration / 4;
-                const turn = new DOMMatrix(getComputedStyle(el).transform);
-                loop.play();
-                return changed && turn.b > 0.99 && pose() === start &&
-                    loop.effect.getTiming().iterations === Infinity;
+                const [pulse] = el.getAnimations();
+                pulse.pause();
+                const tip = t => {
+                    pulse.currentTime = t;
+                    const [x,y] = getComputedStyle(el).d.match(/-?[0-9.]+/g).slice(6,8);
+                    return [Math.hypot(x-100,y-100), Math.atan2(y-100,x-100)];
+                };
+                const [outer,a] = tip(0);
+                const [inner,b] = tip(pulse.effect.getTiming().duration / 2);
+                pulse.play();
+                return outer > inner && outer-inner < 10 && Math.abs(a-b) < 0.002 &&
+                    getComputedStyle(el).transform === "none";
             }""")
         if width==320:
             tap("All day")
