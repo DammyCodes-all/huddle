@@ -1,5 +1,7 @@
 """Run with Python Playwright and Chromium against npm start -- --port 3101."""
 import os
+from base64 import b64decode
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 url = os.getenv("HUDDLE_TEST_URL", "http://127.0.0.1:3101/")
@@ -36,6 +38,9 @@ with sync_playwright() as playwright:
         offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1))
     page.evaluate("document.fonts.ready")
     assert page.evaluate("Array.from(document.querySelectorAll('header img, main img')).slice(0,4).every(i => i.src.startsWith('data:image/svg+xml') && i.naturalWidth > 0)")
+    logo = page.locator("header img").get_attribute("src")
+    wordmark = Path(__file__).resolve().parents[1] / "public/brand/wordmark.svg"
+    assert b64decode(logo.split(",", 1)[1]) == wordmark.read_bytes()
     page.wait_for_timeout(900)
 
     def button(label):
@@ -234,6 +239,7 @@ with sync_playwright() as playwright:
     page.goto(url + "#room=" + "a"*24 + "." + "b"*64)
     page.get_by_label("Your name").wait_for()
     page.wait_for_function("!document.querySelector('[name=link]')")
+    assert page.locator("header img").get_attribute("src") == "/brand/wordmark.svg"
     assert not errors, errors
     browser.close()
     print("Welcome checks passed")

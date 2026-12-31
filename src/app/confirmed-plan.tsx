@@ -94,7 +94,7 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
   return (
     <main className="gate">
       <article>
-        <img width="116" src="/brand/peekaboo.svg" alt="Huddle" />
+        <img width="116" src="/brand/wordmark.svg" alt="Huddle" />
         <img width="182" src="/brand/sol-welcome.svg" alt="" />
         <h1>{code ? "Request sent" : "You’re invited!"}</h1>
         {code ? (
@@ -846,7 +846,7 @@ export function ConfirmedPlan({
                   plan changes.
                 </p>
                 <div className="bubble">
-                  <img src="/brand/peekaboo.svg" alt="Huddle" width="85" />
+                  <img src="/brand/wordmark.svg" alt="Huddle" width="85" />
                   <p>{invite}</p>
                   <small>{link}</small>
                 </div>

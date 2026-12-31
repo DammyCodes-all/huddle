@@ -162,7 +162,7 @@ export function WaitingRoom({
     <>
       <header>
         <a href="/">
-          <img src="/brand/peekaboo.svg" alt="Huddle" />
+          <img src="/brand/wordmark.svg" alt="Huddle" />
         </a>
         <button className="account" disabled={busy} onClick={onProfile}>
           <Avatar id={avatar} />

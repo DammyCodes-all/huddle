@@ -580,7 +580,7 @@ export function GroupMatch({
   return (
     <div className="waiting match">
       <header>
-        <img src="/brand/peekaboo.svg" alt="Huddle" />
+        <img src="/brand/wordmark.svg" alt="Huddle" />
         <button onClick={back}>
           <Icon name="back" />
           Back to room

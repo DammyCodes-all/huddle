@@ -35,7 +35,7 @@ export default function Gallery() {
     <main className={s.page}>
       <div className={s.wrap}>
         <header>
-          <img width="142" src="/brand/peekaboo-light.svg" alt="Huddle" />
+          <img width="142" src="/brand/wordmark-light.svg" alt="Huddle" />
           <b>DESIGN PLAYGROUND</b>
         </header>
         <section>

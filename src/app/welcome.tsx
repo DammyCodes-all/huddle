@@ -71,7 +71,7 @@ export function Welcome({
     <main className={w.welcome}>
       <div className={w.first}>
         <header className={w.header}>
-          <img src={art.logo} alt="Huddle" width="120" height="63" />
+          <img src={art.logo} alt="Huddle" width="120" height="34" />
           {home ? (
             <button onClick={() => choose("join")}>
               <WelcomeIcon name="join" />

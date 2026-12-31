@@ -17,7 +17,7 @@ function artwork(name: string) {
 }
 export default function Home() {
   const art = {
-    logo: artwork("peekaboo"),
+    logo: artwork("wordmark"),
     games: artwork("activity-games"),
     welcome: artwork("sol-welcome"),
     dinner: artwork("activity-dinner"),
