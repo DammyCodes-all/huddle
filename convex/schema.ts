@@ -86,6 +86,49 @@ const stop = {
   beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
+      area: v.optional(v.string()),
+      dayPassMinor: v.optional(v.number()),
+      evidence: v.optional(
+        v.array(
+          v.object({
+            key: v.string(),
+            source: v.string(),
+            checked: v.number(),
+            day: v.string(),
+          }),
+        ),
+      ),
+      sessions: v.optional(
+        v.array(
+          v.object({
+            title: v.string(),
+            ticketMinor: v.optional(v.number()),
+            doors: v.optional(v.number()),
+            minimumAge: v.optional(v.number()),
+            start: v.number(),
+            duration: v.number(),
+          }),
+        ),
+      ),
+      checked: v.optional(v.number()),
+      site: v.optional(v.string()),
+      rate: v.optional(
+        v.object({
+          minor: v.number(),
+          unit: v.union(
+            v.literal("lane"),
+            v.literal("team"),
+            v.literal("game"),
+            v.literal("session"),
+            v.literal("group"),
+          ),
+          capacity: v.optional(v.number()),
+        }),
+      ),
+      hireMinor: v.optional(v.number()),
+      menuHighMinor: v.optional(v.number()),
+      listedAdmissionMinor: v.optional(v.number()),
+      priceConflict: v.optional(v.boolean()),
       admissionMinor: v.optional(v.number()),
       menuMinor: v.optional(v.number()),
       wheelchair: v.optional(v.boolean()),
@@ -105,6 +148,7 @@ const stop = {
   duration: v.number(),
 };
 export const recommendation = v.object({
+  optionId: v.optional(v.string()),
   hoursUnverified: v.optional(v.literal(true)),
   venueOnly: v.optional(v.union(v.literal("idea"), v.literal("review"))),
   ...stop,
@@ -190,6 +234,13 @@ export const planDiagnostic = v.object({
   rejected: v.optional(v.number()),
   candidates: v.optional(v.number()),
   routes: v.optional(v.number()),
+  elapsedMs: v.optional(v.number()),
+  eligible: v.optional(v.number()),
+  tentative: v.optional(v.number()),
+  providerCalls: v.optional(v.number()),
+  // Earlier development runs recorded presentation counts and stop reasons.
+  displayed: v.optional(v.number()),
+  stop: v.optional(v.string()),
   options: v.optional(v.number()),
   research: v.optional(
     v.union(
@@ -205,6 +256,7 @@ export const planDiagnostic = v.object({
   ),
 });
 export const reveal = v.object({
+  more: v.optional(v.array(recommendation)),
   options: v.array(recommendation),
   expires: v.number(),
 });
@@ -216,6 +268,7 @@ const reference = {
 };
 export const listing = v.object({
   ...reference,
+  facts: stop.facts,
   about: v.optional(v.string()),
   checked: v.number(),
   opens: v.optional(v.number()),
