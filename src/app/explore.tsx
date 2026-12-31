@@ -321,11 +321,16 @@ export function Explore({
         description={
           place && (
             <>
-              {describeVenue(item ?? place)}
+              {(item?.about || galleryProfile(item ?? place)) &&
+                describeVenue(item ?? place)}
               {!item ? (
                 <small className="cost-note">Details need a fresh check</small>
               ) : (
-                <small className="cost-note">{context(item).check}</small>
+                context(item).alerts.length > 0 && (
+                  <small className="cost-note">
+                    {context(item).alerts.join(" ")}
+                  </small>
+                )
               )}
             </>
           )
@@ -333,17 +338,20 @@ export function Explore({
         extra={
           <>
             {item && (
-              <b>
-                {price(item)} · {hours(item)}
-              </b>
+              <div className="visit-facts">
+                <strong>{hours(item)}</strong>
+                {context(item).summary.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+                {context(item).tips.map((tip) => (
+                  <span key={tip}>{tip}</span>
+                ))}
+              </div>
             )}
             {tab === "Room" && (
               <p>Suggestions are anonymous and aren’t votes.</p>
             )}
-            <p>
-              Hours are local to the venue. Travel there and back still needs
-              checking. Unknown prices can’t confirm a firm budget.
-            </p>
+            <p>Check round-trip costs before choosing.</p>
             {place && <Directions venue={venues[index]!} />}
             <a
               href="https://www.openstreetmap.org/copyright"

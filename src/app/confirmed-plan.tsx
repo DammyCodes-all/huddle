@@ -445,16 +445,26 @@ export function ConfirmedPlan({
                     </span>
                   )}
                 </div>
-                <div className="meet">
-                  <Icon name="pin" /> Agree on a meeting point
-                </div>
+                {context.costs.slice(1).map((cost) => (
+                  <div className="extra-cost" key={cost.label}>
+                    <span>
+                      {cost.label}
+                      {cost.unit ? " / " + cost.unit : ""}
+                    </span>
+                    <b>{cost.value}</b>
+                  </div>
+                ))}
               </div>
-              {context.summary.slice(1).map((line) => (
-                <p key={line} className="note">
-                  {line}
-                </p>
-              ))}
-              <p className="note">{context.check}</p>
+              {context.alerts.length > 0 && (
+                <p className="note">{context.alerts.join(" ")}</p>
+              )}
+              <details className="prepare" key={venue.url}>
+                <summary>Before you go</summary>
+                <p>Agree on a meeting point.</p>
+                {context.tips.map((tip) => (
+                  <p key={tip}>{tip}</p>
+                ))}
+              </details>
               <div className="twins">
                 <button
                   className="btn yellow"

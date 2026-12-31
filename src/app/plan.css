@@ -283,11 +283,20 @@
 }
 .day-ticket dl > div:nth-child(n + 3) {
   grid-column: 1/-1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 0;
   border-left: 0;
+  border-top: 1px dashed #cdd1e8;
   overflow-wrap: anywhere;
 }
 .day-ticket .venue-check {
-  margin: 0 0 12px;
+  margin: 0 14px 14px;
+  padding: 10px 12px;
+  background: #fff4d5;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 1.45;
   color: #373b60;

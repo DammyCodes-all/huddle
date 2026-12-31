@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     heading("Nike Art Gallery")
     expect(page.locator("#number")).to_have_attribute("src","/brand/sol-wink.svg")
     assert "origin=" not in page.locator("#actions a").get_attribute("href")
-    expect(page.locator("#subtitle")).to_contain_text("Noon")
+    expect(page.locator("#meta")).to_contain_text("12:00")
     expect(page.locator("#subtitle")).to_contain_text("textiles")
     tap("Review plan")
     expect(page.locator("#extra .day-ticket")).to_contain_text("12:00–1:00 PM")

@@ -80,17 +80,22 @@ export function Plan({
             </div>
           ))}
         </dl>
-        <p className="venue-check">{context.check}</p>
+        {context.alerts.length > 0 && (
+          <p className="venue-check">{context.alerts.join(" ")}</p>
+        )}
         <div className="private-row" onPointerUp={(e) => e.stopPropagation()}>
           {children}
         </div>
       </article>
-      <div className="guide">
-        <div>
-          {notice ??
-            "You’ll have an hour to explore the gallery together, with time for everyone to get home."}
-        </div>
-      </div>
+      <div className="guide">{notice}</div>
+      {context.tips.length > 0 && (
+        <details className="prepare" key={visit.url}>
+          <summary>Before you go</summary>
+          {context.tips.map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+        </details>
+      )}
     </div>
   );
 }

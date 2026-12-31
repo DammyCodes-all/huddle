@@ -523,11 +523,6 @@
     object-fit: cover;
     background: #e3edff;
   }
-  .thumbnail.illustration {
-    object-fit: contain;
-    padding: 7px;
-    background: linear-gradient(150deg, #c4dfff, #edf5ff);
-  }
   .choice .thumbnail {
     width: clamp(54px, 18vw, 74px);
     border-radius: 14px;
@@ -1034,12 +1029,14 @@
     display: flex;
     align-items: center;
     min-height: 48px;
-    padding: 0 14px;
-    margin-top: 12px;
-    background: #e4ebff;
-    border-radius: 16px;
+    gap: 6px;
+    margin-top: 4px;
     color: var(--brand);
     font-weight: 700;
+  }
+  .pool-more::after {
+    content: "+";
+    font-size: 21px;
   }
   .choice div,
   #summary .title {
@@ -1068,7 +1065,7 @@
 .venue-browser .slot-picker {
   display: grid;
   gap: 6px;
-  margin: 12px 0;
+  margin: 6px 0;
   font-weight: 700;
 }
 .venue-browser .slot-picker select {
@@ -1081,4 +1078,58 @@
   border-radius: 14px;
   color: var(--ink);
   background: white;
+}
+.venue-browser {
+  .plan-limit {
+    display: block;
+    font-size: 14px;
+    color: #454b6e;
+    margin: 4px 0;
+  }
+  #subtitle:empty,
+  .guide:empty {
+    display: none;
+  }
+  #summary:has(#subtitle:empty) {
+    padding-bottom: 16px;
+  }
+  .visit-facts {
+    display: grid;
+    gap: 6px;
+  }
+  .visit-facts strong {
+    font: 700 20px var(--display);
+  }
+  .prepare {
+    margin: 10px 0;
+    padding: 0 14px;
+    border-radius: 16px;
+    background: #10134408;
+    color: var(--ink);
+    font-size: 14px;
+  }
+  .prepare summary {
+    cursor: pointer;
+    min-height: 48px;
+    line-height: 48px;
+    font-weight: 700;
+  }
+  .prepare p {
+    padding-bottom: 10px;
+    line-height: 1.4;
+  }
+  .prepare[open] {
+    padding-bottom: 4px;
+  }
+  #actions .response > span:only-child {
+    font-size: 13px;
+    color: #545a75;
+    margin: auto;
+  }
+}
+@media (max-width: 620px) {
+  .venue-browser[data-level="middle"]:has(#choices > .choice:only-child)
+    #sheet {
+    max-height: max(62dvh, calc(100dvh - 211px));
+  }
 }

@@ -92,22 +92,25 @@ function VisitDetails({
           <dt>{hoursUnverified ? "Proposed time" : "Visit time"}</dt>
           <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
         </div>
-        {context.costs.map((cost, i) => (
+        {context.costs.map((cost) => (
           <div key={cost.label}>
             <dt>
-              {cost.confidence === "verified"
-                ? "Confirmed price"
-                : cost.confidence === "sample"
-                  ? "Menu example"
-                  : "Listed price"}
+              {cost.label}
+              {cost.unit && cost.value !== "Free" ? " / " + cost.unit : ""}
             </dt>
-            <dd>{context.summary[i]}</dd>
+            <dd>{cost.value}</dd>
           </div>
         ))}
       </dl>
       <div className="notes">
-        <h4>Before you go</h4>
-        <p>{context.check}</p>
+        {context.checks.length > 0 && <h4>Before you go</h4>}
+        {context.checks.length > 0 && (
+          <ul>
+            {context.checks.map((check) => (
+              <li key={check}>{check}</li>
+            ))}
+          </ul>
+        )}
         <p>
           {f?.siteHours
             ? "Venue website hours checked. "
@@ -285,35 +288,26 @@ export function GroupMatch({
       live.reset();
       selectPlan(i);
     };
-    const experience = describeVenue(visit);
-    const timing =
-      visit.start === 720
-        ? "Noon"
-        : visit.start < 720
-          ? "A morning visit"
-          : visit.start < 1080
-            ? "An afternoon visit"
-            : "An evening visit";
+    const experience =
+      visit.about || galleryProfile(visit) ? describeVenue(visit) : undefined;
     const context = venueContext(
       { ...visit, hoursUnverified: option.hoursUnverified },
       (n) => money(dest, n),
     );
     const warning =
-      (option.hoursUnverified
-        ? "Suggested time only. Check opening hours with the venue. "
-        : "") +
-      (option.venueOnly === "idea"
-        ? "We can’t verify every requirement, so this place is for exploring only. Travel hasn’t been checked."
-        : "Check your journey both ways and the total cost before voting.");
-    const why = option.venueOnly
-      ? warning
-      : option.comparison === "tradeoff"
-        ? "This shortens the longest round trip, though the average trip is longer."
-        : option.comparison === "shorter"
-          ? "This shortens the longest round trip without increasing average travel time."
+      option.venueOnly === "idea"
+        ? "For exploration only. Requirements and travel are unverified."
+        : option.venueOnly
+          ? "Check travel and total cost before voting."
           : option.costIncomplete
-            ? "The schedule leaves time to get there and back."
-            : "The visit fits the listed hours, and the cost check includes travel both ways.";
+            ? "Total cost unconfirmed."
+            : undefined;
+    const comparison =
+      option.comparison === "tradeoff"
+        ? "The longest trip is shorter, but average travel increases."
+        : option.comparison === "shorter"
+          ? "The longest trip is shorter without increasing average travel."
+          : undefined;
     return (
       <>
         <VenueBrowser
@@ -388,7 +382,6 @@ export function GroupMatch({
                     controls?.host &&
                     !itinerary && (
                       <label className="slot-picker">
-                        Screening
                         <select
                           aria-label="Screening"
                           value={slots[visit.url] ?? 0}
@@ -413,51 +406,17 @@ export function GroupMatch({
                     )}
                 </>
               )}
-              {view.message ?? experience}{" "}
-              {option.venueOnly
-                ? warning
-                : !view.message &&
-                  (itinerary
-                    ? "This stop fits the group’s day."
-                    : timing + " fits everyone’s schedule.")}
-              {!option.venueOnly && option.costIncomplete && (
-                <small className="cost-note">Some costs are unknown.</small>
+              {view.message ?? comparison ?? experience}
+              {context.alerts.length > 0 && (
+                <small className="cost-note">{context.alerts.join(" ")}</small>
               )}
-              <small className="cost-note">
-                {context.checks
-                  .filter(
-                    (c) =>
-                      !option.hoursUnverified ||
-                      !c.startsWith("Confirm opening"),
-                  )
-                  .slice(0, 2)
-                  .join(" ")}
-              </small>
-              {!itinerary &&
-                shown.some((o) => o.activity === "beach") &&
-                shown.some((o) => o.activity === "restaurant") && (
-                  <small className="cost-note">
-                    Choose one place. Beach and dining are separate options.
-                  </small>
-                )}
+              {warning && <small className="plan-limit">{warning}</small>}
               {initial.more?.length && !expanded ? (
                 <button className="pool-more" onClick={() => expand(true)}>
                   Show {initial.more.length} more{" "}
                   {initial.more.length === 1 ? "place" : "places"}
                 </button>
               ) : null}
-              {shown.length === 1 &&
-                !itinerary &&
-                !controls?.decision &&
-                retry && (
-                  <small className="cost-note">
-                    Only one place matched. You can retry without changing your
-                    replies.
-                  </small>
-                )}
-              {expanded && (
-                <small role="status">Showing all {shown.length} places</small>
-              )}
             </>
           }
           actions={
@@ -509,15 +468,10 @@ export function GroupMatch({
                 context={context}
 
                 notice={
-                  option.venueOnly
-                    ? warning
-                    : (view.message ??
-                      (visit.activity === "gallery" &&
-                      visit.duration === 60 &&
-                      !itinerary &&
-                      !option.comparison
-                        ? undefined
-                        : why))
+                  <>
+                    {view.message ?? comparison}
+                    {warning && <small className="plan-limit">{warning}</small>}
+                  </>
                 }
                 step={(d) => {
                   const i = (selected + d + shown.length) % shown.length;

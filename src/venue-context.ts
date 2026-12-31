@@ -75,50 +75,49 @@ export function venueContext(
       c.value +
       (c.unit && c.value !== "Free" ? " per " + c.unit : ""),
   );
-  const checks: string[] = [];
-  if (visit.hoursUnverified)
-    checks.push("Confirm opening hours before leaving.");
+  // Keep decision-critical gaps visible. General preparation belongs in details.
+  const alerts: string[] = [];
+  const tips: string[] = [];
+  if (visit.hoursUnverified) alerts.push("Confirm opening hours.");
   if (f?.wheelchair === false || f?.stepFree === false)
-    checks.push("Check entrance restrictions with the venue.");
+    alerts.push("Check entrance restrictions.");
   if (f?.lastEntry !== undefined)
-    checks.push("Last admission at " + clock(f.lastEntry) + ".");
-  if (f?.priceConflict)
-    checks.push(
-      "Prices conflict or may be outdated. Confirm the current rate.",
-    );
-  if (f?.extraCharge) checks.push("Check which extra charges apply.");
+    alerts.push("Last admission at " + clock(f.lastEntry) + ".");
+  if (f?.priceConflict) alerts.push("Price unverified. Check the latest rate.");
+  if (f?.extraCharge) alerts.push("Check extra charges.");
   if (!dining && !f?.priceConflict) {
     if (f?.rate) {
       const { capacity, unit } = f.rate;
-      checks.push(
-        (capacity ? "Up to " + capacity + " per " + unit + ". " : "") +
-          "Check availability and how many " +
-          unit +
-          "s you need.",
-      );
+      if (capacity) alerts.push("Up to " + capacity + " per " + unit + ".");
+      tips.push("Confirm how many " + unit + "s are available.");
     }
-    if (f?.hireMinor !== undefined)
-      checks.push("Check equipment availability or bring your own if allowed.");
+    if (f?.hireMinor !== undefined) tips.push("Check equipment availability.");
   }
-  if (dining && !f?.mealTotal)
-    checks.push(
+  if (dining && !f?.mealTotal && !f?.priceConflict)
+    alerts.push(
       f?.menuMinor !== undefined
-        ? "Sample only. Check the full meal cost."
+        ? "Sample only. Full meal cost unknown."
         : "Check menu prices and kitchen hours.",
     );
   else if (activity === "cinema" && f?.sessions?.length)
-    checks.push("Check ticket availability and collection before leaving.");
+    tips.push("Check ticket availability and collection.");
   else if (activity === "cinema")
-    checks.push(
-      "Confirm the film, showtime and finish before planning the trip home.",
-    );
+    alerts.push("Confirm the film, showtime and end time.");
   else if (activity === "beach")
-    checks.push("Check public access and swimming restrictions.");
+    tips.push("Check public access and swimming restrictions.");
   else if (activity === "museum" || activity === "gallery")
-    checks.push("Check timed entry and separate exhibition fees.");
-  else if (activity === "park")
-    checks.push("Check access and any temporary closures.");
+    tips.push("Check timed entry and separate exhibition fees.");
+  else if (activity === "park") tips.push("Check for temporary closures.");
   else if (!dining && !f?.rate)
-    checks.push("Confirm session length, equipment and group rates.");
-  return { costs, main, summary, checks, check: checks.join(" ") };
+    tips.push("Confirm session length, equipment and group rates.");
+  const checks = [...alerts, ...tips];
+  return {
+    costs,
+    main,
+    summary,
+    alerts,
+    tips,
+    checks,
+    check: checks.join(" "),
+  };
 }

@@ -121,3 +121,34 @@ test("a group activity on a beach retains both the capacity and access checks", 
     /Up to 4/,
   );
 });
+
+test("essential venue warnings survive when preparation tips are collapsed", () => {
+  const context = venueContext(
+    {
+      activity: "beach",
+      hoursUnverified: true,
+      facts: {
+        priceConflict: true,
+        stepFree: false,
+        extraCharge: true,
+        lastEntry: 900,
+      },
+    },
+    String,
+  );
+  const alerts = context.alerts.join(" ");
+  assert.match(alerts, /opening hours/);
+  assert.match(alerts, /entrance restrictions/);
+  assert.match(alerts, /Last admission/);
+  assert.match(alerts, /Price unverified/);
+  assert.match(alerts, /extra charges/);
+  assert.match(context.tips.join(" "), /swimming/);
+  assert.deepEqual(context.checks, [...context.alerts, ...context.tips]);
+  assert.deepEqual(
+    venueContext(
+      { activity: "restaurant", facts: { setMealMinor: 700, mealTotal: true } },
+      String,
+    ).checks,
+    [],
+  );
+});
