@@ -70,7 +70,7 @@
     flex: none;
   }
   button:hover {
-    background: #fff2bc;
+    background: var(--hover);
   }
   button:active {
     transform: translateY(2px);
@@ -433,7 +433,7 @@
     }
     .line button,
     .profile button {
-      padding: 3px;
+      padding: 8px 12px;
     }
     .setting {
       gap: 5px;

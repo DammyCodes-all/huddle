@@ -382,13 +382,7 @@ export function GroupMatch({
           }
           actions={
             <>
-              {option.venueOnly === "idea"
-                ? review && (
-                    <button className="secondary" onClick={review}>
-                      Edit my reply
-                    </button>
-                  )
-                : view.actions}
+              {view.actions}
               <Directions venue={visit} />
             </>
           }
@@ -424,7 +418,6 @@ export function GroupMatch({
                     ? warning
                     : (view.message ??
                       (visit.activity === "gallery" &&
-                      visit.duration === 60 &&
                       !itinerary &&
                       !option.comparison
                         ? undefined

@@ -280,6 +280,7 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
+      duration: 249,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -292,6 +293,7 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
+      duration: 249,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -306,6 +308,39 @@ test("check private windows against slower estimates and refuse unsupported cons
   };
   assert.deepEqual(await evaluate(), []);
   input.answers[0] = { ...answer, trip: { ...trip, travel: null } };
+  assert.deepEqual(await evaluate(), []);
+});
+
+test("visits use the shared window, capped by everyone's return and last entry as a latest start", async () => {
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [answer, answer],
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    facts: { lastEntry: 700 },
+    checked: now,
+  };
+  const route = async () => ({
+    status: "ok" as const,
+    value: { minutes: 21, meters: 100, fare: null },
+  });
+  const evaluate = () =>
+    evaluateListings(input, [listing], async () => true, [route, route], now);
+  // Arrive 621, start 630 (before last entry 700). The visit runs past
+  // lastEntry + 60 up to the return deadline: 900 - 21 = 879, so 249 min.
+  const [visit] = await evaluate();
+  assert.equal(visit?.start, 630);
+  assert.equal(visit?.duration, 249);
+  assert.equal(visit?.facts?.lastEntry, 700);
+  // Arriving after last entry rejects instead of clipping the visit.
+  listing.facts.lastEntry = 629;
   assert.deepEqual(await evaluate(), []);
 });
 
@@ -407,6 +442,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     discover(input, env, async () => true, request, undefined, diagnostic);
   const mapped = {
     ...option,
+    duration: 250,
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };
@@ -1118,8 +1154,11 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   );
   assert.deepEqual(
     [result.start, ...result.onward!.map((s) => s.start)],
-    [615, 690, 765],
+    [615, 780, 930],
   );
+  const stops = [result, ...result.onward!];
+  assert.ok(stops.every((s) => s.duration >= 60));
+  assert.ok(stops.at(-1)!.start + stops.at(-1)!.duration <= 1080 - 12);
   assert.doesNotMatch(
     JSON.stringify(result),
     /fixedFare|2800|700|Private area/,

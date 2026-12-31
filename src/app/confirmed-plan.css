@@ -164,7 +164,7 @@
   box-shadow: 0 3px var(--ink);
   border-radius: 32px;
   text-decoration: none;
-  padding: 6px;
+  padding: 8px 16px;
   width: 100%;
 }
 .reveal .btn svg,
@@ -273,9 +273,25 @@
   cursor: default;
 }
 .reveal button:hover,
-.reveal .btn:hover,
 .reveal .action:hover {
   filter: brightness(0.96);
+}
+.reveal .btn:hover {
+  background: var(--hover);
+}
+.reveal .btn.yellow:hover {
+  background: #ffe151;
+}
+.reveal .btn.blue:hover {
+  background: #152784;
+}
+.reveal .btn.mint:hover {
+  background: #bdf3da;
+}
+.reveal .tools > button:hover,
+.reveal .tools .action:hover {
+  background: var(--hover);
+  filter: none;
 }
 .reveal .row {
   justify-content: start;

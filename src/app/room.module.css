@@ -51,6 +51,7 @@
   justify-content: center;
   gap: 9px;
   min-height: 48px;
+  padding: 8px 14px;
   border-radius: 16px;
   color: inherit;
   background: transparent;
@@ -158,6 +159,9 @@
 .tabs button {
   flex: 1;
   font-size: 16px;
+}
+.tabs button:hover {
+  background: var(--hover);
 }
 .tabs button[aria-pressed="true"] {
   background: white;
@@ -441,7 +445,7 @@
   }
   .tabs button {
     font-size: 14px;
-    padding: 3px;
+    padding: 6px 10px;
     gap: 5px;
   }
   .panel h2 {
@@ -503,14 +507,14 @@
 }
 .panel dd .text {
   margin: 0;
-  padding: 0;
+  padding: 8px 14px;
   min-height: 48px;
 }
 .panel .detail {
   width: 100%;
   min-height: 48px;
   height: auto;
-  padding: 10px 4px;
+  padding: 10px 12px;
   border-bottom: 1px solid #10134430;
   border-radius: 0;
   justify-content: space-between;

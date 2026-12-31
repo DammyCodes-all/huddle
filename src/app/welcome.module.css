@@ -242,7 +242,7 @@
 }
 @media (hover: hover) {
   .welcome button:hover:enabled {
-    background: #fff;
+    background: var(--hover);
   }
   .welcome .primary:hover:enabled,
   .card button[type="submit"]:hover:enabled {

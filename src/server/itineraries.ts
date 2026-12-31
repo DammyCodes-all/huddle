@@ -223,11 +223,10 @@ export async function inspectListing(
   const facts: PublicFacts = {};
   if (site?.lastEntry !== undefined) {
     facts.lastEntry = site.lastEntry;
-    // All current stops last 60 minutes. Enforce last entry after routing too.
-    if (hours) {
-      hours[1] = Math.min(hours[1], site.lastEntry + 60);
-      if (hours[1] - hours[0] < 60) return null;
-    }
+    // Last entry limits the start time, not the closing time. Keep the full
+    // opening window as long as one minimum-length visit can start in it.
+    if (hours && (hours[1] - hours[0] < 60 || site.lastEntry < hours[0]))
+      return null;
   }
   if (site?.setMeal !== undefined) facts.setMealMinor = site.setMeal;
   if (site?.extraCharge) facts.extraCharge = true;
@@ -356,8 +355,13 @@ function screen(input: Input, items: Listing[]): ScreenResult {
   let t = Math.max(...input.answers.map((a) => a.trip!.from));
   const end = Math.min(...input.answers.map((a) => a.trip!.until));
   for (const x of items) {
-    t = Math.ceil(Math.max(t, x.hours[0]) / 15) * 15 + 60;
-    if (t > Math.min(end, x.hours[1])) return "schedule";
+    const start = Math.ceil(Math.max(t, x.hours[0]) / 15) * 15;
+    if (
+      (x.facts?.lastEntry !== undefined && start > x.facts.lastEntry) ||
+      start + 60 > Math.min(end, x.hours[1])
+    )
+      return "schedule";
+    t = start + 60;
   }
   return "ok";
 }
@@ -423,13 +427,9 @@ function venueSlot(
         ...input.answers.map((a) => a.trip!.from),
       ) / 15,
     ) * 15;
-  if (
-    start + 60 >
-      Math.min(window[1]!, ...input.answers.map((a) => a.trip!.until)) ||
-    start > (item.facts?.lastEntry ?? 1440)
-  )
-    return;
-  return start;
+  const end = Math.min(window[1]!, ...input.answers.map((a) => a.trip!.until));
+  if (start + 60 > end || start > (item.facts?.lastEntry ?? 1440)) return;
+  return { start, duration: end - start };
 }
 export async function discover(
   input: Input,
@@ -866,8 +866,8 @@ export async function discover(
       for (const item of pool) {
         // With no listed hours, propose only a time the group shares.
         const window = item.hours ?? idea?.hours ?? [0, 1440];
-        const start = venueSlot(input, item, Date.now(), window);
-        if (start === undefined) continue;
+        const slot = venueSlot(input, item, Date.now(), window);
+        if (!slot) continue;
         const { name, url, activity, lat, lon, about, facts } = item;
         options.push({
           name,
@@ -876,8 +876,8 @@ export async function discover(
           point: { lat, lon },
           ...(about ? { about } : {}),
           ...(facts ? { facts } : {}),
-          start,
-          duration: 60,
+          start: slot.start,
+          duration: slot.duration,
           ...(unverified ? { hoursUnverified: true as const } : {}),
           venueOnly: firm || capped ? "idea" : "review",
           costIncomplete: true,
@@ -988,6 +988,57 @@ export async function discover(
     if (!enough()) await inspect(g, detailsLeft);
   }
   return finish(await finalize());
+}
+
+type ScheduleItem = Pick<Listing, "hours" | "facts">;
+function scheduleStops(
+  items: ScheduleItem[],
+  depart: number,
+  betweenTravel: number[],
+  returnEnd: number,
+  durations: number[],
+) {
+  const starts: number[] = [];
+  let end = 0;
+  for (const [i, item] of items.entries()) {
+    const ready = i === 0 ? depart : end + betweenTravel[i]!;
+    const start = Math.ceil(Math.max(item.hours[0], ready) / 15) * 15;
+    if (item.facts?.lastEntry !== undefined && start > item.facts.lastEntry)
+      return null;
+    end = start + durations[i]!;
+    if (end > item.hours[1] || end > returnEnd) return null;
+    starts.push(start);
+  }
+  return { starts, durations };
+}
+// Keep every stop at least an hour, then share the remaining usable time
+// evenly without pushing any stop past its closing time, last entry or the
+// group's latest return deadline.
+function allocateStops(
+  items: ScheduleItem[],
+  depart: number,
+  betweenTravel: number[],
+  returnEnd: number,
+) {
+  const durations = items.map(() => 60);
+  if (!scheduleStops(items, depart, betweenTravel, returnEnd, durations))
+    return null;
+  const active = items.map(() => true);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const [i] of items.entries()) {
+      if (!active[i]) continue;
+      durations[i]!++;
+      if (scheduleStops(items, depart, betweenTravel, returnEnd, durations)) {
+        changed = true;
+      } else {
+        durations[i]!--;
+        active[i] = false;
+      }
+    }
+  }
+  return scheduleStops(items, depart, betweenTravel, returnEnd, durations);
 }
 
 export async function evaluateListings(
@@ -1181,9 +1232,8 @@ export async function evaluateListings(
         (sum, x) => sum + (x.free ? 0 : (x.paidMinor ?? NaN)),
         0,
       );
-      const arrivals = items.map((item) => item.hours[0]);
       for (const [i, answer] of answers.entries()) {
-        const { travel, from, interest } = answer.trip!;
+        const { travel, interest } = answer.trip!;
         const { mode, lat, lon } = travel!;
         const fare = fareBound(travel);
         if (!(await current())) {
@@ -1230,10 +1280,6 @@ export async function evaluateListings(
           minutes,
           fare: fare === undefined ? null : { currency, minor: fare },
         }));
-        arrivals[0] = Math.max(
-          arrivals[0]!,
-          Math.max(from, localNow) + legs[0]!.minutes,
-        );
         journeys["m" + i] = {
           legs,
           requirementsMet: true,
@@ -1245,18 +1291,35 @@ export async function evaluateListings(
         };
       }
       if (Object.keys(journeys).length !== answers.length) continue;
+      const legMinutes = (key: string, j: number) =>
+        journeys[key]!.legs[j]!.minutes;
+      const depart = Math.max(
+        ...answers.map(
+          ({ trip }, i) =>
+            Math.max(trip!.from, localNow) + legMinutes("m" + i, 0),
+        ),
+      );
+      const betweenTravel = items.map((_, j) =>
+        j === 0
+          ? 0
+          : Math.max(...answers.map((_, i) => legMinutes("m" + i, j))),
+      );
+      const returnEnd = Math.min(
+        ...answers.map(
+          ({ trip }, i) => trip!.until - legMinutes("m" + i, items.length),
+        ),
+      );
+      const scheduled = allocateStops(items, depart, betweenTravel, returnEnd);
+      if (!scheduled) {
+        scheduleFailures++;
+        continue;
+      }
       const visits: Visit[] = [];
       const stops: Plan["stops"] = [];
       for (const [j, item] of items.entries()) {
         const venue = id + "_" + j;
-        const previous = visits[j - 1];
-        const transfer = previous
-          ? previous.start +
-            previous.duration +
-            Math.max(...Object.values(journeys).map((x) => x.legs[j]!.minutes))
-          : 0;
-        const start = Math.ceil(Math.max(arrivals[j]!, transfer) / 15) * 15,
-          duration = 60;
+        const start = scheduled.starts[j]!;
+        const duration = scheduled.durations[j]!;
         evidence.set(venue, {
           day,
           revision,
@@ -1269,6 +1332,9 @@ export async function evaluateListings(
                 ? { minor: 0, currency }
                 : null,
           hours: item.hours,
+          ...(item.facts?.lastEntry !== undefined
+            ? { lastEntry: item.facts.lastEntry }
+            : {}),
         });
         stops.push({ venue, start, duration });
         visits.push({

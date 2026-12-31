@@ -37,6 +37,9 @@
   background: var(--sun);
   box-shadow: 0 3px var(--ink);
 }
+.page button:hover {
+  background: var(--hover);
+}
 .page .primary:hover {
   background: #ffe666;
 }

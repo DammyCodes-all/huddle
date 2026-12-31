@@ -116,7 +116,7 @@ export function Plan({
       <div className="guide">
         <div>
           {notice ??
-            "You’ll have an hour to explore the gallery together, with time for everyone to get home."}
+            "You’ll have time to explore the gallery together, with time for everyone to get home."}
         </div>
       </div>
     </div>

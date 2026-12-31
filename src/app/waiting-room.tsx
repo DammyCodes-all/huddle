@@ -164,11 +164,11 @@ export function WaitingRoom({
         <a href="/">
           <img src="/brand/peekaboo.svg" alt="Huddle" />
         </a>
-        {bell}
         <button className="account" disabled={busy} onClick={onProfile}>
           <Avatar id={avatar} />
           <bdi>{name}</bdi> <Icon name="edit" />
         </button>
+        {bell}
       </header>
       <main>
         <aside>
@@ -367,12 +367,6 @@ export function WaitingRoom({
                 <p>Everyone has replied. Attendance comes later.</p>
               )}
             </div>
-          )}
-          {saved && !decision && (
-            <p className="receipt">
-              <Lock />
-              Your private reply is saved.
-            </p>
           )}
           {canInvite && total === 1 ? (
             <>

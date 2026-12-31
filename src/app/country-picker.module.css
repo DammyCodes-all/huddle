@@ -54,8 +54,12 @@
 }
 @media (hover: hover) {
   .list [role="option"]:hover {
-    background: #e3ebff;
+    background: var(--hover);
     color: var(--brand);
+  }
+  .list [role="option"][aria-selected="true"]:hover {
+    background: #ffe151;
+    color: var(--ink);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

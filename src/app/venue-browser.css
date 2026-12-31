@@ -123,7 +123,7 @@
   }
   nav [aria-pressed="false"]:hover,
   .views button:hover {
-    background: #e5eaff;
+    background: var(--hover);
   }
   #frame {
     background: #dce8f4;
@@ -359,7 +359,7 @@
     border: var(--edge);
     border-radius: 35px;
     background: #fffdf7;
-    padding: 0 8px;
+    padding: 8px 14px;
     text-decoration: none;
     justify-content: center;
     box-shadow: 0 3px var(--ink);
@@ -370,9 +370,12 @@
     min-width: 0;
   }
   #actions button:hover,
-  .action:hover,
   #pager button:hover,
   #reset:hover {
+    background: var(--hover);
+  }
+  #actions .primary:hover,
+  .action:hover {
     background: #ffec8c;
   }
   #actions button[aria-pressed="true"] {
@@ -551,7 +554,7 @@
     background: #fffdf7;
   }
   #sheet.matched .action:hover {
-    background: #ffec8c;
+    background: var(--hover);
   }
   #sheet.matched #reviewPlan {
     background: var(--brand);
@@ -621,6 +624,13 @@
     header {
       flex-direction: column;
       align-items: flex-start;
+    }
+    .top-tools {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .top-tools .bell {
+      margin-left: auto;
     }
     #maptools,
     #map .maplibregl-ctrl-top-right {
@@ -699,7 +709,7 @@
     #actions button,
     #actions a {
       font-size: 14px;
-      padding-inline: 4px;
+      padding-inline: 10px;
     }
   }
   #sheet {
@@ -812,6 +822,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    padding: 10px 14px;
     background: white;
     box-shadow: none;
     border: 1px solid #10134455;
@@ -830,6 +841,7 @@
     color: var(--sun);
     display: block;
     margin: auto;
+    padding: 10px 16px;
   }
   #sheet.empty {
     padding-bottom: 22px;

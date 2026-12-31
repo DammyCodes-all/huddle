@@ -96,17 +96,33 @@
 .adjustment-chat .thread .mine {
   white-space: pre-wrap;
 }
-.venue-browser .lead .bell,
+.venue-browser header .bell,
 .decision-room .bell {
   position: relative;
+  width: 48px;
+  height: 48px;
   min-width: 48px;
   min-height: 48px;
+  padding: 0;
+  flex: none;
   justify-content: center;
-  background: #fffdf7;
+  background: #fffdf8;
   border-radius: 50%;
   color: var(--ink);
-  border: none;
+  border: var(--edge);
   cursor: pointer;
+}
+.venue-browser header .bell:hover,
+.decision-room .bell:hover {
+  background: var(--hover);
+}
+.venue-browser .lead .bell {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+.venue-browser .lead .bell:hover {
+  background: var(--hover);
 }
 .bell i {
   position: absolute;
@@ -123,6 +139,15 @@
 }
 .venue-browser .lead .trip {
   flex: 1;
+}
+.venue-browser .top-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.venue-browser .top-tools:empty {
+  display: none;
 }
 .updates,
 .alertbar {
