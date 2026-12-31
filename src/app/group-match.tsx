@@ -1,3 +1,4 @@
+import { FactSources } from "./venue-evidence";
 import { venueContext, priceDifference } from "../venue-context";
 import { Progress } from "./progress";
 import { Plan, CostLabel, Receipt } from "./plan";
@@ -49,7 +50,9 @@ function VisitDetails({
   date,
   number,
   hoursUnverified,
+  slot,
 }: {
+  slot?: number;
   hoursUnverified?: boolean;
   visit: NonNullable<Result["options"][number]["onward"]>[number];
   dest: Destination;
@@ -58,7 +61,7 @@ function VisitDetails({
 }) {
   const f = visit.facts;
   const price = (minor: number) => money(dest, minor);
-  const context = venueContext({ ...visit, hoursUnverified }, price);
+  const context = venueContext({ ...visit, hoursUnverified, slot }, price);
   const access = [
     f?.wheelchair === true
       ? "Wheelchair access listed. Verify the route."
@@ -119,7 +122,8 @@ function VisitDetails({
               : "Listed hours. "}
           Times are local.
         </p>
-        {f?.checked !== undefined && (
+        <FactSources facts={f} zone={dest.zone} />
+        {!f?.evidence?.length && f?.checked !== undefined && (
           <p>
             OpenStreetMap{f.site ? " and " + f.site : ""} · Checked{" "}
             {datedTime(f.checked, dest.zone)}
@@ -291,7 +295,11 @@ export function GroupMatch({
     const experience =
       visit.about || galleryProfile(visit) ? describeVenue(visit) : undefined;
     const context = venueContext(
-      { ...visit, hoursUnverified: option.hoursUnverified },
+      {
+        ...visit,
+        slot: slots[visit.url],
+        hoursUnverified: option.hoursUnverified,
+      },
       (n) => money(dest, n),
     );
     const warning =
@@ -339,7 +347,9 @@ export function GroupMatch({
           best={!controls?.decision && index === 0 && !option.venueOnly}
           label={option.venueOnly ? "Place to consider" : view.label}
           venues={shown.map((v, i) => {
-            const price = venueContext(v, (n) => money(dest, n)).summary[0];
+            const price = venueContext({ ...v, slot: slots[v.url] }, (n) =>
+              money(dest, n),
+            ).summary[0];
             const different = shown.some(
               (other) => other.activity !== v.activity,
             );
@@ -386,7 +396,11 @@ export function GroupMatch({
                     !itinerary && (
                       <label className="slot-picker">
                         <select
-                          aria-label="Screening"
+                          aria-label={
+                            visit.activity === "cinema"
+                              ? "Screening"
+                              : "Event time"
+                          }
                           value={slots[visit.url] ?? 0}
                           onChange={(e) =>
                             setSlots({
@@ -519,6 +533,7 @@ export function GroupMatch({
             )}
             {visits.map((visit, i) => (
               <VisitDetails
+                slot={slots[visit.url]}
                 key={visit.url}
                 visit={visit}
                 dest={dest}

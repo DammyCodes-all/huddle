@@ -1,3 +1,4 @@
+import { FactSources, SessionList } from "./venue-evidence";
 import { venueContext } from "../venue-context";
 import { money } from "./group-match";
 import { Progress } from "./progress";
@@ -30,6 +31,9 @@ const labels = {
   escape: "Escape room",
   golf: "Mini golf",
   aquarium: "Aquarium",
+  swim: "Swimming",
+  concert: "Concert",
+  event: "Event",
 };
 const tabs = ["All places", "Saved", "Room"] as const;
 
@@ -343,6 +347,10 @@ export function Explore({
                 {context(item).summary.map((line) => (
                   <span key={line}>{line}</span>
                 ))}
+                <SessionList
+                  facts={item.facts}
+                  format={(n) => money(destination, n)}
+                />
                 {context(item).tips.map((tip) => (
                   <span key={tip}>{tip}</span>
                 ))}
@@ -445,6 +453,10 @@ export function Explore({
                       <p>
                         Checked {datedTime(details.checked, destination.zone)}
                       </p>
+                      <FactSources
+                        facts={details.facts}
+                        zone={destination.zone}
+                      />
                       <div className={s.preview}>
                         <b>{hours(details)}</b>
                         <p>

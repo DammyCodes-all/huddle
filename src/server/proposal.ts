@@ -21,6 +21,14 @@ register("beach", [
   "beach picnic",
   "beaches",
 ]);
+register("swim", [
+  "swimming",
+  "swim",
+  "pool day",
+  "pool day pass",
+  "go swimming",
+]);
+register("concert", ["concert", "live concert", "live music"]);
 register("bowling", ["bowling", "go bowling", "bowling night"]);
 register("arcade", ["arcade", "arcade games", "arcade night"]);
 register("gallery", ["art gallery", "gallery", "gallery visit"]);
@@ -72,7 +80,18 @@ export function parseProposal(title?: string) {
     alternatives.includes("restaurant")
       ? (["beach", "restaurant"] as Category[])
       : undefined;
-  const activity = activities.get(cleanLabel(label));
+  const subject = cleanLabel(label);
+  // Retain unfamiliar event subjects for local matching only. Do not send
+  // the proposal text to a provider or accept a generic venue as the event.
+  const eventName =
+    /^[\p{L}\p{N}][\p{L}\p{N} ’'-]{0,55} (workshop|class|tour|lesson|festival|concert|performance|session)$/u.test(
+      subject,
+    ) && !activities.has(subject)
+      ? subject
+      : undefined;
+  const activity = eventName
+    ? { category: "event" as const }
+    : activities.get(subject);
   const venue = mixed
     ? undefined
     : !activity
@@ -82,6 +101,8 @@ export function parseProposal(title?: string) {
         : text.slice(at + 4);
   return {
     ...activity,
+    eventName,
+    named: !!venue,
     mixed,
     accepts(name: string) {
       return venue === undefined || normalize(name) === venue;

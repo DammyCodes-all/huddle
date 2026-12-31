@@ -47,6 +47,8 @@ export type Input = {
   revision: string;
 };
 type PublicFacts = {
+  dayPassMinor?: number;
+  evidence?: { key: string; source: string; checked: number; day: string }[];
   sessions?: import("./venueSite.ts").Session[];
   checked?: number;
   site?: string;
@@ -151,6 +153,7 @@ export async function inspectListing(
     listing: Omit<Listing, "hours">,
   ) => void,
   diagnostic?: PlanDiagnostic,
+  eventName?: string,
 ) {
   const id = decodeURIComponent(new URL(hit.source).hash.slice(1));
   const url = new URL("https://api.geoapify.com/v2/place-details");
@@ -214,6 +217,7 @@ export async function inspectListing(
       lat: hit.lat,
       lon: hit.lon,
       activity,
+      eventName,
       // Only public listing fields enter a search, never a room-supplied city.
       locality: props.city,
       country: props.country_code,
@@ -226,7 +230,31 @@ export async function inspectListing(
     },
   );
   if (site === "closed") return null;
-  const hours = mapped ?? site?.hours;
+  const scheduled = activity === "event" || activity === "concert";
+  if (scheduled && !site?.sessions?.length) return null;
+  if (hit.hotel) {
+    // Hotel reception hours and room rates never establish public access.
+    if (activity === "restaurant" && !site?.menu && !site?.setMeal) return null;
+    if (
+      activity === "swim" &&
+      (site?.dayPass === undefined || site.priceConflict)
+    )
+      return null;
+  }
+  const hours =
+    scheduled && site?.sessions
+      ? ([
+          Math.min(...site.sessions.map((s) => s.start)),
+          Math.max(...site.sessions.map((s) => s.start + s.duration)),
+        ] as [number, number])
+      : hit.hotel
+        ? undefined
+        : (mapped ?? site?.hours);
+  if (scheduled && hours && mapped && !hit.hotel) {
+    hours[0] = Math.max(hours[0], mapped[0]);
+    hours[1] = Math.min(hours[1], mapped[1]);
+    if (hours[1] <= hours[0]) return null;
+  }
   if (hours && site?.hours) {
     hours[0] = Math.max(hours[0], site.hours[0]);
     hours[1] = Math.min(hours[1], site.hours[1]);
@@ -234,6 +262,8 @@ export async function inspectListing(
   }
   const facts: PublicFacts = {};
   if (host) facts.site = host;
+  if (site?.dayPass !== undefined && !site.priceConflict)
+    facts.dayPassMinor = site.dayPass;
   if (site?.sessions) facts.sessions = site.sessions;
   if (site?.rate) facts.rate = site.rate;
   if (site?.hire !== undefined) facts.hireMinor = site.hire;
@@ -252,13 +282,15 @@ export async function inspectListing(
   if (site?.stepFree !== undefined) facts.stepFree = site.stepFree;
   if (site?.accessibleToilet !== undefined)
     facts.accessibleToilet = site.accessibleToilet;
-  if (site?.hours) facts.siteHours = true;
+  if (site?.hours && !hit.hotel) facts.siteHours = true;
   if (site?.menu !== undefined) facts.menuMinor = site.menu;
   if (site?.accessible === true && raw.wheelchair === "yes")
     facts.wheelchair = true;
   if (site?.accessible === false || raw.wheelchair === "no")
     facts.wheelchair = false;
   const unconditional =
+    !hit.hotel &&
+    activity !== "swim" &&
     !site?.sessions &&
     !site?.rate &&
     !site?.extraCharge &&
@@ -318,7 +350,41 @@ export async function inspectListing(
     !raw.charge
   )
     facts.listedAdmissionMinor = site.admission;
-  if (Object.keys(facts).length) facts.checked = hit.checked;
+  if (Object.keys(facts).length) {
+    facts.checked = hit.checked;
+    const checked = Date.now();
+    const evidence = Object.keys(facts)
+      .filter(
+        (k) =>
+          ![
+            "checked",
+            "site",
+            "mealTotal",
+            "menuHighMinor",
+            "priceConflict",
+          ].includes(k),
+      )
+      .map((key) => {
+        const fromMap =
+          (key === "admissionMinor" && free) ||
+          (key === "wheelchair" && site?.accessible === undefined);
+        const both =
+          (key === "admissionMinor" && !free) ||
+          (key === "wheelchair" && facts.wheelchair === true);
+        return {
+          key,
+          source:
+            fromMap || !host
+              ? "OpenStreetMap"
+              : both
+                ? "OpenStreetMap + " + host
+                : host,
+          checked: fromMap || !host ? hit.checked : checked,
+          day: destination.day,
+        };
+      });
+    if (evidence.length) facts.evidence = evidence;
+  }
   const listing = {
     ...(about ? { about } : {}),
     ...(Object.keys(facts).length ? { facts } : {}),
@@ -332,7 +398,7 @@ export async function inspectListing(
     free,
   };
   if (!hours) {
-    if (!rules) missingHours?.(listing.url, about, listing);
+    if (!rules || hit.hotel) missingHours?.(listing.url, about, listing);
     return null;
   }
   return { ...listing, hours };
@@ -712,6 +778,7 @@ export async function discover(
       request,
       mode === "wide" ? 10000 : 5000,
       mode === "page" ? 10 : 0,
+      idea?.named,
     );
     if (hits.status !== "ok" && hits.status !== "empty") {
       stopped = true;
@@ -801,6 +868,7 @@ export async function discover(
             }
           : undefined,
         diagnostic,
+        idea?.eventName,
       );
       if (item === "stop") {
         if (diagnostic && !diagnostic.reason)

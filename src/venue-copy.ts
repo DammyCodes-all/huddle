@@ -3,6 +3,9 @@ import type { Category } from "./server/live.ts";
 
 // Keep suggestions about what friends can do distinct from verified amenities.
 const ideas: Record<Category, string> = {
+  swim: "Meet for a swim together.",
+  concert: "See a live performance together.",
+  event: "Join a scheduled activity together.",
   restaurant: "Here you can share a meal and catch up around the table.",
   cafe: "You can meet here for coffee and a chat.",
   museum:
@@ -233,6 +236,7 @@ export function venueMedia(place: Place) {
   const activity = place.activity;
   if (!activity || !Object.hasOwn(photos, activity)) return;
   const choices = photos[activity];
+  if (!choices.length) return;
   let key = 0;
   for (const c of place.name.trim().toLowerCase())
     key = (Math.imul(key, 31) + c.charCodeAt(0)) >>> 0;

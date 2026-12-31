@@ -415,7 +415,18 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     discover(input, env, async () => true, request, undefined, diagnostic);
   const mapped = {
     ...option,
-    facts: { checked: now, admissionMinor: 0 },
+    facts: {
+      checked: now,
+      admissionMinor: 0,
+      evidence: [
+        {
+          key: "admissionMinor",
+          source: "OpenStreetMap",
+          checked: now,
+          day: destination.day,
+        },
+      ],
+    },
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };

@@ -1,3 +1,4 @@
+import { FactSources } from "./venue-evidence";
 import { venueContext } from "../venue-context";
 import { Opening, Progress } from "./progress";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
@@ -631,16 +632,18 @@ export function ConfirmedPlan({
               <>
                 <h2 id="heading">Data sources</h2>
                 <PhotoCredit venue={venue} />
-                {venue.facts?.checked !== undefined && (
-                  <p>
-                    OpenStreetMap
-                    {venue.facts.site ? " and " + venue.facts.site : ""} ·
-                    Checked{" "}
-                    {new Date(venue.facts.checked).toLocaleString("en-GB", {
-                      timeZone: dest.zone,
-                    })}
-                  </p>
-                )}
+                <FactSources facts={venue.facts} zone={dest.zone} />
+                {!venue.facts?.evidence?.length &&
+                  venue.facts?.checked !== undefined && (
+                    <p>
+                      OpenStreetMap
+                      {venue.facts.site ? " and " + venue.facts.site : ""} ·
+                      Checked{" "}
+                      {new Date(venue.facts.checked).toLocaleString("en-GB", {
+                        timeZone: dest.zone,
+                      })}
+                    </p>
+                  )}
                 <a href={venue.url} target="_blank" rel="noreferrer">
                   Venue source
                 </a>

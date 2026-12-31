@@ -56,6 +56,11 @@ export function Plan({
               {[area, city].filter(Boolean).join(", ")}
             </span>
             <h2 aria-live="polite">{visit.name}</h2>
+            {context.session && (
+              <strong>
+                {context.session.title} · {visit.duration} min
+              </strong>
+            )}
           </div>
           <div className="print">
             <VenueImage venue={visit} />

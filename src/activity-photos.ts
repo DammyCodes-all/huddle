@@ -1,6 +1,9 @@
 import type { Category } from "./server/live.ts";
 // Unmodified Commons thumbnails. Keep credits alongside the image selection.
 export const photos = {
+  swim: [],
+  concert: [],
+  event: [],
   restaurant: [
     {
       src: "/activities/79877802.jpg",

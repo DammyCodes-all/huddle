@@ -3,6 +3,8 @@ import { clock } from "./time.ts";
 
 type Evidence = {
   activity?: string;
+
+  slot?: number;
   facts?: Suggestion["facts"];
   hoursUnverified?: boolean;
 };
@@ -38,7 +40,14 @@ export function venueContext(
           (high !== undefined && high > amount ? "–" + money(high) : "");
     costs.push({ label, value, unit, confidence, required });
   }
+  const session = f?.sessions?.[visit.slot ?? 0];
+  const scheduled =
+    activity === "concert" || activity === "event" || activity === "cinema";
   if (!f?.priceConflict) {
+    if (scheduled && session?.ticketMinor !== undefined)
+      add("Listed ticket", session.ticketMinor, "ticket", "listed", null);
+    if (activity === "swim" && f?.dayPassMinor !== undefined)
+      add("Pool day pass", f.dayPassMinor, "pass", "listed", null);
     if (!dining && f?.rate)
       add("Listed rate", f.rate.minor, f.rate.unit, "listed", null);
     if (!dining && f?.admissionMinor !== undefined)
@@ -78,6 +87,10 @@ export function venueContext(
   // Keep decision-critical gaps visible. General preparation belongs in details.
   const alerts: string[] = [];
   const tips: string[] = [];
+  if (session?.doors !== undefined)
+    alerts.push("Doors open at " + clock(session.doors) + ".");
+  if (session?.minimumAge !== undefined)
+    alerts.push("Ages " + session.minimumAge + "+.");
   if (visit.hoursUnverified) alerts.push("Confirm opening hours.");
   if (f?.wheelchair === false || f?.stepFree === false)
     alerts.push("Check entrance restrictions.");
@@ -99,7 +112,18 @@ export function venueContext(
         ? "Sample only. Full meal cost unknown."
         : "Check menu prices and kitchen hours.",
     );
-  else if (activity === "cinema" && f?.sessions?.length)
+  else if (activity === "swim") {
+    if (f?.dayPassMinor === undefined)
+      alerts.push("Check day passes for non-members.");
+    tips.push("Check pool hours, swimwear rules and locker access.");
+  } else if (activity === "concert" || activity === "event") {
+    if (!session) alerts.push("Confirm the date and start time.");
+    tips.push(
+      activity === "concert"
+        ? "Check ticket availability, bag rules and the entrance."
+        : "Check registration, materials and arrival instructions.",
+    );
+  } else if (activity === "cinema" && f?.sessions?.length)
     tips.push("Check ticket availability and collection.");
   else if (activity === "cinema")
     alerts.push("Confirm the film, showtime and end time.");
@@ -113,6 +137,7 @@ export function venueContext(
   const checks = [...alerts, ...tips];
   return {
     costs,
+    session,
     main,
     summary,
     alerts,
