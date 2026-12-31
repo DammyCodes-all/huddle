@@ -161,6 +161,7 @@ export function shortlist(
   evidence: ReadonlyMap<string, Venue>,
   now: number,
   pool: readonly Plan[],
+  depth = 3,
 ) {
   const parsed = group.safeParse(room);
   if (
@@ -202,7 +203,7 @@ export function shortlist(
         a.missedTargets - b.missedTargets ||
         a.id.localeCompare(b.id),
     )
-    .slice(0, 3)
+    .slice(0, Math.min(depth, 10))
     .map(({ id, missing }) => ({ id, costIncomplete: missing }));
 }
 

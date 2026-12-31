@@ -232,6 +232,8 @@ test("five currencies and zones through live-shaped discovery, site checks, rout
         );
       const options = await search();
       assert.deepEqual(options[0]?.facts, {
+        site: "example.org",
+        checked: Date.now(),
         siteHours: true,
         wheelchair: true,
         admissionMinor: 20 * unit,

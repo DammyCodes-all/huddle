@@ -47,6 +47,13 @@ export type Input = {
   revision: string;
 };
 type PublicFacts = {
+  checked?: number;
+  site?: string;
+  menuHighMinor?: number;
+  rate?: import("./venueSite.ts").Facts["rate"];
+  hireMinor?: number;
+  listedAdmissionMinor?: number;
+  priceConflict?: boolean;
   admissionMinor?: number;
   menuMinor?: number;
   wheelchair?: boolean;
@@ -198,6 +205,7 @@ export async function inspectListing(
   const rules = raw.opening_hours ?? props.opening_hours;
   const mapped = rules ? regularHours(rules, destination.day) : null;
   if (rules && !mapped) return null;
+  let host: string | undefined;
   const site = await checkSite(
     raw.website ?? props.website,
     {
@@ -212,6 +220,9 @@ export async function inspectListing(
       house: props.housenumber,
     },
     destination,
+    (value) => {
+      host = value;
+    },
   );
   if (site === "closed") return null;
   const hours = mapped ?? site?.hours;
@@ -221,6 +232,10 @@ export async function inspectListing(
     if (hours[1] <= hours[0]) return null;
   }
   const facts: PublicFacts = {};
+  if (host) facts.site = host;
+  if (site?.rate) facts.rate = site.rate;
+  if (site?.hire !== undefined) facts.hireMinor = site.hire;
+  if (site?.menuHigh !== undefined) facts.menuHighMinor = site.menuHigh;
   if (site?.lastEntry !== undefined) {
     facts.lastEntry = site.lastEntry;
     // All current stops last 60 minutes. Enforce last entry after routing too.
@@ -242,6 +257,7 @@ export async function inspectListing(
   if (site?.accessible === false || raw.wheelchair === "no")
     facts.wheelchair = false;
   const unconditional =
+    !site?.rate &&
     !site?.extraCharge &&
     !site?.priceConflict &&
     raw["fee:conditional"] === undefined &&
@@ -271,6 +287,34 @@ export async function inspectListing(
       : undefined;
   if (meal !== undefined) facts.mealTotal = true;
   const paidMinor = meal ?? admission;
+  const free =
+    unconditional &&
+    !site?.paid &&
+    !site?.admission &&
+    raw.fee === "no" &&
+    raw.charge === undefined &&
+    ["park", "museum"].includes(activity);
+  if (free) facts.admissionMinor = 0;
+  if (
+    site?.priceConflict ||
+    (raw.fee === "no" && site?.paid) ||
+    (raw.fee === "yes" && site?.admission === 0) ||
+    (site?.admission !== undefined &&
+      charge &&
+      (charge[2] !== destination.currency ||
+        minorUnits(charge[1]!, destination) !== site.admission))
+  )
+    facts.priceConflict = true;
+  else if (
+    admission === undefined &&
+    !free &&
+    site?.admission !== undefined &&
+    raw["fee:conditional"] === undefined &&
+    raw["charge:conditional"] === undefined &&
+    !raw.charge
+  )
+    facts.listedAdmissionMinor = site.admission;
+  if (Object.keys(facts).length) facts.checked = hit.checked;
   const listing = {
     ...(about ? { about } : {}),
     ...(Object.keys(facts).length ? { facts } : {}),
@@ -281,12 +325,7 @@ export async function inspectListing(
     activity,
     checked: hit.checked,
     url: "https://www.openstreetmap.org/" + kind + "/" + raw.osm_id,
-    free:
-      unconditional &&
-      !site?.paid &&
-      raw.fee === "no" &&
-      raw.charge === undefined &&
-      ["park", "museum"].includes(activity),
+    free,
   };
   if (!hours) {
     if (!rules) missingHours?.(listing.url, about, listing);
@@ -563,7 +602,9 @@ export async function discover(
   }
   const checkSite = siteReader(env.FIRECRAWL_API_KEY, request, current);
   const requested = input.destination.stops ?? 1;
-  const limit = requested > 1 ? 3 : input.answers.length > 8 ? 1 : 2;
+  // A single search supplies both the initial reveal and its reserve.
+  const broaden = mode === "includeVenues" && requested === 1;
+  const limit = broaden ? 10 : requested > 1 ? 3 : 2;
   const groups = [...votes]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([activity]) => ({
@@ -577,9 +618,23 @@ export async function discover(
     }));
   type Bucket = (typeof groups)[number];
   let stopped = false,
-    detailsLeft = 9,
+    detailsLeft = broaden ? limit : 9,
     searchesLeft = 6;
   const examined = new Set<string>();
+  const leads: Place[] = [];
+  const identity = (name: string) =>
+    name
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[\p{P}\s]+/gu, "");
+  const duplicate = (h: Place) =>
+    leads.some(
+      (x) =>
+        x.source === h.source ||
+        (identity(x.name) &&
+          identity(x.name) === identity(h.name) &&
+          nearby(x, h, 25)),
+    );
   const found = new Map<string, Listing>();
   const eligible: Listing[] = [];
   // Never pass unverified hours into the verified itinerary engine.
@@ -590,7 +645,10 @@ export async function discover(
   };
   let comparison: ReturnType<typeof comparePool> | undefined;
   let submitted: Suggestion[] | undefined;
-  const primary = idea ? groups : groups.slice(0, Math.max(2, requested));
+  const primary =
+    idea || broaden
+      ? groups.slice(0, 6)
+      : groups.slice(0, Math.max(2, requested));
   const pending = (g: Bucket) => g.queue.filter((h) => !examined.has(h.source));
   async function search(g: Bucket, mode: "initial" | "wide" | "page") {
     if (stopped || !detailsLeft || !searchesLeft) return;
@@ -631,14 +689,25 @@ export async function discover(
       return;
     }
     const items = hits.status === "ok" ? hits.value : [];
+    if (broaden)
+      items.sort(
+        (a, b) =>
+          distanceMeters(place!, a) - distanceMeters(place!, b) ||
+          a.source.localeCompare(b.source),
+      );
     if (mode === "initial") g.firstPage = items.length;
     const known = new Set(g.queue.map((h) => h.source));
-    const fresh = items.filter(
-      (h) =>
-        (!idea || idea.accepts(h.name)) &&
-        !known.has(h.source) &&
-        !examined.has(h.source),
-    );
+    const fresh = items.filter((h) => {
+      if (
+        (idea && !idea.accepts(h.name)) ||
+        known.has(h.source) ||
+        examined.has(h.source) ||
+        duplicate(h)
+      )
+        return false;
+      leads.push(h);
+      return true;
+    });
     g.added = fresh.length;
     bump("leads", fresh.length);
     // Sample across page two instead of spending every lookup on adjacent hits.
@@ -653,7 +722,7 @@ export async function discover(
     } else g.queue.unshift(...fresh);
   }
   const enough = () =>
-    venues
+    venues || broaden
       ? eligible.length >= limit
       : eligible.length >= requested &&
         comparePool(input, eligible).best.length >= requested;
@@ -747,6 +816,12 @@ export async function discover(
     await search(g, "initial");
     await inspect(g, primary.length === 1 ? 4 : 2, true);
   }
+  // Exhaust distinct nearby leads fairly before using another provider page.
+  if (broaden) {
+    while (!stopped && detailsLeft && primary.some((g) => pending(g).length)) {
+      for (const g of primary) await inspect(g, 1);
+    }
+  }
   const status = (): Coverage => ({
     available: eligible.length,
     needed: requested,
@@ -789,6 +864,42 @@ export async function discover(
     },
   });
   const finish = (result: Suggestion[]) => {
+    if (broaden && result.length > 1) {
+      // Move quotes with their venues. Preserve the route engine's winner.
+      const ranked = result.map((option, i) => ({ option, quote: costs?.[i] }));
+      if (venues || result[0]?.hoursUnverified)
+        ranked.sort(
+          ({ option: a }, { option: b }) =>
+            (votes.get(b.activity) ?? 0) - (votes.get(a.activity) ?? 0) ||
+            Number(
+              b.facts?.admissionMinor !== undefined || !!b.facts?.mealTotal,
+            ) -
+              Number(
+                a.facts?.admissionMinor !== undefined || !!a.facts?.mealTotal,
+              ) ||
+            Number(!!b.facts?.siteHours) - Number(!!a.facts?.siteHours) ||
+            a.url.localeCompare(b.url),
+        );
+      const first = ranked[0]!.option;
+      const other = ranked.findIndex(
+        ({ option }) =>
+          option.activity !== first.activity &&
+          option.costIncomplete === first.costIncomplete,
+      );
+      if (other > 1) ranked.splice(1, 0, ranked.splice(other, 1)[0]!);
+      const price = first.facts?.admissionMinor;
+      if (price !== undefined) {
+        const cheaper = ranked.findIndex(
+          ({ option }, i) =>
+            i > 2 &&
+            option.activity === first.activity &&
+            (option.facts?.admissionMinor ?? Infinity) < price,
+        );
+        if (cheaper > 2) ranked.splice(2, 0, ranked.splice(cheaper, 1)[0]!);
+      }
+      result = ranked.map((x) => x.option);
+      if (costs) costs.splice(0, costs.length, ...ranked.map((x) => x.quote!));
+    }
     if (result.length) {
       // Missing hours exclude a listing from verified ranking. A listing
       // actually returned as a suggestion is not a rejected result.
@@ -903,6 +1014,7 @@ export async function discover(
       Date.now(),
       costs,
       diagnostic,
+      broaden ? limit : 3,
     );
   };
   async function apply({ move, group: index }: Choice) {
@@ -998,6 +1110,7 @@ export async function evaluateListings(
   now = Date.now(),
   costs?: Cost[][],
   diagnostic?: PlanDiagnostic,
+  depth = 3,
 ) {
   const fail = (
     reason: Parameters<typeof recordFailure>[1],
@@ -1060,6 +1173,7 @@ export async function evaluateListings(
       evidence,
       now,
       plans,
+      depth,
     ).flatMap(({ id, costIncomplete }) => {
       const option = options.get(id)!;
       const key = JSON.stringify(
@@ -1138,7 +1252,7 @@ export async function evaluateListings(
       staleMiss++;
       continue;
     }
-    if (pool.length < 3) pool.push(matched);
+    if (pool.length < depth) pool.push(matched);
   }
   if (!pool.length) {
     if (!listings.length) fail("no_candidates", "no_venues", "filter");

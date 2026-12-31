@@ -343,6 +343,33 @@ export function readText(
       else admissions.add(amount);
       if (amount !== 0) facts.paid = true;
     }
+    // Explicit unit and party size only. A group rate is never an
+    // individual upper bound, even if we know how many people replied.
+    const rate =
+      /^(?:price |rate )?per (lane|group|session|game|team): (.+?)(?:[ ,·]+up to ([1-9]\d?) (?:people|players|guests))?$/i.exec(
+        line,
+      );
+    if (!food && rate) {
+      const minor = money(rate[2]!, d);
+      const unit = rate[1]!.toLowerCase() as NonNullable<Facts["rate"]>["unit"];
+      const capacity = rate[3] ? Number(rate[3]) : undefined;
+      if (
+        !minor ||
+        (facts.rate &&
+          (facts.rate.minor !== minor ||
+            facts.rate.unit !== unit ||
+            facts.rate.capacity !== capacity))
+      )
+        invalidPrice = true;
+      else facts.rate = { unit, minor, ...(capacity ? { capacity } : {}) };
+    }
+    const hire = /^optional equipment hire per person: (.+)$/i.exec(line);
+    if (!food && hire) {
+      const value = money(hire[1]!, d);
+      if (!value || (facts.hire !== undefined && value !== facts.hire))
+        invalidPrice = true;
+      else facts.hire = value;
+    }
     if (!food) continue;
     if (
       /\b(?:weekdays? only|weekends? only|lunch only|dinner only|subject to availability|minimum (?:of )?\d+ (?:people|guests|persons)|per table|plus (?:service|fees))\b/i.test(
@@ -381,11 +408,17 @@ export function readText(
       !/\b(?:charge|fee|tax|vat|minimum|deposit|from|per|discount|extra|tip|delivery|total|admission|adults?)\b/i.test(
         item[1]!,
       )
-    )
-      facts.menu ??= amount;
+    ) {
+      const high = Math.max(facts.menuHigh ?? facts.menu ?? 0, amount);
+      facts.menu = Math.min(facts.menu ?? Infinity, amount);
+      if (high > facts.menu) facts.menuHigh = high;
+    }
   }
   if (stale) {
     delete facts.menu;
+    delete facts.menuHigh;
+    delete facts.rate;
+    delete facts.hire;
     delete facts.chargeMinor;
     facts.priceConflict = true;
   }
@@ -393,6 +426,9 @@ export function readText(
     facts.priceConflict = true;
   if (facts.priceConflict) {
     delete facts.menu;
+    delete facts.menuHigh;
+    delete facts.rate;
+    delete facts.hire;
     delete facts.chargeMinor;
   }
   if (!facts.priceConflict) {

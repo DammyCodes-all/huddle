@@ -26,6 +26,13 @@ export type Facts = {
   hours?: [number, number];
   admission?: number;
   menu?: number;
+  menuHigh?: number;
+  rate?: {
+    unit: "lane" | "group" | "session" | "game" | "team";
+    minor: number;
+    capacity?: number;
+  };
+  hire?: number;
   accessible?: boolean;
   paid?: boolean;
   lastEntry?: number;
@@ -205,6 +212,7 @@ function price(offer: Row, d: Day) {
 }
 // Standalone and embedded Schema.org menus use the same currency and date rules.
 function sample(menus: Row[], d: Day) {
+  const amounts = new Set<number>();
   for (const menu of menus) {
     for (const section of [menu, ...rows(menu.hasMenuSection)]) {
       for (const item of rows(section.hasMenuItem)) {
@@ -216,10 +224,15 @@ function sample(menus: Row[], d: Day) {
           continue;
         for (const offer of rows(item.offers)) {
           const amount = price(offer, d);
-          if (amount) return amount;
+          if (amount) amounts.add(amount);
         }
       }
     }
+  }
+  if (amounts.size) {
+    const menu = Math.min(...amounts);
+    const high = Math.max(...amounts);
+    return { menu, ...(high > menu ? { menuHigh: high } : {}) };
   }
 }
 
@@ -348,7 +361,29 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
       facts.priceConflict = true;
     else facts[key] = more[key];
   }
-  if (more.menu !== undefined) facts.menu ??= more.menu;
+  if (more.rate) {
+    if (
+      facts.rate &&
+      (facts.rate.minor !== more.rate.minor ||
+        facts.rate.unit !== more.rate.unit ||
+        facts.rate.capacity !== more.rate.capacity)
+    )
+      facts.priceConflict = true;
+    else facts.rate = more.rate;
+  }
+  if (more.hire !== undefined) {
+    if (facts.hire !== undefined && facts.hire !== more.hire)
+      facts.priceConflict = true;
+    else facts.hire = more.hire;
+  }
+  if (more.menu !== undefined) {
+    const high = Math.max(
+      facts.menuHigh ?? facts.menu ?? 0,
+      more.menuHigh ?? more.menu,
+    );
+    facts.menu = Math.min(facts.menu ?? Infinity, more.menu);
+    if (high > facts.menu) facts.menuHigh = high;
+  }
   if (
     more.priceConflict ||
     facts.priceConflict ||
@@ -358,6 +393,9 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
     delete facts.admission;
     delete facts.setMeal;
     delete facts.menu;
+    delete facts.menuHigh;
+    delete facts.rate;
+    delete facts.hire;
     delete facts.chargeMinor;
   }
   if (facts.priceConflict || facts.extraCharge || facts.paid || !facts.setMeal)
@@ -423,7 +461,7 @@ export function inspectPage(
   if (["restaurant", "cafe"].includes(target.activity)) {
     const ref = entity.hasMenu ?? entity.menu;
     const amount = sample(rows(ref), d);
-    if (amount) facts.menu = amount;
+    if (amount) Object.assign(facts, amount);
     else menuLink?.(ref);
   }
   const prose = text();
@@ -655,20 +693,27 @@ export function siteReader(
       if (linked === "closed") return "closed";
       if (isMenu && !linked.priceConflict) {
         const amount = linkedPrice(records, target, d);
-        if (amount) linked.menu = amount;
+        if (amount) Object.assign(linked, amount);
       }
       facts = mergeFacts(facts, linked);
       if (facts === "closed") return facts;
     }
     return facts;
   }
-  return async (website: unknown, target: Target, d: Day) => {
+  return async (
+    website: unknown,
+    target: Target,
+    d: Day,
+    source?: (host: string) => void,
+  ) => {
     if (!key || !scrapes) return;
     const direct = siteUrl(website);
     if (direct) {
       const facts = await scrape(direct, target, d, false);
-      if (facts === "closed" || (facts && Object.keys(facts).length))
+      if (facts === "closed" || (facts && Object.keys(facts).length)) {
+        source?.(new URL(direct).hostname);
         return facts;
+      }
     }
     const query = searchInput(target);
     if (!query || !searches || !scrapes || !(await reserve(2, 1))) return;
@@ -696,8 +741,10 @@ export function siteReader(
         continue;
       seen.add(url);
       const facts = await scrape(url, target, d, true);
-      if (facts === "closed" || (facts && Object.keys(facts).length))
+      if (facts === "closed" || (facts && Object.keys(facts).length)) {
+        source?.(new URL(url).hostname);
         return facts;
+      }
       if (!scrapes || !balance) break;
     }
   };

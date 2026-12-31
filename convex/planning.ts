@@ -225,11 +225,12 @@ export const release = internalMutation({
   args: {
     ...runArgs,
     options: v.array(recommendation),
+    more: v.optional(v.array(recommendation)),
     costs: v.optional(v.array(v.array(privateCost))),
     diagnostic: v.optional(planDiagnostic),
   },
   returns: v.boolean(),
-  handler: async (ctx, { id, revision, options, costs, diagnostic }) => {
+  handler: async (ctx, { id, revision, options, more, costs, diagnostic }) => {
     const state = await active(
       ctx,
       id,
@@ -237,9 +238,19 @@ export const release = internalMutation({
       options.length ? 120000 : 15 * 60000,
     );
     if (!state || options.length > 3) return false;
+    const pool = [...options, ...(more ?? [])];
+    if (
+      more &&
+      (options.length !== 3 ||
+        pool.length > 10 ||
+        !costs ||
+        pool.some((o) => o.onward?.length) ||
+        new Set(pool.map((o) => o.url)).size !== pool.length)
+    )
+      return false;
     if (
       costs &&
-      (costs.length !== options.length ||
+      (costs.length !== pool.length ||
         costs.some((c) => c.length !== state.input.answers.length))
     )
       return false;
@@ -254,7 +265,7 @@ export const release = internalMutation({
     const expires = started + 15 * 60000;
     await ctx.db.patch(row._id, {
       searching: undefined,
-      reveal: { options, expires },
+      reveal: { options, expires, ...(more ? { more } : {}) },
     });
     await ctx.db.patch(id, {
       state: "done",
@@ -299,6 +310,7 @@ export const mine = query({
     session: v.string(),
     round: v.number(),
     expires: v.number(),
+    expected: v.optional(v.array(v.string())),
   },
   returns: v.union(v.null(), v.array(privateCost)),
   handler: async (ctx, args) => {
@@ -319,6 +331,22 @@ export const mine = query({
       args.expires <= Date.now()
     )
       return null;
+    if (args.expected) {
+      const snapshot = await ctx.db
+        .query("snapshots")
+        .withIndex("by_room_round", (q) =>
+          q.eq("roomId", room._id).eq("round", args.round),
+        )
+        .unique();
+      const reveal = snapshot?.reveal;
+      if (!reveal || reveal.expires !== args.expires) return null;
+      const pool = [...reveal.options, ...(reveal.more ?? [])];
+      if (
+        args.expected.length !== pool.length ||
+        pool.some((o, i) => args.expected![i] !== o.url)
+      )
+        return null;
+    }
     const current = await participants(
       ctx,
       args.roomId,

@@ -86,6 +86,25 @@ const stop = {
   beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
+      checked: v.optional(v.number()),
+      site: v.optional(v.string()),
+      rate: v.optional(
+        v.object({
+          minor: v.number(),
+          unit: v.union(
+            v.literal("lane"),
+            v.literal("team"),
+            v.literal("game"),
+            v.literal("session"),
+            v.literal("group"),
+          ),
+          capacity: v.optional(v.number()),
+        }),
+      ),
+      hireMinor: v.optional(v.number()),
+      menuHighMinor: v.optional(v.number()),
+      listedAdmissionMinor: v.optional(v.number()),
+      priceConflict: v.optional(v.boolean()),
       admissionMinor: v.optional(v.number()),
       menuMinor: v.optional(v.number()),
       wheelchair: v.optional(v.boolean()),
@@ -190,6 +209,10 @@ export const planDiagnostic = v.object({
   rejected: v.optional(v.number()),
   candidates: v.optional(v.number()),
   routes: v.optional(v.number()),
+  elapsedMs: v.optional(v.number()),
+  eligible: v.optional(v.number()),
+  tentative: v.optional(v.number()),
+  providerCalls: v.optional(v.number()),
   options: v.optional(v.number()),
   research: v.optional(
     v.union(
@@ -205,6 +228,7 @@ export const planDiagnostic = v.object({
   ),
 });
 export const reveal = v.object({
+  more: v.optional(v.array(recommendation)),
   options: v.array(recommendation),
   expires: v.number(),
 });
@@ -216,6 +240,7 @@ const reference = {
 };
 export const listing = v.object({
   ...reference,
+  facts: stop.facts,
   about: v.optional(v.string()),
   checked: v.number(),
   opens: v.optional(v.number()),

@@ -45,6 +45,7 @@ export async function browse(
       if (!remaining) return items;
       remaining--;
       let unverified: string | undefined;
+      let evidence: (typeof items)[number]["facts"];
       let description: string | undefined;
       const item = await inspectListing(
         hit,
@@ -53,7 +54,8 @@ export async function browse(
         key,
         request,
         check,
-        (url, about) => {
+        (url, about, listing) => {
+          evidence = listing.facts;
           unverified = url;
           description = about;
         },
@@ -64,6 +66,7 @@ export async function browse(
           items.push({
             name: hit.name,
             url: unverified,
+            ...(evidence ? { facts: evidence } : {}),
             ...(description ? { about: description } : {}),
             point: { lat: hit.lat, lon: hit.lon },
             checked: hit.checked,
@@ -84,6 +87,7 @@ export async function browse(
       items.push({
         name: item.name,
         url: item.url,
+        ...(item.facts ? { facts: item.facts } : {}),
         ...(item.about ? { about: item.about } : {}),
         point: { lat: item.lat, lon: item.lon },
         checked: item.checked,

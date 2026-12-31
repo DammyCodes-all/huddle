@@ -407,6 +407,7 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     discover(input, env, async () => true, request, undefined, diagnostic);
   const mapped = {
     ...option,
+    facts: { checked: now, admissionMinor: 0 },
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };
@@ -1377,7 +1378,7 @@ async function deciding(partial = false, count = 3) {
         [100, 200].map((n) => ({
           travelMinor: n + i,
           admissionMinor: 0,
-          estimated: true,
+          estimated: false,
         })),
       ),
     }),
@@ -1624,6 +1625,148 @@ test("venue ideas cannot be submitted to a binding vote", async () => {
       options: [{ ...option, venueOnly: "idea", costIncomplete: true }],
     }),
   );
+  const expires = (await read()).reveal!.expires;
+  await assert.rejects(
+    t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
+  );
+});
+
+test("ten eligible museums reach a stable pool and preserve free admission", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const input = testInput();
+  for (const a of input.answers) {
+    a.trip!.travel = null;
+    a.trip!.budgetMinor = "flexible";
+    a.trip!.interest = "museum";
+  }
+  const hits = Array.from({ length: 10 }, (_, i) => ({
+    lat: 51.51 + i / 1000,
+    lon: -0.12,
+    name: "Museum " + i,
+    country_code: "gb",
+    categories: ["entertainment.museum"],
+    place_id: String(i + 1),
+  }));
+  const request: typeof fetch = async (url) => {
+    const u = new URL(String(url));
+    const id = Number(u.searchParams.get("id"));
+    return Response.json({
+      features: id
+        ? [
+            {
+              properties: {
+                ...hits.find((h) => h.place_id === String(id)),
+                opening_hours: "Tu-Fr 09:00-17:00",
+                datasource: { raw: { osm_type: "w", osm_id: id, fee: "no" } },
+              },
+            },
+          ]
+        : hits.map((properties) => ({ properties })),
+    });
+  };
+  const run = () =>
+    discover(
+      input,
+      { GEOAPIFY_API_KEY: "fake" },
+      async () => true,
+      request,
+      [],
+      {},
+      "includeVenues",
+    );
+  const pool = await run();
+  assert.equal(pool.length, 10);
+  assert.equal(pool[0]?.facts?.admissionMinor, 0);
+  hits.reverse();
+  // Keep the detail response associated with the same provider identity.
+  assert.equal(new Set(pool.map((v) => v.url)).size, 10);
+  assert.deepEqual(await run(), pool);
+});
+
+test("a later venue starts a frozen three-choice review with its own private costs", async () => {
+  const { t, args, host, guest, read } = await ready();
+  const pool = Array.from({ length: 10 }, (_, i) => ({
+    ...option,
+    url: option.url + i,
+    name: "Museum " + i,
+  }));
+  const costs = pool.map((_, i) =>
+    [100, 200].map((n) => ({
+      travelMinor: n + i,
+      admissionMinor: 0,
+      estimated: false,
+    })),
+  );
+  assert.ok(
+    await t.mutation(internal.planning.release, {
+      ...args,
+      options: pool.slice(0, 3),
+      more: pool.slice(3),
+      costs,
+    }),
+  );
+  const { expires, options, more } = (await read()).reveal!;
+  assert.equal(options.length, 3);
+  assert.equal(more?.length, 7);
+  const start = { expires, minutes: 2, selected: pool[7]!.url };
+  await assert.rejects(t.mutation(api.decisions.start, { ...guest, ...start }));
+  await assert.rejects(
+    t.mutation(api.decisions.start, { ...host, ...start, selected: "unknown" }),
+  );
+  await t.mutation(api.decisions.start, { ...host, ...start });
+  const frozen = (await read()).reveal!;
+  assert.deepEqual(frozen.options, [pool[7], pool[0], pool[1]]);
+  assert.equal(frozen.more, undefined);
+  assert.equal(
+    await t.query(api.planning.mine, {
+      ...host,
+      expires,
+      expected: pool.map((v) => v.url),
+    }),
+    null,
+  );
+  assert.deepEqual(await t.query(api.planning.mine, { ...guest, expires }), [
+    costs[7]![1],
+    costs[0]![1],
+    costs[1]![1],
+  ]);
+  await assert.rejects(t.mutation(api.decisions.start, { ...host, ...start }));
+  for (const auth of [guest, host])
+    await t.mutation(api.decisions.respond, { ...auth, version: 1, choice: 0 });
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  const { viewer } = await t.mutation(api.guests.connect, {
+    roomId: host.roomId,
+    session: host.session,
+  });
+  assert.equal(
+    (await t.query(api.guests.watch, { roomId: host.roomId, viewer }))?.decision
+      ?.winner?.url,
+    pool[7]!.url,
+  );
+  assert.equal(
+    (await t.query(api.decisions.myPlan, guest)).cost?.travelMinor,
+    207,
+  );
+  assert.equal(
+    (await t.query(api.decisions.myPlan, host)).cost?.travelMinor,
+    107,
+  );
+});
+test("review rechecks a firm limit even when a quote was incorrectly marked eligible", async () => {
+  const { t, args, host, read } = await ready();
+  const costs = [
+    [100, 2800].map((travelMinor) => ({
+      travelMinor,
+      admissionMinor: 0,
+      estimated: false,
+    })),
+  ];
+  await t.mutation(internal.planning.release, {
+    ...args,
+    options: [option],
+    costs,
+  });
   const expires = (await read()).reveal!.expires;
   await assert.rejects(
     t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
