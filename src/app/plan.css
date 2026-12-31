@@ -90,8 +90,7 @@
   background: #ffdb43ee;
   transform: rotate(-13deg);
 }
-.print img,
-.gallery-art {
+.print img {
   display: block;
   width: 100%;
   aspect-ratio: 1.21;

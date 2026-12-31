@@ -960,12 +960,6 @@
     height: auto;
     flex-shrink: 0;
   }
-  .thumbnail.monogram {
-    display: grid;
-    place-items: center;
-    color: #14246e;
-    font: 700 26px var(--display);
-  }
   .pool-more {
     display: flex;
     align-items: center;

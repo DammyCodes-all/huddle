@@ -5,21 +5,6 @@ span.venue-image {
   width: fit-content;
   max-width: 100%;
 }
-.venue-image .example-caption {
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: white;
-  background: #101344;
-  padding: 2px 4px;
-  border-radius: 6px;
-  font:
-    600 10px/1.2 system-ui,
-    sans-serif;
-  letter-spacing: 0;
-  white-space: nowrap;
-}
 .print .venue-image,
 .print .venue-image img {
   width: 100%;
@@ -30,4 +15,10 @@ span.venue-image {
 }
 .reveal .cover .venue-image img {
   display: block;
+}
+
+.venue-browser .venue-image img.sol-fallback {
+  background: #fff1af;
+  object-fit: contain;
+  padding: 5px;
 }

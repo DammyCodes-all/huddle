@@ -135,7 +135,8 @@ with sync_playwright() as pw:
     page.route("https://tiles.openfreemap.org/**",lambda route:route.abort())
     open_view("matches")
     expect(page.locator("#status")).to_contain_text("unavailable", timeout=18000)
-    expect(page.locator("#visual .monogram")).to_have_text("N")
+    expect(page.locator("#visual .sol-fallback")).to_be_visible()
+    assert page.locator("#visual img").evaluate("e=>e.complete && e.naturalWidth>0 && e.currentSrc.includes('sol-exploring')")
     for i in range(3):
         button = page.locator("#choices button").nth(i)
         button.tap()

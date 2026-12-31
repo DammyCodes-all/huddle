@@ -7,27 +7,6 @@ import { clockRange } from "../time";
 import { lockIcon } from "./conversation-art";
 import "./plan.css";
 
-function Artwork({ visit }: { visit: Visit }) {
-  const profile = galleryProfile(visit);
-  const [color, accent] =
-    profile?.name === "Red Door Gallery"
-      ? ["#ff5d45", "#ffcc1a"]
-      : ["#68d9ba", "#ff8676"];
-  return (
-    <svg viewBox="0 0 92 76" aria-hidden="true" className="gallery-art">
-      <rect width="92" height="76" fill="#fff4d9" />
-      <circle cx="63" cy="23" r="15" fill={accent} />
-      <path d="M-4 80V48Q23 7 45 44T95 34V80Z" fill={color} />
-      <path d="M-3 68Q21 48 43 59T96 48V80H-3Z" fill="#14246e" />
-      <path
-        d="M31 64V27Q31 13 21 13T11 27V50M42 67V25Q42 5 21 5T0 25"
-        stroke="#171a49"
-        fill="none"
-        strokeWidth="4"
-      />
-    </svg>
-  );
-}
 export function Plan({
   visit,
   hoursUnverified,
@@ -79,7 +58,7 @@ export function Plan({
             <h2 aria-live="polite">{visit.name}</h2>
           </div>
           <div className="print">
-            <VenueImage venue={visit} fallback={<Artwork visit={visit} />} />
+            <VenueImage venue={visit} />
           </div>
         </div>
         <dl>

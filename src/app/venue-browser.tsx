@@ -29,23 +29,13 @@ type Props = {
 };
 
 export function Thumbnail({ venue }: { venue: Pin }) {
-  return (
-    <VenueImage
-      className="thumbnail"
-      venue={venue}
-      fallback={
-        <span className="thumbnail monogram" aria-hidden="true">
-          {venue.name.slice(0, 1)}
-        </span>
-      }
-    />
-  );
+  return <VenueImage className="thumbnail" venue={venue} />;
 }
 export function PhotoCredit({ venue }: { venue: Pin }) {
   const photo = venueMedia(venue);
   return photo ? (
     <p>
-      {photo.kind === "example" ? "Activity example only. " : ""}Photo by{" "}
+      {photo.kind === "example" ? "Illustrative activity photo. " : ""}Photo by{" "}
       <a href={photo.source} target="_blank" rel="noreferrer">
         {photo.credit}
       </a>{" "}
