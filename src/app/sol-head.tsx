@@ -1,3 +1,42 @@
+import type { CSSProperties } from "react";
+
+// Each row traces a valley (Q) and the rounded tip that follows it (C).
+// The valley and endpoints stay anchored as the two tip handles extend.
+const rays = [
+  [100, 33, 111, 17, 124, -2, 138, 5, 137, 25],
+  [136, 41, 152, 36, 176, 28, 183, 42, 170, 58],
+  [159, 72, 177, 75, 200, 78, 200, 94, 182, 102],
+  [166, 110, 180, 122, 197, 138, 188, 150, 168, 148],
+  [151, 146, 157, 164, 163, 185, 148, 191, 132, 178],
+  [119, 167, 112, 184, 103, 203, 88, 199, 84, 180],
+  [80, 162, 66, 173, 48, 187, 35, 178, 40, 157],
+  [44, 141, 26, 142, 3, 143, 0, 128, 17, 115],
+  [30, 104, 13, 96, -5, 87, 2, 71, 22, 71],
+  [41, 71, 31, 55, 18, 35, 30, 23, 50, 33],
+  [66, 41, 65, 23, 63, 3, 78, 0, 89, 17],
+] as const;
+
+function outline(phase: number, amplitude = 0.55) {
+  let path = "M89 17";
+  for (const [i, [qx, qy, ax, ay, bx, by, cx, cy, dx, dy]] of rays.entries()) {
+    // Four crests travel around the eleven rays, out of step with each other.
+    const length =
+      1 + amplitude * Math.cos(phase - (i * 8 * Math.PI) / rays.length);
+    const tip = (base: number, handle: number) =>
+      Math.round((base + (handle - base) * length) * 10) / 10;
+    path += `Q${qx} ${qy} ${ax} ${ay}C${tip(ax, bx)} ${tip(ay, by)} ${tip(dx, cx)} ${tip(dy, cy)} ${dx} ${dy}`;
+  }
+  return path + "Z";
+}
+
+// Compute the shapes once. The browser interpolates them without React renders.
+const rayShapes = Object.fromEntries(
+  Array.from({ length: 8 }, (_, i) => [
+    `--ray-${i}`,
+    `path("${outline((i * Math.PI) / 4)}")`,
+  ]),
+) as CSSProperties;
+
 // Keep the face still while the outer rays travel around it.
 export function SolHead({ wink = false }: { wink?: boolean }) {
   return (
@@ -11,7 +50,8 @@ export function SolHead({ wink = false }: { wink?: boolean }) {
           className="sol-rays"
           fill="#FFD514"
           strokeWidth="7"
-          d="M89 17Q100 33 111 17C124 -2 138 5 137 25Q136 41 152 36C176 28 183 42 170 58Q159 72 177 75C200 78 200 94 182 102Q166 110 180 122C197 138 188 150 168 148Q151 146 157 164C163 185 148 191 132 178Q119 167 112 184C103 203 88 199 84 180Q80 162 66 173C48 187 35 178 40 157Q44 141 26 142C3 143 0 128 17 115Q30 104 13 96C-5 87 2 71 22 71Q41 71 31 55C18 35 30 23 50 33Q66 41 65 23C63 3 78 0 89 17Z"
+          d={outline(0, 0)}
+          style={rayShapes}
         />
         {wink ? (
           <g data-wink="" transform="rotate(-11 100 100)" strokeLinecap="round">
