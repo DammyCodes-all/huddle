@@ -149,7 +149,69 @@ export function listingDescription(
 
 // Allow only bundled, attributed media for the matching branch. Do not
 // fetch provider thumbnails with unknown reuse rights or retention terms.
+const branches = [
+  {
+    names: ["British Museum", "The British Museum"],
+    lat: 51.5194,
+    lon: -0.127,
+    slug: "british-museum",
+    file: "British_Museum_entrance",
+    author: "Gertjan R.",
+    version: "3.0",
+    height: 720,
+  },
+  {
+    names: [
+      "National Arts Theatre",
+      "National Theatre",
+      "Wole Soyinka Centre for Culture and the Creative Arts",
+    ],
+    lat: 6.47647,
+    lon: 3.36949,
+    slug: "national-theatre-lagos",
+    file: "National_Theatre_Nigeria",
+    author: "Godiva Omoruyi",
+    version: "4.0",
+    height: 615,
+  },
+  {
+    names: ["National Museum of Ghana", "National Museum"],
+    lat: 5.55667,
+    lon: -0.20778,
+    slug: "national-museum-ghana",
+    file: "National_Museum_of_Ghana",
+    author: "Livinba",
+    version: "3.0",
+    height: 720,
+  },
+];
 export function venuePhoto(place: Place) {
+  const point = place.point;
+  const branch =
+    point &&
+    branches.find(
+      (b) =>
+        b.names.some(
+          (n) => n.toLowerCase() === place.name.trim().toLowerCase(),
+        ) &&
+        Math.hypot(
+          point.lat - b.lat,
+          (point.lon - b.lon) * Math.cos((b.lat * Math.PI) / 180),
+        ) < 0.0016,
+    );
+  if (branch)
+    return {
+      src: "/brand/" + branch.slug + ".jpg",
+      width: 960,
+      height: branch.height,
+      alt: branch.names[0]!,
+      source: "https://commons.wikimedia.org/wiki/File:" + branch.file + ".jpg",
+      credit: branch.author + " · Wikimedia Commons",
+      license:
+        "https://creativecommons.org/licenses/by-sa/" + branch.version + "/",
+      terms: "CC BY-SA " + branch.version,
+      reviewed: "2026-12-31",
+    };
   if (galleryProfile(place)?.name !== "Nike Art Gallery") return;
   return {
     src: "/brand/nike-gallery.jpg",

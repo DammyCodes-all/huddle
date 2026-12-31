@@ -177,3 +177,20 @@ test("comparison explains only verified, comparable savings", () => {
   ])
     assert.equal(priceDifference(meal, alternative, String), undefined);
 });
+
+test("branch photography needs both a recognised name and a nearby location", () => {
+  for (const [name, lat, lon] of [
+    ["British Museum", 51.519, -0.127],
+    ["National Arts Theatre", 6.47647, 3.36949],
+    ["National Museum of Ghana", 5.55667, -0.20778],
+  ] as const) {
+    const point = { lat, lon };
+    const photo = venuePhoto({ name, point });
+    assert.ok(photo?.credit && photo.license && photo.source);
+    assert.equal(
+      venuePhoto({ name, point: { lat: lat + 0.01, lon } }),
+      undefined,
+    );
+    assert.equal(venuePhoto({ name: name + " Annex", point }), undefined);
+  }
+});
