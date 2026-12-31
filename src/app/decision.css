@@ -78,10 +78,6 @@
   align-items: center;
   gap: 10px;
 }
-body .waiting.decision-room,
-body .sol-reply.adjustment-chat {
-  margin: 0;
-}
 .adjustment-chat .context {
   justify-content: space-between;
 }
