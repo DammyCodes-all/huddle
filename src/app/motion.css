@@ -47,6 +47,11 @@
     opacity: 1;
   }
 }
+@keyframes sol-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
 @keyframes sol-ripple {
   0%,
   100% {
@@ -76,7 +81,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .sol-rays {
-    animation: sol-ripple 2.9s linear infinite;
+    transform-origin: center;
+    animation:
+      sol-ripple 2.9s linear infinite,
+      sol-rotate 60s linear infinite;
   }
   dialog[open]::backdrop {
     animation: huddleDim 180ms ease-out;

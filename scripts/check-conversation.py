@@ -137,14 +137,18 @@ with sync_playwright() as pw:
         assert page.get_by_role("textbox").is_enabled()
         rays = page.locator(".chat .sol-rays")
         motion = rays.evaluate("el => getComputedStyle(el).animationName")
-        assert motion == ("sol-ripple" if width == 390 else "none")
+        assert motion == ("sol-ripple, sol-rotate" if width == 390 else "none")
         eyes = page.locator(".chat #eyes")
         assert eyes.evaluate("el => getComputedStyle(el).animationName") == (
             "sol-blink" if width == 390 else "none"
         )
         if width == 390:
             assert rays.evaluate("""el => {
-                const [pulse] = el.getAnimations();
+                const [pulse, rotation] = el.getAnimations();
+                rotation.pause();
+                rotation.currentTime = 15000;
+                const turn = new DOMMatrix(getComputedStyle(el).transform);
+                rotation.play();
                 pulse.pause();
                 const tip = t => {
                     pulse.currentTime = t;
@@ -155,7 +159,7 @@ with sync_playwright() as pw:
                 const [inner,b] = tip(pulse.effect.getTiming().duration / 2);
                 pulse.play();
                 return outer > inner && outer-inner < 10 && Math.abs(a-b) < 0.002 &&
-                    getComputedStyle(el).transform === "none";
+                    rotation.effect.getTiming().duration === 60000 && turn.b > 0.999;
             }""")
         if width==320:
             tap("All day")
