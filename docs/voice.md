@@ -1,6 +1,6 @@
 # Private voice development
 
-Phase 3.3 covers D05, D06 and D15. Use synthetic examples only. The development key was confirmed present by a boolean check. This does not establish provider access or available credit.
+Phase 3.3 covers D05, D06 and D15. Use synthetic examples only. The project owner [verified live AssemblyAI transcription](../hackathon.md#2026-12-31---ca3b7fd) and tested Huddle on physical devices.
 
 ## Before a live test
 
@@ -19,7 +19,7 @@ Configure `ASSEMBLYAI_API_KEY` on Convex only. With the Phase 4.4 backend, a con
 
 The browser holds the recording in memory. The guest endpoint uses the room cookie. Convex checks the session and round before and after transcription, with a separate 30-second cooldown. No audio or transcript is written to a Huddle table by transcription. Applying text to a detail and confirming it saves that private detail. Provider deletion is best effort once a job ID exists. Failed uploads, timeouts and processing jobs may leave data subject to provider retention. Dismissing a pending result cannot recall a sent clip.
 
-[Provider tests](../tests/voice.test.ts) simulate completion, timeout, malformed clips and failure. [Guest tests](../tests/guests.test.ts) cover stale results and shared visibility. An isolated Chromium check with a simulated microphone covered denial, explicit sending, editing and leaving the control. Live accuracy, deletion, spoken playback quality and physical devices remain unverified.
+[Provider tests](../tests/voice.test.ts) simulate completion, timeout, malformed clips and failure. [Guest tests](../tests/guests.test.ts) cover stale results and shared visibility. An isolated Chromium check with a simulated microphone covered denial, explicit sending, editing and leaving the control. The live check confirmed that transcripts came back. Accuracy across accents and place names, provider deletion and spoken playback quality still need separate checks.
 
 ## Regression check for stale answers
 

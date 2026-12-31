@@ -6,11 +6,13 @@ December 28, 2026 to January 3, 2027. Sunday January 3 at 11:59 PM Pacific is Mo
 
 ## Submission checklist
 
-- [ ] Demonstrate Convex with two separate devices and private replies.
-- [ ] Integrate [AssemblyAI](https://www.assemblyai.com/docs/coding-agent-prompts) for optional voice replies (D05). Explain external transcription before sending audio. Transcribe on the server, let the speaker correct the text and require confirmation. Keep typing and tap choices available on denial, timeout or failure. Test with Lagos place names and naira amounts. Keep recordings and transcripts out of shared room payloads and logs. Add evidence to hackathon.md only after the integration works.
-- [ ] Update [hackathon.md](../hackathon.md) with real deployment URLs and source paths. Judges and agents inspect actual usage. Follow the [organizer workflow](../.agents/skills/buildbreak/SKILL.md) and [format](../.agents/skills/buildbreak/references/log-format.md).
-- [ ] Check the public repo and deployed app signed out. Run a clean install and test a phone, link re-entry, anonymous voting and low bandwidth. Review history for secrets.
-- [ ] Verify team and form fields. Submit with team authorization and retain confirmation.
+- [x] Publish the [repository](https://github.com/DammyCodes-all/huddle) and commit the [build log](../hackathon.md).
+- [x] Test Huddle on physical devices and confirm that [AssemblyAI](voice.md) returns live transcripts. The project owner reported both checks in the [December 31 log](../hackathon.md#2026-12-31---ca3b7fd).
+- [ ] Try synthetic Lagos place names and naira amounts. Check transcript corrections, typed fallback and what a second guest can see. Review provider retention settings.
+- [ ] Deploy the app and add the public HTTPS link and current deployment details to the README and build log.
+- [ ] Open the deployed app signed out. Use two devices to check private replies, room updates, link re-entry and anonymous voting. Repeat on a slow connection.
+- [ ] Run a clean install, review Git history for secrets and verify that the repo opens signed out.
+- [ ] Confirm the team details, app name, short summary, live URL, repo URL and partners on the [entry form](https://buildbreak.sh/). Submit with team authorization and save the confirmation.
 
 ## Suggested demo
 
