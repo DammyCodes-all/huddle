@@ -11,16 +11,16 @@
 - **Partner stack:** convex, firecrawl, mastra, assemblyai
 - **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions on local and hosted development deployments
 - **Auth:** room-scoped guest sessions and one-use recovery
-- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` wired for transcription, live transcription unverified
+- **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` for voice drafts (live transcription verified by the project owner)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-29T11:34:53Z
+- **Last updated:** 2026-12-31T22:05:01Z
 
 ## Partner evidence
 
 - **Convex:** local and hosted development queries, atomic mutations and scheduled group progress isolate private replies, rotate guest sessions and bind private journey estimates to the current room revision (`convex/schema.ts`, `convex/guests.ts`, `convex/batches.ts`, `convex/planning.ts`, `src/app/room.tsx`).
 - **Firecrawl:** hosted development verified two public venue text checks and five-city Search responses; the planner uses bounded search and scraping for matching public venue pages and linked HTML menus. Verified hours from the five-city sample came from listings, not scraped pages (`convex/discovery.ts`, `src/server/sourceCheck.ts`, `src/server/venueSite.ts`, `tests/site.test.ts`, `docs/discovery.md`).
 - **Mastra:** server-side workflows validate synthetic Cloudflare drafts and bound retries; the optional discovery agent selects seven bounded tools using anonymous cost and schedule signals. Hosted development probes compare it with deterministic rules; the agent is opt-in and cannot override firm caps or publish plans (`src/server/solTurn.ts`, `src/server/solProbe.ts`, `src/server/researchAgent.ts`, `src/server/itineraries.ts`, `convex/solCheck.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
-- **AssemblyAI:** optional voice transcription adapter is wired to the server action with explicit audio consent, editable review and typed fallback. A configured key enables forwarding unless the switch is off. The browser can still upload a clip to the Huddle server when Send is pressed. Simulated provider and browser checks only; no live transcription, retention or physical-phone verification (`src/server/voice.ts`, `convex/solCheck.ts`, `src/app/voice.tsx`, `tests/voice.test.ts`, `docs/voice.md`).
+- **AssemblyAI:** The project owner verified live transcription. When a guest chooses Send, Huddle uploads the clip to a Convex action that checks consent before forwarding it to AssemblyAI when enabled. Guests can edit the draft or type instead. Provider retention settings remain unverified (`src/app/voice.tsx`, `convex/solCheck.ts`, `src/server/voice.ts`, `docs/voice.md`).
 
 ## Log
 
@@ -127,3 +127,8 @@ Integrated the reviewed map actions, private cost ticket, Sol adjustment thread 
 ### 2026-12-29 - working tree
 
 Room links show Sol while Huddle restores the session and waits for the first Convex update (`src/app/room.tsx`, `src/app/progress.tsx`). Explore keeps places visible during refresh. Voting, private costs and RSVP show pending requests and failures (`src/app/explore.tsx`, `src/app/group-match.tsx`, `src/app/confirmed-plan.tsx`). Chromium checked reloads, delayed responses and retries with synthetic data (`scripts/check-loading.py`). Local Convex checks covered entry and recovery. Live providers and physical devices were outside this pass.
+
+### 2026-12-31 - ca3b7fd
+
+The project owner reported testing Huddle on physical devices and confirmed that AssemblyAI returned live transcriptions for voice drafts (`src/app/voice.tsx`, `convex/solCheck.ts`, `src/server/voice.ts`).
+Separately, a scripted test on hosted Convex development used two guest sessions. Huddle found three tentative London venues without a supplied list, and both guests confirmed the same plan (`convex/planWorker.ts`, `src/server/itineraries.ts`, `convex/decisions.ts`).
