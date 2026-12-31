@@ -1,0 +1,47 @@
+"""Synthetic development fixtures, no external venues or room access."""
+import os
+from playwright.sync_api import sync_playwright, expect
+
+base = os.getenv("HUDDLE_TEST_URL", "http://localhost:3109").rstrip("/")
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"))
+    page = browser.new_page(has_touch=True, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.set_default_timeout(20000)
+    page.route("https://tiles.openfreemap.org/**", lambda r: r.abort())
+    page.route("**/nike-gallery.jpg", lambda r: r.abort())
+    for width, height in [(320, 640), (390, 844), (1280, 820)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        page.goto(base + "/playground/map?view=evidence", wait_until="domcontentloaded")
+        choices = page.locator("#choices button")
+        expect(choices).to_have_count(3)
+        expect(choices.first).to_contain_text("Set meal")
+        expect(choices.nth(1)).to_contain_text("Sample dishes")
+        expect(choices.nth(2)).to_contain_text("Proposed")
+        page.screenshot(path=f"/tmp/compare-{width}.png")
+        page.get_by_role("button", name="Show 1 more").tap()
+        expect(choices).to_have_count(4)
+        expect(choices.first).to_have_attribute("aria-pressed", "true")
+        choices.nth(1).tap()
+        expect(page.locator("#subtitle")).to_contain_text("Sample only")
+        page.screenshot(path=f"/tmp/menu-{width}.png")
+        choices.nth(3).press("Enter")
+        expect(page.locator("#meta")).to_contain_text("Free")
+        expect(page.locator("#subtitle")).to_contain_text("Last admission")
+        page.screenshot(path=f"/tmp/later-{width}.png")
+        choices.nth(2).tap()
+        expect(page.locator("#meta")).to_contain_text("Proposed")
+        expect(page.locator("#subtitle")).to_contain_text("opening hours")
+        page.screenshot(path=f"/tmp/sparse-{width}.png")
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    page.set_viewport_size(dict(width=390, height=844))
+    page.goto(base + "/playground/map?view=matches", wait_until="domcontentloaded")
+    expect(page.locator("#status")).to_contain_text("unavailable", timeout=20000)
+    expect(page.locator("#visual .monogram")).to_have_text("N")
+    page.screenshot(path="/tmp/fallback.png")
+    page.locator("#choices button").last.tap()
+    expect(page.locator("#sheet h2:visible")).to_have_text("TCA Gallery")
+    assert not errors, errors
+    browser.close()
+    print("Discovery comparison, later choice, sparse evidence and fallback passed")

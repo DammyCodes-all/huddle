@@ -1,6 +1,6 @@
 import type { Visit, Cost } from "./group-match";
 import { useRef, useState } from "react";
-import { galleryProfile } from "../venue-copy";
+import { galleryProfile, venuePhoto } from "../venue-copy";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { clockRange } from "../time";
 import { lockIcon } from "./conversation-art";
@@ -32,28 +32,24 @@ export function Plan({
   hoursUnverified,
   date,
   city,
-  price,
+  context,
   notice,
   step,
   children,
-  format,
 }: {
   visit: Visit;
   hoursUnverified?: boolean;
   date: string;
   city: string;
-  price?: number;
+  context: ReturnType<typeof import("../venue-context").venueContext>;
   notice: React.ReactNode;
   step: (d: number) => void;
   children: React.ReactNode;
-  format: (n: number) => string;
 }) {
   const area = galleryProfile(visit)?.area;
   const [failed, setFailed] = useState(false);
-  const photo = galleryProfile(visit)?.name === "Nike Art Gallery" && !failed;
+  const photo = !failed && venuePhoto(visit);
   const start = useRef<[number, number] | null>(null);
-  const entry =
-    price === 0 ? "Free" : price == null ? "Unknown" : format(price);
   return (
     <div className="review-body">
       <article
@@ -86,8 +82,8 @@ export function Plan({
           <div className="print">
             {photo ? (
               <img
-                src="/brand/nike-gallery.jpg"
-                alt=""
+                src={photo.src}
+                alt={photo.alt}
                 onError={() => setFailed(true)}
               />
             ) : (
@@ -104,11 +100,17 @@ export function Plan({
             <dt>{hoursUnverified ? "Proposed time" : "Time"}</dt>
             <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
           </div>
-          <div>
-            <dt>{visit.facts?.mealTotal ? "Set meal" : "Entry"}</dt>
-            <dd>{entry}</dd>
-          </div>
+          {context.costs.map((cost) => (
+            <div key={cost.label}>
+              <dt>
+                {cost.label}
+                {cost.unit && cost.value !== "Free" ? " / " + cost.unit : ""}
+              </dt>
+              <dd>{cost.value}</dd>
+            </div>
+          ))}
         </dl>
+        <p className="venue-check">{context.check}</p>
         <div className="private-row" onPointerUp={(e) => e.stopPropagation()}>
           {children}
         </div>

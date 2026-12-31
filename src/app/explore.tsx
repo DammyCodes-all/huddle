@@ -1,5 +1,7 @@
+import { venueContext } from "../venue-context";
+import { money } from "./group-match";
 import { Progress } from "./progress";
-import { describeVenue, galleryProfile } from "../venue-copy";
+import { describeVenue, galleryProfile, venuePhoto } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
@@ -147,17 +149,21 @@ export function Explore({
     tab === "Saved" ? feed?.saved : tab === "Room" ? feed?.shared : current;
   const lookup = (place: Place) => current.find((x) => x.url === place.url);
   const details = selected && lookup(selected.place);
+  const context = (item: Listing) =>
+    venueContext(
+      {
+        ...item,
+        hoursUnverified: item.opens === undefined,
+        facts:
+          item.facts ??
+          (item.meal
+            ? { mealTotal: true, setMealMinor: item.price }
+            : { admissionMinor: item.price }),
+      },
+      (n) => money(destination, n),
+    );
   const price = (item: Listing) =>
-    item.price === undefined
-      ? "Price unknown"
-      : item.price === 0
-        ? "Free entry"
-        : new Intl.NumberFormat("en-NG", {
-            style: "currency",
-            currency: destination.currency,
-            minimumFractionDigits: 0,
-          }).format(item.price / 10 ** destination.digits) +
-          (item.meal ? " set meal" : " entry");
+    context(item).summary.join(" · ") || context(item).check;
   const hours = (item: Listing) =>
     item.opens === undefined || item.closes === undefined
       ? "Hours unconfirmed"
@@ -198,7 +204,10 @@ export function Explore({
     meta:
       (galleryProfile(v)?.area ?? destination.city) +
       " · " +
-      labels[v.activity],
+      labels[v.activity] +
+      (lookup(v) && context(lookup(v)!).summary.length
+        ? " · " + context(lookup(v)!).summary[0]
+        : ""),
   }));
   function changeTab(t: typeof tab) {
     setTab(t);
@@ -313,11 +322,9 @@ export function Explore({
               {describeVenue(item ?? place)}
               {!item ? (
                 <small className="cost-note">Details need a fresh check</small>
-              ) : item.price === undefined ? (
-                <small className="cost-note">Price unconfirmed</small>
-              ) : item.price > 0 ? (
-                <small className="cost-note">{price(item)}</small>
-              ) : null}
+              ) : (
+                <small className="cost-note">{context(item).check}</small>
+              )}
             </>
           )
         }
@@ -463,8 +470,7 @@ export function Explore({
                       View OpenStreetMap listing
                     </a>
                   </p>
-                  {galleryProfile(selected.place)?.name ===
-                    "Nike Art Gallery" && (
+                  {venuePhoto(selected.place) && (
                     <details className="source-links">
                       <summary>Data sources</summary>
                       <PhotoCredit venue={selected.place} />

@@ -52,6 +52,7 @@ export function useDecision(
   );
   if (controls && result.options.length) {
     if (!current) {
+      const single = !result.options.some((o) => o.onward?.length);
       actions = controls.host ? (
         <>
           <select
@@ -72,7 +73,10 @@ export function useDecision(
               if (
                 window.confirm(
                   "Lock replies and start with " +
-                    name(0) +
+                    name(single ? index : 0) +
+                    (index >= 3
+                      ? " alongside " + name(0) + " and " + name(1)
+                      : "") +
                     "? If the group can’t agree after reviewing the options, voting opens for up to " +
                     minutes +
                     " min.",
@@ -80,6 +84,7 @@ export function useDecision(
               )
                 controls.act("startDecision", {
                   minutes,
+                  ...(single ? { selected: result.options[index]!.url } : {}),
                   expires: result.expires,
                 });
             }}
@@ -111,7 +116,7 @@ export function useDecision(
       if (index === first) {
         label =
           current.version === 1
-            ? "Sol’s best match"
+            ? "Group review"
             : "Adjustment " +
               (current.version - 1) +
               " of " +

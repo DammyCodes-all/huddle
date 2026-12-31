@@ -808,3 +808,13 @@
 .reveal[data-list="true"] #handle {
   display: none;
 }
+.reveal .schedule {
+  flex-wrap: wrap;
+}
+.reveal .schedule span,
+.reveal .cover strong {
+  overflow-wrap: anywhere;
+}
+.reveal .cover .monogram {
+  display: none;
+}

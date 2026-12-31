@@ -145,3 +145,20 @@ export function listingDescription(
   if (activity === "beach" && tags.surface === "sand")
     return "Here you can stroll along the sandy shore or sit by the water.";
 }
+
+// Allow only bundled, attributed media for the matching branch. Do not
+// fetch provider thumbnails with unknown reuse rights or retention terms.
+export function venuePhoto(place: Place) {
+  if (galleryProfile(place)?.name !== "Nike Art Gallery") return;
+  return {
+    src: "/brand/nike-gallery.jpg",
+    width: 250,
+    height: 187,
+    alt: "Nike Art Gallery in Lekki",
+    source:
+      "https://commons.wikimedia.org/wiki/File:Lagos_Lekki_Nike_Art_Gallery_Aug_2026_IMG_6951b.jpg",
+    credit: "FrankvEck · Wikimedia Commons",
+    license: "https://creativecommons.org/licenses/by-sa/4.0/",
+    terms: "CC BY-SA 4.0",
+  };
+}

@@ -1,4 +1,4 @@
-import { galleryProfile } from "../venue-copy";
+import { venuePhoto } from "../venue-copy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { VenueMap, type Pin } from "./venue-map";
@@ -27,40 +27,40 @@ type Props = {
   empty?: ReactNode;
 };
 
-function hasPhoto(venue: Pin) {
-  return galleryProfile(venue)?.name === "Nike Art Gallery";
-}
 export function Thumbnail({ venue }: { venue: Pin }) {
   const [failed, setFailed] = useState(false);
-  const photo = hasPhoto(venue) && !failed;
+  const photo = venuePhoto(venue);
+  if (!photo) return null;
+  if (failed)
+    return (
+      <span className="thumbnail monogram" aria-hidden="true">
+        {venue.name.slice(0, 1)}
+      </span>
+    );
   return (
     <img
       draggable={false}
-      className={photo ? "thumbnail" : "thumbnail illustration"}
-      alt=""
-      src={photo ? "/brand/nike-gallery.jpg" : "/brand/sol-exploring.svg"}
+      className="thumbnail"
+      alt={photo.alt}
+      width={photo.width}
+      height={photo.height}
+      loading="lazy"
+      src={photo.src}
       onError={() => setFailed(true)}
     />
   );
 }
 export function PhotoCredit({ venue }: { venue: Pin }) {
-  return hasPhoto(venue) ? (
+  const photo = venuePhoto(venue);
+  return photo ? (
     <p>
       Photo by{" "}
-      <a
-        href="https://commons.wikimedia.org/wiki/File:Lagos_Lekki_Nike_Art_Gallery_Aug_2026_IMG_6951b.jpg"
-        target="_blank"
-        rel="noreferrer"
-      >
-        FrankvEck · Wikimedia Commons
+      <a href={photo.source} target="_blank" rel="noreferrer">
+        {photo.credit}
       </a>{" "}
       ·{" "}
-      <a
-        href="https://creativecommons.org/licenses/by-sa/4.0/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        CC BY-SA 4.0
+      <a href={photo.license} target="_blank" rel="noreferrer">
+        {photo.terms}
       </a>{" "}
       · Cropped to fit.
     </p>
@@ -227,9 +227,9 @@ export function VenueBrowser({
         <section id="list" aria-label="Venue list">
           <div id="status" role="status">
             {failed
-              ? "The map is unavailable. All places are listed here."
+              ? "Map unavailable. Choose a place below."
               : venues.length && !mapped
-                ? "Some places have no map position. Showing all places in the list."
+                ? "Showing places without a map."
                 : null}
           </div>
           <div id="choices" aria-busy={!!loading}>

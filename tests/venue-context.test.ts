@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { venueContext } from "../src/venue-context.ts";
+test("an unpriced restaurant asks for menu prices, never an admission fee", () => {
+  const context = venueContext({ activity: "restaurant" }, String);
+  assert.match(context.check, /menu/i);
+  assert.equal(context.costs.length, 0);
+});
+import { venuePhoto } from "../src/venue-copy.ts";
+import { readText } from "../src/server/venueText.ts";
+
+test("the same building has different dining, museum and screening checks", () => {
+  const facts = {
+    setMealMinor: 700,
+    mealTotal: true,
+    menuMinor: 200,
+    admissionMinor: 0,
+  };
+  const checks = ["restaurant", "museum", "cinema"].map((activity) =>
+    venueContext({ activity, facts }, String),
+  );
+  assert.match(checks[0]!.summary.join(" "), /Set meal/);
+  assert.doesNotMatch(checks[1]!.summary.join(" "), /meal/);
+  assert.match(checks[1]!.check, /exhibition/);
+  assert.match(checks[2]!.check, /showtime/);
+  assert.equal(
+    venueContext(
+      {
+        activity: "restaurant",
+        facts: { priceConflict: true, setMealMinor: 500 },
+      },
+      String,
+    ).costs.length,
+    0,
+  );
+});
+test("sample ranges stay separate from a full meal and stale prices disappear", () => {
+  const day = { day: "2027-01-02", currency: "NGN", digits: 2 };
+  const items = ["Menu", "Rice: ₦7,500", "Yam: ₦4,000"];
+  assert.deepEqual(readText(items, day, true), {
+    menu: 400000,
+    menuHigh: 750000,
+  });
+  assert.deepEqual(
+    readText(["Prices valid until 2026-12-01", ...items], day, true),
+    { priceConflict: true },
+  );
+});
+test("the licensed photo requires the correct branch", () => {
+  const name = "Nike Art Gallery";
+  assert.ok(venuePhoto({ name, point: { lat: 6.4315, lon: 3.4819 } })?.license);
+  assert.equal(venuePhoto({ name, point: { lat: 0, lon: 0 } }), undefined);
+  assert.equal(venuePhoto({ name }), undefined);
+});
+
+test("unfamiliar activities retain group units, capacity and optional hire", () => {
+  const facts = readText(
+    [
+      "Per group: ₦24,000 · up to 6 people",
+      "Optional equipment hire per person: ₦500",
+    ],
+    { day: "2027-01-02", currency: "NGN", digits: 2 },
+    false,
+  );
+  assert.ok(facts !== "closed" && facts.rate);
+  const context = venueContext(
+    {
+      activity: "sand sculpting",
+      facts: { rate: facts.rate, hireMinor: facts.hire },
+    },
+    String,
+  );
+  assert.deepEqual(context.summary, [
+    "Listed rate · 2400000 per group",
+    "Optional equipment hire · 50000 per person",
+  ]);
+  assert.match(context.check, /Up to 6 per group/);
+  assert.equal(context.costs[1]?.required, false);
+});

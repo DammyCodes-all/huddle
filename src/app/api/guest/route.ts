@@ -262,6 +262,13 @@ export async function POST(request: NextRequest) {
         await db.mutation(guests.signOut, auth);
         return setSession({ roomId, session: "", expiresAt: 0 });
       case "myCosts":
+        if (
+          data.expected !== undefined &&
+          (!Array.isArray(data.expected) ||
+            data.expected.length > 10 ||
+            data.expected.some((x: unknown) => typeof x !== "string"))
+        )
+          return fail(400);
         if (!Number.isSafeInteger(round) || !Number.isSafeInteger(data.expires))
           return fail(400);
         return NextResponse.json(
@@ -269,6 +276,7 @@ export async function POST(request: NextRequest) {
             ...auth,
             round,
             expires: data.expires,
+            ...(data.expected ? { expected: data.expected } : {}),
           }),
           { headers },
         );
@@ -326,6 +334,8 @@ export async function POST(request: NextRequest) {
         }
         break;
       case "startDecision":
+        if (data.selected !== undefined && typeof data.selected !== "string")
+          return fail(400);
         if (![round, data.expires, data.minutes].every(Number.isSafeInteger))
           return fail(400);
         await db.mutation(api.decisions.start, {
@@ -333,6 +343,7 @@ export async function POST(request: NextRequest) {
           round,
           expires: data.expires,
           minutes: data.minutes,
+          ...(data.selected !== undefined ? { selected: data.selected } : {}),
         });
         break;
       case "respond":
