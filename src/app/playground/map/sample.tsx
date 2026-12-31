@@ -39,27 +39,54 @@ export default function MapSample({ view }: { view?: string }) {
   const back = () => setScreen(undefined);
   if (!now) return <Opening label="Opening preview…" />;
   const expires = now + 900000;
-  if (screen === "screenings") {
-    const sessions = [
-      { title: "Morning Light", start: 720, duration: 125 },
-      { title: "Morning Light", start: 930, duration: 125 },
-    ];
+  if (screen === "screenings" || screen === "concert") {
+    const concert = screen === "concert";
+    const sessions = concert
+      ? [
+          { title: "Noon set", start: 720, duration: 125, ticketMinor: 500000 },
+          {
+            title: "Sunset set",
+            start: 1020,
+            duration: 90,
+            ticketMinor: 750000,
+            doors: 990,
+            minimumAge: 16,
+          },
+        ]
+      : [
+          { title: "Morning Light", start: 720, duration: 125 },
+          { title: "Morning Light", start: 930, duration: 125 },
+        ];
     return (
       <GroupMatch
-        title="Film day · Sample"
+        title={concert ? "Live music" : "Film day · Sample"}
         dest={destination}
         back={back}
         result={{
           expires,
           options: [
             {
-              name: "Shoreline Cinema",
+              name: concert ? "Harbour Hotel" : "Shoreline Cinema",
               url: "https://example.org",
-              activity: "cinema",
+              activity: concert ? "concert" : "cinema",
               start: 720,
               duration: 125,
               costIncomplete: true,
-              facts: { sessions },
+              facts: {
+                sessions,
+                ...(concert
+                  ? {
+                      evidence: [
+                        {
+                          key: "sessions",
+                          source: "example.org",
+                          day: destination.day,
+                          checked: now,
+                        },
+                      ],
+                    }
+                  : {}),
+              },
             },
           ],
         }}
