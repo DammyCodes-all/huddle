@@ -11,10 +11,7 @@ test("room screens cancel the body margin instead of overflowing the viewport", 
     ["../src/app/conversation.css", ".sol-reply"],
   ] as const) {
     const escaped = selector.replace(".", "\\.");
-    assert.match(
-      read(file),
-      new RegExp(escaped + "[\\s\\S]*?margin:\\s*-8px"),
-    );
+    assert.match(read(file), new RegExp(escaped + "[\\s\\S]*?margin:\\s*-8px"));
   }
   const decision = read("../src/app/decision.css");
   assert.doesNotMatch(
