@@ -16,7 +16,12 @@ type Target = {
   house?: string;
   country?: string;
 };
-export type Day = { day: string; currency: string; digits: number };
+export type Day = {
+  zone?: string;
+  day: string;
+  currency: string;
+  digits: number;
+};
 type Row = Record<string, unknown>;
 function row(x: unknown): x is Row {
   return typeof x === "object" && x !== null && !Array.isArray(x);
@@ -297,11 +302,12 @@ function matchesLocation(entity: Row, target: Target) {
 }
 // Only a dated screening nested in a matched cinema can supply a slot.
 // Accept local wall time, or an explicit offset matching the destination.
-function screenings(entity: Row, target: Target, d: Day & { zone?: string }) {
+function screenings(entity: Row, target: Target, d: Day) {
   const sessions: Session[] = [];
   const minute = (raw: unknown) => {
-    if (typeof raw !== "string" || !raw.startsWith(d.day + "T")) return null;
-    const local = minutes(raw.slice(11));
+    if (typeof raw !== "string") return null;
+    // UTC timestamps can fall on either side of the venue's calendar day.
+    const local = raw.startsWith(d.day + "T") ? minutes(raw.slice(11)) : null;
     if (local !== null) return local;
     if (!d.zone || !/T\d{2}:\d{2}(:00)?(Z|[+-]\d{2}:\d{2})$/.test(raw))
       return null;

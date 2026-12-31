@@ -804,3 +804,37 @@ test("only dated screenings at the matched cinema with a known end become time c
     { title: "Morning Light", start: 1080, duration: 125 },
   ]);
 });
+
+test("screenings use the destination day across UTC midnight", () => {
+  const location = { name: target.name, geo: venue.geo };
+  const read = (zone: string, startDate: string, endDate: string) =>
+    inspectPage(
+      page({
+        ...location,
+        "@type": "MovieTheater",
+        event: [
+          {
+            "@type": "ScreeningEvent",
+            name: "Light",
+            location,
+            startDate,
+            endDate,
+          },
+        ],
+      }),
+      { ...target, activity: "cinema" },
+      { ...d, zone },
+    );
+  assert.deepEqual(
+    read("America/New_York", "2027-01-03T23:30Z", "2027-01-04T01:30Z"),
+    { sessions: [{ title: "Light", start: 1110, duration: 120 }] },
+  );
+  assert.deepEqual(
+    read("Asia/Tokyo", "2027-01-02T23:00Z", "2027-01-03T01:00Z"),
+    { sessions: [{ title: "Light", start: 480, duration: 120 }] },
+  );
+  assert.deepEqual(
+    read("Africa/Lagos", "2027-01-03T22:30Z", "2027-01-03T23:30Z"),
+    {},
+  );
+});
