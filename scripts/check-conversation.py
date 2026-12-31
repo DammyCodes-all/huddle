@@ -145,7 +145,11 @@ with sync_playwright() as pw:
                 ripple.currentTime = 0;
                 const initial = getComputedStyle(el).d;
                 ripple.currentTime = ripple.effect.getTiming().duration / 2;
-                const changed = getComputedStyle(el).d !== initial;
+                // The shoulders of the curls move too, beyond just the tips.
+                const firstShoulder = d => d.split("C")[0];
+                const changed = firstShoulder(getComputedStyle(el).d) !== firstShoulder(initial);
+                const eyes = el.ownerSVGElement.querySelector("#eyes");
+                if (eyes.getAnimations().length) return false;
                 ripple.play();
                 const face = el.ownerSVGElement.querySelector("#face");
                 const pose = () => JSON.stringify(face.getBoundingClientRect());
