@@ -171,7 +171,8 @@
   padding: 0;
 }
 .screen .plain:hover {
-  background: var(--hover);
+  background: transparent;
+  color: var(--ink);
 }
 .screen :focus-visible {
   outline: var(--focus);

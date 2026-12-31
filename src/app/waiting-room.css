@@ -159,7 +159,8 @@
   }
   .text:hover:not(:disabled),
   .secondary:hover:not(:disabled) {
-    background: var(--hover);
+    background: transparent;
+    color: var(--ink);
   }
   .date svg {
     color: var(--brand);

@@ -167,7 +167,8 @@
     margin-top: 8px;
   }
   .text:hover:not(:disabled) {
-    background: var(--hover);
+    background: transparent;
+    color: var(--ink);
   }
   .line button,
   .profile button {

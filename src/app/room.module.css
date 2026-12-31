@@ -341,7 +341,8 @@
 }
 .panel summary:hover,
 .panel .text:hover {
-  background: var(--hover);
+  background: transparent;
+  color: var(--ink);
 }
 .panel summary:after {
   content: "＋";
@@ -516,13 +517,15 @@
   min-height: 48px;
 }
 .panel dd .text:hover:not(:disabled) {
-  background: var(--hover);
+  background: transparent;
+  color: var(--ink);
 }
 .page .secondary {
   padding: 0;
 }
 .page .secondary:hover:not(:disabled) {
-  background: var(--hover);
+  background: transparent;
+  color: var(--ink);
 }
 .panel .detail {
   width: 100%;

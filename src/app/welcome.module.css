@@ -250,7 +250,8 @@
     background: #ffe151;
   }
   .welcome .secondary:hover:enabled {
-    background: var(--hover);
+    background: transparent;
+    color: var(--ink);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
