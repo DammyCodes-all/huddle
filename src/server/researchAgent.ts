@@ -85,7 +85,7 @@ const summary = z.strictObject({
 });
 const input = z.strictObject({ group: z.int().min(0).max(4) });
 const instructions =
-  "Choose ONE listed remaining move with its exact zero-based group. No prose. Find distinct venues for the needed stops, allowing at least one hour each. Hours and lastEntry are local minutes. Prioritize verifying venues with evidence gaps. Extra charges can make prices incomplete. On a full first page (8+ results) with few usable candidates prefer nextPage. Widen sparse searches. Try unsearched requested categories for variety. Verify a nearby lead to complement an existing stop. Compare schedules before submitting a complete set for feasibility. costFit includes known return fares for one stop. Seek alternatives to overBudget or unverified costs. Never infer missing evidence.";
+  "Choose ONE listed remaining move with its exact zero-based group. No prose. Find distinct venues for the needed stops, using flexible visit lengths and respecting scheduled sessions. Hours and lastEntry are local minutes. Prioritize verifying venues with evidence gaps. Extra charges can make prices incomplete. On a full first page (8+ results) with few usable candidates prefer nextPage. Widen sparse searches. Try unsearched requested categories for variety. Verify a nearby lead to complement an existing stop. Compare schedules before submitting a complete set for feasibility. costFit includes known return fares for one stop. Seek alternatives to overBudget or unverified costs. Never infer missing evidence.";
 export function permittedMoves(state: Coverage): Choice[] {
   const moves: Choice[] = [];
   const e = state.evidence;

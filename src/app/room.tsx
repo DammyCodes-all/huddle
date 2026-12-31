@@ -937,7 +937,14 @@ function Room({
             error={isWebSocketConnected ? error : "Reconnecting…"}
             progress={activityLabel}
             readCosts={() =>
-              send("myCosts", { roomId, round, expires: result.expires })
+              send("myCosts", {
+                roomId,
+                round,
+                expires: result.expires,
+                expected: [...result.options, ...(result.more ?? [])].map(
+                  (o) => o.url,
+                ),
+              })
             }
           />
         </>

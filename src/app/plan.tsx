@@ -1,59 +1,33 @@
 import type { Visit, Cost } from "./group-match";
-import { useRef, useState } from "react";
+import { useRef } from "react";
+import { VenueImage } from "./venue-image";
 import { galleryProfile } from "../venue-copy";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { clockRange } from "../time";
 import { lockIcon } from "./conversation-art";
 import "./plan.css";
 
-function Artwork({ visit }: { visit: Visit }) {
-  const profile = galleryProfile(visit);
-  const [color, accent] =
-    profile?.name === "Red Door Gallery"
-      ? ["#ff5d45", "#ffcc1a"]
-      : ["#68d9ba", "#ff8676"];
-  return (
-    <svg viewBox="0 0 92 76" aria-hidden="true" className="gallery-art">
-      <rect width="92" height="76" fill="#fff4d9" />
-      <circle cx="63" cy="23" r="15" fill={accent} />
-      <path d="M-4 80V48Q23 7 45 44T95 34V80Z" fill={color} />
-      <path d="M-3 68Q21 48 43 59T96 48V80H-3Z" fill="#14246e" />
-      <path
-        d="M31 64V27Q31 13 21 13T11 27V50M42 67V25Q42 5 21 5T0 25"
-        stroke="#171a49"
-        fill="none"
-        strokeWidth="4"
-      />
-    </svg>
-  );
-}
 export function Plan({
   visit,
   hoursUnverified,
   date,
   city,
-  price,
+  context,
   notice,
   step,
   children,
-  format,
 }: {
   visit: Visit;
   hoursUnverified?: boolean;
   date: string;
   city: string;
-  price?: number;
+  context: ReturnType<typeof import("../venue-context").venueContext>;
   notice: React.ReactNode;
   step: (d: number) => void;
   children: React.ReactNode;
-  format: (n: number) => string;
 }) {
   const area = galleryProfile(visit)?.area;
-  const [failed, setFailed] = useState(false);
-  const photo = galleryProfile(visit)?.name === "Nike Art Gallery" && !failed;
   const start = useRef<[number, number] | null>(null);
-  const entry =
-    price === 0 ? "Free" : price == null ? "Unknown" : format(price);
   return (
     <div className="review-body">
       <article
@@ -82,17 +56,14 @@ export function Plan({
               {[area, city].filter(Boolean).join(", ")}
             </span>
             <h2 aria-live="polite">{visit.name}</h2>
+            {context.session && (
+              <strong>
+                {context.session.title} · {visit.duration} min
+              </strong>
+            )}
           </div>
           <div className="print">
-            {photo ? (
-              <img
-                src="/brand/nike-gallery.jpg"
-                alt=""
-                onError={() => setFailed(true)}
-              />
-            ) : (
-              <Artwork visit={visit} />
-            )}
+            <VenueImage venue={visit} />
           </div>
         </div>
         <dl>
@@ -104,21 +75,32 @@ export function Plan({
             <dt>{hoursUnverified ? "Proposed time" : "Time"}</dt>
             <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
           </div>
-          <div>
-            <dt>{visit.facts?.mealTotal ? "Set meal" : "Entry"}</dt>
-            <dd>{entry}</dd>
-          </div>
+          {context.costs.map((cost) => (
+            <div key={cost.label}>
+              <dt>
+                {cost.label}
+                {cost.unit && cost.value !== "Free" ? " / " + cost.unit : ""}
+              </dt>
+              <dd>{cost.value}</dd>
+            </div>
+          ))}
         </dl>
+        {context.alerts.length > 0 && (
+          <p className="venue-check">{context.alerts.join(" ")}</p>
+        )}
         <div className="private-row" onPointerUp={(e) => e.stopPropagation()}>
           {children}
         </div>
       </article>
-      <div className="guide">
-        <div>
-          {notice ??
-            "You’ll have time to explore the gallery together, with time for everyone to get home."}
-        </div>
-      </div>
+      <div className="guide">{notice}</div>
+      {context.tips.length > 0 && (
+        <details className="prepare" key={visit.url}>
+          <summary>Before you go</summary>
+          {context.tips.map((tip) => (
+            <p key={tip}>{tip}</p>
+          ))}
+        </details>
+      )}
     </div>
   );
 }

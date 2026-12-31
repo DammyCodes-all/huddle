@@ -240,3 +240,30 @@
 .waiting.match.venue-cost {
   display: contents;
 }
+.match .source-sheet .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+}
+.match .source-sheet .facts > div {
+  background: #e7edff;
+  border-radius: 15px;
+  padding: 12px;
+}
+.match .source-sheet .facts > div:first-child {
+  grid-column: 1/-1;
+  background: #dbf6e9;
+}
+.match .source-sheet .facts dt {
+  font-size: 13px;
+}
+.match .source-sheet .facts dd {
+  font: 700 20px/1.15 var(--display);
+}
+.match .notes ul {
+  padding-left: 18px;
+  margin: 6px 0 12px;
+}
+.match .notes li {
+  padding: 2px 0;
+}

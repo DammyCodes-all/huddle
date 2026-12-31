@@ -22,9 +22,11 @@ export async function browse(
   )
     return [];
   const idea = parseProposal(proposal);
-  const categories: Category[] = idea?.category
-    ? [idea.category]
-    : ["restaurant", "park", "cinema", "museum", "cafe"];
+  const categories: Category[] =
+    idea?.mixed ??
+    (idea?.category
+      ? [idea.category]
+      : ["restaurant", "park", "cinema", "museum", "cafe"]);
   const check = siteReader(env.FIRECRAWL_API_KEY, request);
   const items: Doc<"explorations">["items"] = [];
   let remaining = 9;
@@ -36,6 +38,8 @@ export async function browse(
       key,
       request,
       idea?.category ? 10000 : 5000,
+      0,
+      idea?.named,
     );
     if (hits.status === "empty") continue;
     if (hits.status !== "ok") break;
@@ -45,6 +49,7 @@ export async function browse(
       if (!remaining) return items;
       remaining--;
       let unverified: string | undefined;
+      let evidence: (typeof items)[number]["facts"];
       let description: string | undefined;
       const item = await inspectListing(
         hit,
@@ -53,10 +58,13 @@ export async function browse(
         key,
         request,
         check,
-        (url, about) => {
+        (url, about, listing) => {
+          evidence = listing.facts;
           unverified = url;
           description = about;
         },
+        undefined,
+        idea?.eventName,
       );
       if (item === "stop") return items;
       if (!item) {
@@ -64,6 +72,7 @@ export async function browse(
           items.push({
             name: hit.name,
             url: unverified,
+            ...(evidence ? { facts: evidence } : {}),
             ...(description ? { about: description } : {}),
             point: { lat: hit.lat, lon: hit.lon },
             checked: hit.checked,
@@ -79,11 +88,21 @@ export async function browse(
       if (items.some((x) => x.url === item.url)) continue;
       const opens = Math.max(item.hours[0], idea?.hours?.[0] ?? 0);
       const closes = Math.min(item.hours[1], idea?.hours?.[1] ?? 1440);
-      if (closes - opens < 60) continue;
+      if (closes - opens < (item.facts?.sessions ? 1 : 60)) continue;
+      if (item.facts?.sessions) {
+        item.facts.sessions = item.facts.sessions.filter(
+          (s) =>
+            s.start >= opens &&
+            s.start + s.duration <= closes &&
+            s.start <= (item.facts?.lastEntry ?? 1440),
+        );
+        if (!item.facts.sessions.length) continue;
+      }
       const price = item.free ? 0 : item.paidMinor;
       items.push({
         name: item.name,
         url: item.url,
+        ...(item.facts ? { facts: item.facts } : {}),
         ...(item.about ? { about: item.about } : {}),
         point: { lat: item.lat, lon: item.lon },
         checked: item.checked,

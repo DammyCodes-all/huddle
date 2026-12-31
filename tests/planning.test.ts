@@ -154,6 +154,14 @@ async function ready(isIdea = false, partial = false) {
   };
 }
 test("ideas preserve complete names and qualifiers while normalizing case and spacing", () => {
+  assert.deepEqual(parseProposal("Beach and food")?.mixed, [
+    "beach",
+    "restaurant",
+  ]);
+  assert.equal(
+    parseProposal("Beach and food at Sunset")?.accepts("Other branch"),
+    false,
+  );
   const meal = parseProposal("Dinner at   Terra Kulture")!;
   assert.equal(meal.category, "restaurant");
   assert.equal(meal.accepts("Terra Kulture Annex"), false);
@@ -280,7 +288,8 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
-      duration: 249,
+      start: 621,
+      duration: 258,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -293,7 +302,8 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
-      duration: 249,
+      start: 621,
+      duration: 258,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -333,14 +343,16 @@ test("visits use the shared window, capped by everyone's return and last entry a
   });
   const evaluate = () =>
     evaluateListings(input, [listing], async () => true, [route, route], now);
-  // Arrive 621, start 630 (before last entry 700). The visit runs past
-  // lastEntry + 60 up to the return deadline: 900 - 21 = 879, so 249 min.
+  // Start on arrival and leave enough time for the 21-minute trip home.
   const [visit] = await evaluate();
-  assert.equal(visit?.start, 630);
-  assert.equal(visit?.duration, 249);
+  assert.equal(visit?.start, 621);
+  assert.equal(visit?.duration, 258);
   assert.equal(visit?.facts?.lastEntry, 700);
+  listing.hours = [618, 644];
+  listing.facts.lastEntry = 621;
+  assert.equal((await evaluate())[0]?.duration, 23);
   // Arriving after last entry rejects instead of clipping the visit.
-  listing.facts.lastEntry = 629;
+  listing.facts.lastEntry = 620;
   assert.deepEqual(await evaluate(), []);
 });
 
@@ -442,7 +454,20 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
     discover(input, env, async () => true, request, undefined, diagnostic);
   const mapped = {
     ...option,
-    duration: 250,
+    facts: {
+      checked: now,
+      admissionMinor: 0,
+      evidence: [
+        {
+          key: "admissionMinor",
+          source: "OpenStreetMap",
+          checked: now,
+          day: destination.day,
+        },
+      ],
+    },
+    start: 620,
+    duration: 260,
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };
@@ -507,6 +532,8 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   };
   assert.equal((await venues())[0]?.venueOnly, "idea");
   skipped.answers[1]!.trip!.until = 650;
+  assert.equal((await venues())[0]?.duration, 50);
+  skipped.answers[0]!.trip!.from = 650;
   assert.deepEqual(await venues(), []);
   hours = "Tu-Fr 09:00-17:00";
   assert.equal(routes, 4);
@@ -812,7 +839,7 @@ test("evaluation diagnostics classify filters, feasibility, routing, cancellatio
       reason: "no_feasible_plan",
       detail: "schedule",
       stage: "filter",
-      listings: [{ ...listing(), hours: [870, 900] }],
+      listings: [{ ...listing(), hours: [900, 930] }],
       providers: [unused, unused],
     },
     {
@@ -962,7 +989,7 @@ test("discovery diagnostics record provider, candidate and screening outcomes", 
           {
             properties: {
               ...poi,
-              opening_hours: "Mo-Su 14:30-15:00",
+              opening_hours: "Mo-Su 15:00-15:30",
               datasource: {
                 raw: { osm_type: "n", osm_id: 123, fee: "no" },
               },
@@ -1154,7 +1181,7 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   );
   assert.deepEqual(
     [result.start, ...result.onward!.map((s) => s.start)],
-    [615, 780, 930],
+    [612, 768, 924],
   );
   const stops = [result, ...result.onward!];
   assert.ok(stops.every((s) => s.duration >= 60));
@@ -1162,6 +1189,51 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   assert.doesNotMatch(
     JSON.stringify(result),
     /fixedFare|2800|700|Private area/,
+  );
+  const mixed = await evaluateListings(
+    input,
+    venues.map((v, i) =>
+      i === 1
+        ? {
+            ...v,
+            facts: {
+              sessions: [{ title: "Short film", start: 800, duration: 40 }],
+            },
+          }
+        : v,
+    ),
+    async () => true,
+    [route, route],
+    now,
+  );
+  const fixed = mixed[0]?.onward?.[0];
+  assert.equal(fixed?.start, 800);
+  assert.equal(fixed?.duration, 40);
+  assert.ok(mixed[0]!.duration > 60);
+  assert.ok(mixed[0]!.start + mixed[0]!.duration + 12 <= 800);
+  const deeper = Array.from({ length: 6 }, (_, i) => ({
+    ...venues[0]!,
+    name: "Museum " + i,
+    url: option.url + i,
+    lat: 51.5 + i / 100,
+    free: i % 2 === 0,
+  }));
+  // Every adjacent triple contains an unpriced venue. The only eligible
+  // combination uses positions 1, 3 and 5 in the larger pool.
+  const expanded = await evaluateListings(
+    input,
+    deeper,
+    async () => true,
+    [route, route],
+    now,
+    [],
+    {},
+    6,
+  );
+  assert.equal(expanded.length, 1);
+  assert.deepEqual(
+    [expanded[0]!, ...expanded[0]!.onward!].map((v) => v.name).sort(),
+    ["Museum 0", "Museum 2", "Museum 4"],
   );
   traveler.trip.budgetMinor = 2799;
   assert.equal((await search())[0]?.onward?.length, 1);
@@ -1416,7 +1488,7 @@ async function deciding(partial = false, count = 3) {
         [100, 200].map((n) => ({
           travelMinor: n + i,
           admissionMinor: 0,
-          estimated: true,
+          estimated: false,
         })),
       ),
     }),
@@ -1667,4 +1739,217 @@ test("venue ideas cannot be submitted to a binding vote", async () => {
   await assert.rejects(
     t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
   );
+});
+
+test("ten eligible museums reach a stable pool and preserve free admission", async () => {
+  mock.timers.enable({ apis: ["Date"], now });
+  const input = testInput();
+  for (const a of input.answers) {
+    a.trip!.travel = null;
+    a.trip!.budgetMinor = "flexible";
+    a.trip!.interest = "museum";
+  }
+  const hits = Array.from({ length: 10 }, (_, i) => ({
+    lat: 51.51 + i / 1000,
+    lon: -0.12,
+    name: "Museum " + i,
+    country_code: "gb",
+    categories: ["entertainment.museum"],
+    place_id: String(i + 1),
+  }));
+  const request: typeof fetch = async (url) => {
+    const u = new URL(String(url));
+    const id = Number(u.searchParams.get("id"));
+    return Response.json({
+      features: id
+        ? [
+            {
+              properties: {
+                ...hits.find((h) => h.place_id === String(id)),
+                opening_hours: "Tu-Fr 09:00-17:00",
+                datasource: { raw: { osm_type: "w", osm_id: id, fee: "no" } },
+              },
+            },
+          ]
+        : hits.map((properties) => ({ properties })),
+    });
+  };
+  const run = () =>
+    discover(
+      input,
+      { GEOAPIFY_API_KEY: "fake" },
+      async () => true,
+      request,
+      [],
+      {},
+      "includeVenues",
+    );
+  const pool = await run();
+  assert.equal(pool.length, 10);
+  assert.equal(pool[0]?.facts?.admissionMinor, 0);
+  hits.reverse();
+  // Keep the detail response associated with the same provider identity.
+  assert.equal(new Set(pool.map((v) => v.url)).size, 10);
+  assert.deepEqual(await run(), pool);
+});
+
+test("a later venue starts a frozen three-choice review with its own private costs", async () => {
+  const { t, args, host, guest, read } = await ready();
+  const pool = Array.from({ length: 10 }, (_, i) => ({
+    ...option,
+    url: option.url + i,
+    name: "Museum " + i,
+  }));
+  const costs = pool.map((_, i) =>
+    [100, 200].map((n) => ({
+      travelMinor: n + i,
+      admissionMinor: 0,
+      estimated: false,
+    })),
+  );
+  assert.ok(
+    await t.mutation(internal.planning.release, {
+      ...args,
+      options: pool.slice(0, 3),
+      more: pool.slice(3),
+      costs,
+    }),
+  );
+  const { expires, options, more } = (await read()).reveal!;
+  assert.equal(options.length, 3);
+  assert.equal(more?.length, 7);
+  const start = { expires, minutes: 2, selected: pool[7]!.url };
+  await assert.rejects(t.mutation(api.decisions.start, { ...guest, ...start }));
+  await assert.rejects(
+    t.mutation(api.decisions.start, { ...host, ...start, selected: "unknown" }),
+  );
+  await t.mutation(api.decisions.start, { ...host, ...start });
+  const frozen = (await read()).reveal!;
+  assert.deepEqual(frozen.options, [pool[7], pool[0], pool[1]]);
+  assert.equal(frozen.more, undefined);
+  assert.equal(
+    await t.query(api.planning.mine, {
+      ...host,
+      expires,
+      expected: pool.map((v) => v.url),
+    }),
+    null,
+  );
+  assert.deepEqual(await t.query(api.planning.mine, { ...guest, expires }), [
+    costs[7]![1],
+    costs[0]![1],
+    costs[1]![1],
+  ]);
+  await assert.rejects(t.mutation(api.decisions.start, { ...host, ...start }));
+  for (const auth of [guest, host])
+    await t.mutation(api.decisions.respond, { ...auth, version: 1, choice: 0 });
+  mock.timers.tick(15000);
+  await t.finishInProgressScheduledFunctions();
+  const { viewer } = await t.mutation(api.guests.connect, {
+    roomId: host.roomId,
+    session: host.session,
+  });
+  assert.equal(
+    (await t.query(api.guests.watch, { roomId: host.roomId, viewer }))?.decision
+      ?.winner?.url,
+    pool[7]!.url,
+  );
+  assert.equal(
+    (await t.query(api.decisions.myPlan, guest)).cost?.travelMinor,
+    207,
+  );
+  assert.equal(
+    (await t.query(api.decisions.myPlan, host)).cost?.travelMinor,
+    107,
+  );
+});
+test("review rechecks a firm limit even when a quote was incorrectly marked eligible", async () => {
+  const { t, args, host, read } = await ready();
+  const costs = [
+    [100, 2800].map((travelMinor) => ({
+      travelMinor,
+      admissionMinor: 0,
+      estimated: false,
+    })),
+  ];
+  await t.mutation(internal.planning.release, {
+    ...args,
+    options: [option],
+    costs,
+  });
+  const expires = (await read()).reveal!.expires;
+  await assert.rejects(
+    t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
+  );
+});
+
+test("remove a late screening including the ride home without losing the venue", async () => {
+  const input = testInput();
+  for (const a of input.answers) {
+    a.trip!.until = 1200;
+    a.trip!.budgetMinor = "flexible";
+    a.trip!.interest = "cinema";
+  }
+  const sessions = [900, 1065, 1080].map((start) => ({
+    title: "Morning Light",
+    start,
+    duration: 125,
+  }));
+  const listing = {
+    ...option,
+    activity: "cinema" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: false,
+    hours: [540, 1350] as [number, number],
+    checked: now,
+    facts: { sessions },
+  };
+  const measure = async () => ({
+    status: "ok" as const,
+    value: { minutes: 20, meters: 100, fare: null },
+  });
+  const [venue] = await evaluateListings(
+    input,
+    [listing],
+    async () => true,
+    [measure, measure],
+    now,
+  );
+  assert.equal(venue?.duration, 125);
+  assert.equal(venue?.start, 900);
+  assert.deepEqual(venue?.facts?.sessions, [sessions[0]]);
+});
+test("the host can only bind an offered slot and the frozen slate keeps one time", async () => {
+  const { t, host, args, read } = await ready();
+  const sessions = [630, 735].map((start) => ({
+    title: "Morning Light",
+    start,
+    duration: 90,
+  }));
+  await t.mutation(internal.planning.release, {
+    ...args,
+    options: [
+      { ...option, activity: "cinema", duration: 90, facts: { sessions } },
+    ],
+    costs: [
+      [100, 200].map((travelMinor) => ({
+        travelMinor,
+        admissionMinor: 300,
+        estimated: false,
+      })),
+    ],
+  });
+  const start = {
+    ...host,
+    selected: option.url,
+    expires: (await read()).reveal!.expires,
+    minutes: 1,
+  };
+  for (const slot of [-1, 2, 1.5])
+    await assert.rejects(t.mutation(api.decisions.start, { ...start, slot }));
+  await t.mutation(api.decisions.start, { ...start, slot: 1 });
+  const [chosen] = (await read()).reveal!.options;
+  assert.equal(chosen?.start, 735);
+  assert.deepEqual(chosen?.facts?.sessions, [sessions[1]]);
 });

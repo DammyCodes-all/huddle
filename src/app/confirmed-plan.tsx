@@ -1,3 +1,5 @@
+import { FactSources } from "./venue-evidence";
+import { venueContext } from "../venue-context";
 import { Opening, Progress } from "./progress";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { VenueMap } from "./venue-map";
@@ -265,7 +267,7 @@ export function ConfirmedPlan({
         ? "Free"
         : money(dest, n);
   const total = activity == null || travel == null ? null : activity + travel;
-  const entry = venue.facts?.admissionMinor;
+  const context = venueContext(venue, amount);
   useLayoutEffect(() => {
     const el = sheet.current!;
     const ob = new ResizeObserver(() =>
@@ -401,8 +403,6 @@ export function ConfirmedPlan({
               )}
               {venue.venueOnly && (
                 <p className="note">
-                  {venue.hoursUnverified &&
-                    "Check opening hours with the venue. "}
                   Check your journey and total cost before heading out.
                 </p>
               )}
@@ -411,6 +411,11 @@ export function ConfirmedPlan({
                   <Thumbnail venue={venue} />
                   <span>
                     <strong>{venue.name}</strong>
+                    {venue.facts?.sessions?.[0] && (
+                      <small>
+                        {venue.facts.sessions[0].title} · {venue.duration} min
+                      </small>
+                    )}
                     <small>
                       <Icon name="pin" /> {dest.city}
                     </small>
@@ -428,16 +433,39 @@ export function ConfirmedPlan({
                     Date<b>{format()}</b>
                   </span>
                   <span>
-                    Time<b>{time}</b>
+                    {venue.hoursUnverified ? "Proposed time" : "Time"}
+                    <b>{time}</b>
                   </span>
-                  <span>
-                    Entry<b>{amount(entry)}</b>
-                  </span>
+                  {context.main && (
+                    <span>
+                      {context.main.label}
+                      {context.main.unit && context.main.value !== "Free"
+                        ? " / " + context.main.unit
+                        : ""}
+                      <b>{context.main.value}</b>
+                    </span>
+                  )}
                 </div>
-                <div className="meet">
-                  <Icon name="pin" /> Meet at the main entrance
-                </div>
+                {context.costs.slice(1).map((cost) => (
+                  <div className="extra-cost" key={cost.label}>
+                    <span>
+                      {cost.label}
+                      {cost.unit ? " / " + cost.unit : ""}
+                    </span>
+                    <b>{cost.value}</b>
+                  </div>
+                ))}
               </div>
+              {context.alerts.length > 0 && (
+                <p className="note">{context.alerts.join(" ")}</p>
+              )}
+              <details className="prepare" key={venue.url}>
+                <summary>Before you go</summary>
+                <p>Agree on a meeting point.</p>
+                {context.tips.map((tip) => (
+                  <p key={tip}>{tip}</p>
+                ))}
+              </details>
               <div className="twins">
                 <button
                   className="btn yellow"
@@ -604,6 +632,18 @@ export function ConfirmedPlan({
               <>
                 <h2 id="heading">Data sources</h2>
                 <PhotoCredit venue={venue} />
+                <FactSources facts={venue.facts} zone={dest.zone} />
+                {!venue.facts?.evidence?.length &&
+                  venue.facts?.checked !== undefined && (
+                    <p>
+                      OpenStreetMap
+                      {venue.facts.site ? " and " + venue.facts.site : ""} ·
+                      Checked{" "}
+                      {new Date(venue.facts.checked).toLocaleString("en-GB", {
+                        timeZone: dest.zone,
+                      })}
+                    </p>
+                  )}
                 <a href={venue.url} target="_blank" rel="noreferrer">
                   Venue source
                 </a>

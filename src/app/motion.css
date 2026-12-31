@@ -47,7 +47,27 @@
     opacity: 1;
   }
 }
+/* Rock the head from its base. The inner face keeps its own reactions. */
+@keyframes sol-wave {
+  0%,
+  100% {
+    translate: 0 -2%;
+    rotate: -10deg;
+  }
+  25%,
+  75% {
+    translate: 0 1%;
+  }
+  50% {
+    translate: 0 -3%;
+    rotate: 11deg;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .sol-wave {
+    transform-origin: 50% 85%;
+    animation: sol-wave 3.2s ease-in-out infinite;
+  }
   dialog[open]::backdrop {
     animation: huddleDim 180ms ease-out;
   }

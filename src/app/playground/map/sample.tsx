@@ -39,6 +39,111 @@ export default function MapSample({ view }: { view?: string }) {
   const back = () => setScreen(undefined);
   if (!now) return <Opening label="Opening preview…" />;
   const expires = now + 900000;
+  if (screen === "screenings" || screen === "concert") {
+    const concert = screen === "concert";
+    const sessions = concert
+      ? [
+          { title: "Noon set", start: 720, duration: 125, ticketMinor: 500000 },
+          {
+            title: "Sunset set",
+            start: 1020,
+            duration: 90,
+            ticketMinor: 750000,
+            doors: 990,
+            minimumAge: 16,
+          },
+        ]
+      : [
+          { title: "Morning Light", start: 720, duration: 125 },
+          { title: "Morning Light", start: 930, duration: 125 },
+        ];
+    return (
+      <GroupMatch
+        title={concert ? "Live music" : "Film day · Sample"}
+        dest={destination}
+        back={back}
+        result={{
+          expires,
+          options: [
+            {
+              name: concert ? "Harbour Hotel" : "Shoreline Cinema",
+              url: "https://example.org",
+              activity: concert ? "concert" : "cinema",
+              start: 720,
+              duration: 125,
+              costIncomplete: true,
+              facts: {
+                sessions,
+                ...(concert
+                  ? {
+                      evidence: [
+                        {
+                          key: "sessions",
+                          source: "example.org",
+                          day: destination.day,
+                          checked: now,
+                        },
+                      ],
+                    }
+                  : {}),
+              },
+            },
+          ],
+        }}
+        readCosts={async () => null}
+        blocked={false}
+        error=""
+        controls={{ host: true, bell: null, act: () => {}, adjust: () => {} }}
+      />
+    );
+  }
+  if (screen === "evidence") {
+    const options = [
+      {
+        activity: "restaurant" as const,
+        facts: { setMealMinor: 750000, mealTotal: true },
+        name: "Citrus Kitchen",
+      },
+      {
+        activity: "restaurant" as const,
+        facts: { menuMinor: 400000, menuHighMinor: 750000 },
+        name: "Palm Table",
+      },
+      {
+        activity: "beach" as const,
+        hoursUnverified: true as const,
+        name: "Coastline",
+      },
+      {
+        activity: "museum" as const,
+        facts: { admissionMinor: 0, lastEntry: 900 },
+        name: "Harbour Museum",
+      },
+    ].map((v, i) => ({
+      ...v,
+      url: "https://www.openstreetmap.org/way/" + (i + 1),
+      venueOnly: "review" as const,
+      costIncomplete: true,
+      start: 720,
+      duration: 60,
+    }));
+    return (
+      <GroupMatch
+        title="A day out · Sample"
+        dest={destination}
+        back={back}
+        result={{
+          expires,
+          options: options.slice(0, 3),
+          more: options.slice(3),
+        }}
+        readCosts={async () => null}
+        blocked={false}
+        error=""
+        controls={{ host: false, bell: null, act: () => {}, adjust: () => {} }}
+      />
+    );
+  }
   if (screen === "confirmed")
     return (
       <ConfirmedPlan

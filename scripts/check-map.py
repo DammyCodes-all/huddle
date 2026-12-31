@@ -6,12 +6,23 @@ url = os.getenv("HUDDLE_TEST_URL", "http://localhost:3000/").rstrip("/") + "/pla
 errors = []
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path="/usr/bin/chromium",
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
                                  args=["--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 390, "height": 844},
                             has_touch=True, reduced_motion="reduce")
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.set_default_timeout(12000)
+    page.set_default_timeout(20000)
+    if os.getenv("HUDDLE_MAP_FIXTURE") == "1":
+        # Keep the real MapLibre instance, camera and markers. Only substitute
+        # the external style and tiles for offline interaction checks.
+        print("Using synthetic map data")
+        feature = dict(type="Feature", properties={}, geometry=dict(
+            type="Polygon", coordinates=[[[3, 6], [4, 6], [4, 7], [3, 7], [3, 6]]]))
+        style = dict(version=8, sources={"openmaptiles": dict(type="geojson", data=feature)},
+                     layers=[dict(id="land", type="fill", source="openmaptiles",
+                                  paint={"fill-color": "#e4eddf"})])
+        page.route("https://tiles.openfreemap.org/styles/liberty",
+                   lambda route: route.fulfill(json=style, headers={"Access-Control-Allow-Origin": "*"}))
 
     def tap(name):
         page.get_by_role("button", name=name, exact=True).tap()
@@ -26,10 +37,15 @@ with sync_playwright() as pw:
     open_view("explore")
     heading("Nike Art Gallery")
     expect(page.locator(".pin")).to_have_count(3, timeout=15000)
+    # HTML markers can render before MapLibre has received a single tile.
+    # The app drops the progress indicator on data readiness OR fallback.
+    expect(page.locator(".map-progress")).to_have_count(0, timeout=18000)
+    expect(page.locator("#map canvas")).to_be_visible()
+    expect(page.locator(".pin")).to_have_count(3)
     expect(page.locator("#subtitle")).to_contain_text("textiles")
-    expect(page.locator("#subtitle")).not_to_contain_text("Free entry")
+    expect(page.locator("#subtitle")).not_to_contain_text("Admission · Free")
     tap("More details")
-    expect(page.locator("#extra")).to_contain_text("Free entry")
+    expect(page.locator("#extra")).to_contain_text("Admission · Free")
     tap("Less detail")
     tap("Save privately")
     tap("Saved (1)")
@@ -64,7 +80,7 @@ with sync_playwright() as pw:
     heading("Nike Art Gallery")
     expect(page.locator("#number")).to_have_attribute("src","/brand/sol-wink.svg")
     assert "origin=" not in page.locator("#actions a").get_attribute("href")
-    expect(page.locator("#subtitle")).to_contain_text("Noon")
+    expect(page.locator("#meta")).to_contain_text("12:00")
     expect(page.locator("#subtitle")).to_contain_text("textiles")
     tap("Review plan")
     expect(page.locator("#extra .day-ticket")).to_contain_text("12:00–1:00 PM")
@@ -119,7 +135,8 @@ with sync_playwright() as pw:
     page.route("https://tiles.openfreemap.org/**",lambda route:route.abort())
     open_view("matches")
     expect(page.locator("#status")).to_contain_text("unavailable", timeout=18000)
-    expect(page.locator("#visual img")).to_have_attribute("src","/brand/sol-exploring.svg")
+    expect(page.locator("#visual .sol-fallback")).to_be_visible()
+    assert page.locator("#visual img").evaluate("async e=>{await e.decode();return e.naturalWidth>0 && e.currentSrc.includes('sol-exploring')}")
     for i in range(3):
         button = page.locator("#choices button").nth(i)
         button.tap()

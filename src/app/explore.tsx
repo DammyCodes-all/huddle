@@ -1,5 +1,8 @@
+import { FactSources, SessionList } from "./venue-evidence";
+import { venueContext } from "../venue-context";
+import { money } from "./group-match";
 import { Progress } from "./progress";
-import { describeVenue, galleryProfile } from "../venue-copy";
+import { describeVenue, galleryProfile, venueMedia } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
@@ -28,6 +31,9 @@ const labels = {
   escape: "Escape room",
   golf: "Mini golf",
   aquarium: "Aquarium",
+  swim: "Swimming",
+  concert: "Concert",
+  event: "Event",
 };
 const tabs = ["All places", "Saved", "Room"] as const;
 
@@ -147,17 +153,21 @@ export function Explore({
     tab === "Saved" ? feed?.saved : tab === "Room" ? feed?.shared : current;
   const lookup = (place: Place) => current.find((x) => x.url === place.url);
   const details = selected && lookup(selected.place);
+  const context = (item: Listing) =>
+    venueContext(
+      {
+        ...item,
+        hoursUnverified: item.opens === undefined,
+        facts:
+          item.facts ??
+          (item.meal
+            ? { mealTotal: true, setMealMinor: item.price }
+            : { admissionMinor: item.price }),
+      },
+      (n) => money(destination, n),
+    );
   const price = (item: Listing) =>
-    item.price === undefined
-      ? "Price unknown"
-      : item.price === 0
-        ? "Free entry"
-        : new Intl.NumberFormat("en-NG", {
-            style: "currency",
-            currency: destination.currency,
-            minimumFractionDigits: 0,
-          }).format(item.price / 10 ** destination.digits) +
-          (item.meal ? " set meal" : " entry");
+    context(item).summary.join(" · ") || context(item).check;
   const hours = (item: Listing) =>
     item.opens === undefined || item.closes === undefined
       ? "Hours unconfirmed"
@@ -192,14 +202,19 @@ export function Explore({
               : operation === "places" || refreshing
                 ? "Refreshing places…"
                 : "";
-  const venues = places.map((v) => ({
-    ...v,
-    point: lookup(v)?.point ?? v.point,
-    meta:
-      (galleryProfile(v)?.area ?? destination.city) +
-      " · " +
-      labels[v.activity],
-  }));
+  const venues = places.map((v) => {
+    const listing = lookup(v);
+    const point = listing?.point ?? v.point;
+    return {
+      ...v,
+      point,
+      meta: [
+        galleryProfile({ ...v, point })?.area ?? destination.city,
+        labels[v.activity],
+      ].join(" · "),
+      price: listing ? context(listing).summary[0] : undefined,
+    };
+  });
   function changeTab(t: typeof tab) {
     setTab(t);
     setActive("");
@@ -310,31 +325,41 @@ export function Explore({
         description={
           place && (
             <>
-              {describeVenue(item ?? place)}
+              {(item?.about || galleryProfile(item ?? place)) &&
+                describeVenue(item ?? place)}
               {!item ? (
                 <small className="cost-note">Details need a fresh check</small>
-              ) : item.price === undefined ? (
-                <small className="cost-note">Price unconfirmed</small>
-              ) : item.price > 0 ? (
-                <small className="cost-note">{price(item)}</small>
-              ) : null}
+              ) : (
+                context(item).alerts.length > 0 && (
+                  <small className="cost-note">
+                    {context(item).alerts.join(" ")}
+                  </small>
+                )
+              )}
             </>
           )
         }
         extra={
           <>
             {item && (
-              <b>
-                {price(item)} · {hours(item)}
-              </b>
+              <div className="visit-facts">
+                <strong>{hours(item)}</strong>
+                {context(item).summary.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+                <SessionList
+                  facts={item.facts}
+                  format={(n) => money(destination, n)}
+                />
+                {context(item).tips.map((tip) => (
+                  <span key={tip}>{tip}</span>
+                ))}
+              </div>
             )}
             {tab === "Room" && (
               <p>Suggestions are anonymous and aren’t votes.</p>
             )}
-            <p>
-              Hours are local to the venue. Travel there and back still needs
-              checking. Unknown prices can’t confirm a firm budget.
-            </p>
+            <p>Check round-trip costs before choosing.</p>
             {place && <Directions venue={venues[index]!} />}
             <a
               href="https://www.openstreetmap.org/copyright"
@@ -428,6 +453,10 @@ export function Explore({
                       <p>
                         Checked {datedTime(details.checked, destination.zone)}
                       </p>
+                      <FactSources
+                        facts={details.facts}
+                        zone={destination.zone}
+                      />
                       <div className={s.preview}>
                         <b>{hours(details)}</b>
                         <p>
@@ -463,8 +492,7 @@ export function Explore({
                       View OpenStreetMap listing
                     </a>
                   </p>
-                  {galleryProfile(selected.place)?.name ===
-                    "Nike Art Gallery" && (
+                  {venueMedia(selected.place) && (
                     <details className="source-links">
                       <summary>Data sources</summary>
                       <PhotoCredit venue={selected.place} />

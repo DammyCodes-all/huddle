@@ -66,6 +66,9 @@ export const reply = v.object({
 // listing can populate this field, never a guest's travel origin.
 const venuePoint = v.optional(v.object({ lat: v.number(), lon: v.number() }));
 const venueActivity = v.union(
+  v.literal("swim"),
+  v.literal("concert"),
+  v.literal("event"),
   activity,
   v.literal("beach"),
   v.literal("bowling"),

@@ -7,6 +7,7 @@ import { minorUnits } from "../money.ts";
 import { nearby, read, type Category } from "./live.ts";
 
 type Target = {
+  eventName?: string;
   name: string;
   lat: number;
   lon: number;
@@ -16,16 +17,38 @@ type Target = {
   house?: string;
   country?: string;
 };
-export type Day = { day: string; currency: string; digits: number };
+export type Day = {
+  zone?: string;
+  day: string;
+  currency: string;
+  digits: number;
+};
 type Row = Record<string, unknown>;
 function row(x: unknown): x is Row {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 const rows = (x: unknown) => (Array.isArray(x) ? x : [x]).filter(row);
+export type Session = {
+  ticketMinor?: number;
+  doors?: number;
+  minimumAge?: number;
+  title: string;
+  start: number;
+  duration: number;
+};
 export type Facts = {
+  dayPass?: number;
+  sessions?: Session[];
   hours?: [number, number];
   admission?: number;
   menu?: number;
+  menuHigh?: number;
+  rate?: {
+    unit: "lane" | "group" | "session" | "game" | "team";
+    minor: number;
+    capacity?: number;
+  };
+  hire?: number;
   accessible?: boolean;
   paid?: boolean;
   lastEntry?: number;
@@ -205,6 +228,7 @@ function price(offer: Row, d: Day) {
 }
 // Standalone and embedded Schema.org menus use the same currency and date rules.
 function sample(menus: Row[], d: Day) {
+  const amounts = new Set<number>();
   for (const menu of menus) {
     for (const section of [menu, ...rows(menu.hasMenuSection)]) {
       for (const item of rows(section.hasMenuItem)) {
@@ -216,10 +240,15 @@ function sample(menus: Row[], d: Day) {
           continue;
         for (const offer of rows(item.offers)) {
           const amount = price(offer, d);
-          if (amount) return amount;
+          if (amount) amounts.add(amount);
         }
       }
     }
+  }
+  if (amounts.size) {
+    const menu = Math.min(...amounts);
+    const high = Math.max(...amounts);
+    return { menu, ...(high > menu ? { menuHigh: high } : {}) };
   }
 }
 
@@ -280,6 +309,108 @@ function matchesLocation(entity: Row, target: Target) {
     nearby(target, { lat, lon }, 50)
   );
 }
+// Require a dated event at the matched branch, including standalone JSON-LD.
+// Accept local wall time, or an explicit offset matching the destination.
+function screenings(entity: Row, target: Target, d: Day, records: Row[]) {
+  const sessions: Session[] = [];
+  const minute = (raw: unknown) => {
+    if (typeof raw !== "string") return null;
+    // UTC timestamps can fall on either side of the venue's calendar day.
+    const local = raw.startsWith(d.day + "T") ? minutes(raw.slice(11)) : null;
+    if (local !== null) return local;
+    if (!d.zone || !/T\d{2}:\d{2}(:00)?(Z|[+-]\d{2}:\d{2})$/.test(raw))
+      return null;
+    try {
+      const at = Temporal.Instant.from(raw).toZonedDateTimeISO(d.zone);
+      if (
+        at.toPlainDate().toString() === d.day &&
+        (raw.endsWith("Z") || raw.endsWith(at.offset))
+      )
+        return at.hour * 60 + at.minute;
+    } catch {
+      /* Ignore malformed instants. */
+    }
+    return null;
+  };
+  for (const event of [...rows(entity.event), ...records].slice(0, 64)) {
+    const kind = event["@type"];
+    const matchesType =
+      target.activity === "cinema"
+        ? kind === "ScreeningEvent"
+        : target.activity === "concert"
+          ? kind === "MusicEvent"
+          : [
+              "Event",
+              "EducationEvent",
+              "MusicEvent",
+              "Festival",
+              "TheaterEvent",
+              "SocialEvent",
+              "SportsEvent",
+            ].includes(String(kind)) &&
+            !!target.eventName &&
+            typeof event.name === "string" &&
+            normalize(event.name) === target.eventName;
+    const offers = rows(event.offers);
+    if (
+      offers.length &&
+      offers.every((o) =>
+        [
+          "https://schema.org/SoldOut",
+          "https://schema.org/Discontinued",
+        ].includes(String(o.availability)),
+      )
+    )
+      continue;
+    if (
+      !matchesType ||
+      !row(event.location) ||
+      !matchesLocation(event.location, target) ||
+      (event.eventStatus !== undefined &&
+        event.eventStatus !== "https://schema.org/EventScheduled") ||
+      (event.eventAttendanceMode !== undefined &&
+        event.eventAttendanceMode !==
+          "https://schema.org/OfflineEventAttendanceMode")
+    )
+      continue;
+    const title = event.name,
+      start = minute(event.startDate),
+      end = minute(event.endDate);
+    if (
+      typeof title !== "string" ||
+      !/^[\p{L}\p{N}][\p{L}\p{N} '’.,:!()&-]{0,79}$/u.test(title) ||
+      start === null ||
+      end === null ||
+      end <= start ||
+      end - start > 360
+    )
+      continue;
+    if (
+      !sessions.some(
+        (x) =>
+          x.start === start && x.title === title && x.duration === end - start,
+      )
+    ) {
+      const ticket = offers.length === 1 ? price(offers[0]!, d) : undefined;
+      const doors = minute(event.doorTime);
+      const age =
+        typeof event.typicalAgeRange === "string"
+          ? /^(\d{1,2})-$/.exec(event.typicalAgeRange)
+          : null;
+      sessions.push({
+        title,
+        start,
+        duration: end - start,
+        ...(ticket !== undefined ? { ticketMinor: ticket } : {}),
+        ...(doors !== null && doors <= start ? { doors } : {}),
+        ...(age ? { minimumAge: Number(age[1]) } : {}),
+      });
+    }
+  }
+  return sessions
+    .sort((a, b) => a.start - b.start || a.title.localeCompare(b.title))
+    .slice(0, 16);
+}
 type Visible = ReturnType<typeof visible>;
 function titled(name: string, target: Target) {
   return name
@@ -320,6 +451,12 @@ function plainMatch(page: Visible, target: Target, origin?: string) {
 function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
   if (more === "closed") return "closed";
   const facts = { ...base };
+  if (more.dayPass !== undefined) {
+    if (facts.dayPass !== undefined && facts.dayPass !== more.dayPass)
+      facts.priceConflict = true;
+    else facts.dayPass = more.dayPass;
+  }
+  if (more.sessions && !facts.sessions) facts.sessions = more.sessions;
   if (more.hours) {
     facts.hours = [
       Math.max(base.hours?.[0] ?? 0, more.hours[0]),
@@ -348,7 +485,29 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
       facts.priceConflict = true;
     else facts[key] = more[key];
   }
-  if (more.menu !== undefined) facts.menu ??= more.menu;
+  if (more.rate) {
+    if (
+      facts.rate &&
+      (facts.rate.minor !== more.rate.minor ||
+        facts.rate.unit !== more.rate.unit ||
+        facts.rate.capacity !== more.rate.capacity)
+    )
+      facts.priceConflict = true;
+    else facts.rate = more.rate;
+  }
+  if (more.hire !== undefined) {
+    if (facts.hire !== undefined && facts.hire !== more.hire)
+      facts.priceConflict = true;
+    else facts.hire = more.hire;
+  }
+  if (more.menu !== undefined) {
+    const high = Math.max(
+      facts.menuHigh ?? facts.menu ?? 0,
+      more.menuHigh ?? more.menu,
+    );
+    facts.menu = Math.min(facts.menu ?? Infinity, more.menu);
+    if (high > facts.menu) facts.menuHigh = high;
+  }
   if (
     more.priceConflict ||
     facts.priceConflict ||
@@ -358,6 +517,9 @@ function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
     delete facts.admission;
     delete facts.setMeal;
     delete facts.menu;
+    delete facts.menuHigh;
+    delete facts.rate;
+    delete facts.hire;
     delete facts.chargeMinor;
   }
   if (facts.priceConflict || facts.extraCharge || facts.paid || !facts.setMeal)
@@ -377,6 +539,16 @@ export function inspectPage(
 ): Facts | "closed" | undefined {
   const records = entities(root);
   const matches = records.filter((entity) => matchesLocation(entity, target));
+  // A standalone listing on the matched venue's own site can prove an
+  // event time. Do not treat the event page as general venue evidence.
+  if (
+    !matches.length &&
+    !discoveredOrigin &&
+    ["concert", "event", "cinema"].includes(target.activity)
+  ) {
+    const sessions = screenings({}, target, d, records);
+    if (sessions.length) return { sessions };
+  }
   const text = () => readText(page.lines, d, foodVenue(target));
   if (
     !matches.length &&
@@ -394,6 +566,21 @@ export function inspectPage(
   if (hours === false) return "closed";
   const facts: Facts = {};
   if (hours) facts.hours = hours;
+  if (target.activity === "swim") {
+    const passes = rows(entity.offers).filter(
+      (o) =>
+        typeof o.name === "string" &&
+        /^(public |adult |non.resident )?(pool|swimming) day pass$/i.test(
+          o.name,
+        ),
+    );
+    const amount = passes.length === 1 ? price(passes[0]!, d) : undefined;
+    if (amount !== undefined) facts.dayPass = amount;
+  }
+  if (["cinema", "concert", "event"].includes(target.activity)) {
+    const sessions = screenings(entity, target, d, records);
+    if (sessions.length) facts.sessions = sessions;
+  }
   const access = rows(entity.amenityFeature).filter(
     (x) =>
       typeof x.name === "string" && /^wheelchair accessible$/i.test(x.name),
@@ -419,11 +606,11 @@ export function inspectPage(
     )
       facts.admission = amount;
   }
-  // A single listed dish is an example, never the price of a full meal.
+  // Listed dishes are samples, never the price of a full meal.
   if (["restaurant", "cafe"].includes(target.activity)) {
     const ref = entity.hasMenu ?? entity.menu;
     const amount = sample(rows(ref), d);
-    if (amount) facts.menu = amount;
+    if (amount) Object.assign(facts, amount);
     else menuLink?.(ref);
   }
   const prose = text();
@@ -484,6 +671,17 @@ function searchInput(target: Target) {
       clean(locality ?? ""),
       country.toUpperCase(),
       "official",
+      target.activity === "swim"
+        ? "pool day pass"
+        : target.activity === "concert"
+          ? "concert tickets"
+          : target.activity === "event"
+            ? "events"
+            : foodVenue(target)
+              ? "menu"
+              : target.activity === "cinema"
+                ? "showtimes"
+                : "",
     ]
       .filter(Boolean)
       .join(" "),
@@ -589,6 +787,18 @@ export function siteReader(
       page,
     );
     if (!facts || facts === "closed") return facts;
+    // Reserve the first linked-page lookup for the experience itself.
+    const priority = food
+      ? /^(?:view |our |food |lunch |dinner )?menu$/i
+      : target.activity === "swim"
+        ? /^(?:pool|swimming|day passes|pool access)$/i
+        : target.activity === "cinema"
+          ? /^(?:showtimes|screenings|now showing)$/i
+          : target.activity === "event" || target.activity === "concert"
+            ? /^(?:events|concerts|what.s on|schedule)$/i
+            : /^(?:admission|tickets|prices)$/i;
+    for (const { label, href } of page.links)
+      if (priority.test(label)) add(href, food);
     for (const { label, href } of page.links) {
       if (
         food &&
@@ -622,6 +832,10 @@ export function siteReader(
                 "Park",
                 "LocalBusiness",
                 "MovieTheater",
+                "Hotel",
+                "MusicVenue",
+                "PerformingArtsTheater",
+                "PublicSwimmingPool",
               ].includes(String(r["@type"]))
             ? [r]
             : [],
@@ -642,33 +856,45 @@ export function siteReader(
         !text.names.some(
           (n) =>
             titled(n, target) ||
+            priority.test(n) ||
             /^(?:(?:our |food |lunch |dinner )?menu|admission|opening hours|accessibility|plan your visit|prices|tickets|visit us)$/i.test(
               n,
             ),
         )
       )
         continue;
-      const linked = records.some((r) => matchesLocation(r, target))
+      const linked = records.some(
+        (r) =>
+          matchesLocation(r, target) ||
+          (row(r.location) && matchesLocation(r.location, target)),
+      )
         ? inspectPage(data, target, d, undefined, undefined, doc, text)
         : readText(text.lines, d, food, isMenu);
       if (!linked) continue;
       if (linked === "closed") return "closed";
       if (isMenu && !linked.priceConflict) {
         const amount = linkedPrice(records, target, d);
-        if (amount) linked.menu = amount;
+        if (amount) Object.assign(linked, amount);
       }
       facts = mergeFacts(facts, linked);
       if (facts === "closed") return facts;
     }
     return facts;
   }
-  return async (website: unknown, target: Target, d: Day) => {
+  return async (
+    website: unknown,
+    target: Target,
+    d: Day,
+    source?: (host: string) => void,
+  ) => {
     if (!key || !scrapes) return;
     const direct = siteUrl(website);
     if (direct) {
       const facts = await scrape(direct, target, d, false);
-      if (facts === "closed" || (facts && Object.keys(facts).length))
+      if (facts === "closed" || (facts && Object.keys(facts).length)) {
+        source?.(new URL(direct).hostname);
         return facts;
+      }
     }
     const query = searchInput(target);
     if (!query || !searches || !scrapes || !(await reserve(2, 1))) return;
@@ -696,8 +922,10 @@ export function siteReader(
         continue;
       seen.add(url);
       const facts = await scrape(url, target, d, true);
-      if (facts === "closed" || (facts && Object.keys(facts).length))
+      if (facts === "closed" || (facts && Object.keys(facts).length)) {
+        source?.(new URL(url).hostname);
         return facts;
+      }
       if (!scrapes || !balance) break;
     }
   };

@@ -22,7 +22,6 @@
 .reveal .intro,
 .reveal .cover,
 .reveal .schedule,
-.reveal .meet,
 .reveal .private,
 .reveal .btn,
 .reveal #reset {
@@ -134,14 +133,6 @@
   margin-top: 4px;
   font: 700 17px/1.1 var(--display);
   color: var(--ink);
-}
-.reveal .meet {
-  width: 100%;
-  border-top: 2px dashed #10134426;
-  font-size: 15px;
-  background: #effdf8;
-  justify-content: space-between;
-  padding: 0 16px;
 }
 .reveal .twins {
   gap: 12px;
@@ -401,9 +392,6 @@
   .reveal .schedule b {
     font-size: 15px;
   }
-  .reveal .meet {
-    font-size: 14px;
-  }
   .reveal .btn {
     font-size: 14px;
     gap: 4px;
@@ -529,16 +517,6 @@
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
-}
-.reveal .meet {
-  min-height: 48px;
-  justify-content: center;
-  font-weight: 700;
-  padding: 0 6px;
-}
-.reveal .meet svg {
-  width: 18px;
-  height: 18px;
 }
 .reveal .tools > :last-child {
   flex: 1.42;
@@ -814,6 +792,9 @@
 }
 .reveal[data-list="true"] #sheet {
   max-height: calc(100dvh - 116px);
+  border: var(--edge);
+  border-radius: 26px;
+  box-shadow: var(--lift);
   top: 100px;
   bottom: auto;
   left: 50%;
@@ -823,4 +804,29 @@
 }
 .reveal[data-list="true"] #handle {
   display: none;
+}
+.reveal .schedule {
+  flex-wrap: wrap;
+}
+.reveal .schedule span,
+.reveal .cover strong {
+  overflow-wrap: anywhere;
+}
+.reveal .extra-cost {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px dashed #cdd1e8;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.reveal .extra-cost b {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.reveal .content .ticket {
+  margin-bottom: 12px;
+}
+.reveal .content .prepare {
+  margin: 0 0 16px;
 }

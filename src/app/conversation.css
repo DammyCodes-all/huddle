@@ -31,7 +31,6 @@
   .sun {
     width: 100%;
     position: relative;
-    animation: sol-drift 5.6s ease-in-out infinite;
   }
   .sun svg {
     display: block;
@@ -753,18 +752,6 @@
   34%,
   52% {
     transform: scaleY(0.15);
-  }
-}
-@keyframes sol-drift {
-  0%,
-  100% {
-    transform: none;
-  }
-  42% {
-    transform: translateY(-3%) rotate(3deg);
-  }
-  77% {
-    transform: translateY(1%) rotate(-1deg);
   }
 }
 @keyframes sol-blink {

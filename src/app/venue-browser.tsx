@@ -1,10 +1,11 @@
-import { galleryProfile } from "../venue-copy";
+import { VenueImage } from "./venue-image";
+import { venueMedia } from "../venue-copy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { VenueMap, type Pin } from "./venue-map";
 import "./venue-browser.css";
 
-export type Venue = Pin & { url: string; meta: string };
+export type Venue = Pin & { url: string; meta: string; price?: string };
 type Props = {
   title: string;
   bell?: ReactNode;
@@ -27,40 +28,20 @@ type Props = {
   empty?: ReactNode;
 };
 
-function hasPhoto(venue: Pin) {
-  return galleryProfile(venue)?.name === "Nike Art Gallery";
-}
 export function Thumbnail({ venue }: { venue: Pin }) {
-  const [failed, setFailed] = useState(false);
-  const photo = hasPhoto(venue) && !failed;
-  return (
-    <img
-      draggable={false}
-      className={photo ? "thumbnail" : "thumbnail illustration"}
-      alt=""
-      src={photo ? "/brand/nike-gallery.jpg" : "/brand/sol-exploring.svg"}
-      onError={() => setFailed(true)}
-    />
-  );
+  return <VenueImage className="thumbnail" venue={venue} />;
 }
 export function PhotoCredit({ venue }: { venue: Pin }) {
-  return hasPhoto(venue) ? (
+  const photo = venueMedia(venue);
+  return photo ? (
     <p>
-      Photo by{" "}
-      <a
-        href="https://commons.wikimedia.org/wiki/File:Lagos_Lekki_Nike_Art_Gallery_Aug_2026_IMG_6951b.jpg"
-        target="_blank"
-        rel="noreferrer"
-      >
-        FrankvEck · Wikimedia Commons
+      {photo.kind === "example" ? "Illustrative activity photo. " : ""}Photo by{" "}
+      <a href={photo.source} target="_blank" rel="noreferrer">
+        {photo.credit}
       </a>{" "}
       ·{" "}
-      <a
-        href="https://creativecommons.org/licenses/by-sa/4.0/"
-        target="_blank"
-        rel="noreferrer"
-      >
-        CC BY-SA 4.0
+      <a href={photo.license} target="_blank" rel="noreferrer">
+        {photo.terms}
       </a>{" "}
       · Cropped to fit.
     </p>
@@ -228,11 +209,7 @@ export function VenueBrowser({
       {showList && (
         <section id="list" aria-label="Venue list">
           <div id="status" role="status">
-            {failed
-              ? "The map is unavailable. All places are listed here."
-              : venues.length && !mapped
-                ? "Some places have no map position. Showing all places in the list."
-                : null}
+            {failed && "Map unavailable. Choose a place below."}
           </div>
           <div id="choices" aria-busy={!!loading}>
             {loading &&
@@ -251,8 +228,9 @@ export function VenueBrowser({
               >
                 <Thumbnail venue={v} />
                 <div>
-                  {v.name}
+                  <strong>{v.name}</strong>
                   <span>{v.meta}</span>
+                  {v.price && <span className="venue-price">{v.price}</span>}
                 </div>
               </button>
             ))}
@@ -325,6 +303,7 @@ export function VenueBrowser({
                   {match ? (
                     <img
                       id="number"
+                      className="sol-wave"
                       alt=""
                       src={best ? "/brand/sol-wink.svg" : "/brand/sol.png"}
                     />
@@ -363,7 +342,12 @@ export function VenueBrowser({
                 </div>
                 <div className="title" aria-live="polite">
                   <h2>{venue.name}</h2>
-                  <div id="meta">{venue.meta}</div>
+                  <div id="meta">
+                    {venue.meta}
+                    {venue.price && (
+                      <span className="venue-price">{venue.price}</span>
+                    )}
+                  </div>
                 </div>
                 <div id="subtitle">{description}</div>
               </div>

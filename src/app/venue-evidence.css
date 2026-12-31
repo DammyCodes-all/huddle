@@ -1,0 +1,29 @@
+.fact-sources {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.fact-sources summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 10px;
+}
+.event-times {
+  display: grid;
+  gap: 6px;
+  max-height: 12rem;
+  overflow: auto;
+}
+.event-times > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(72, 75, 183, 0.08);
+  font-variant-numeric: tabular-nums;
+}
+.event-times strong {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+}

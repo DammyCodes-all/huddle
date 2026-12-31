@@ -232,9 +232,18 @@ test("five currencies and zones through live-shaped discovery, site checks, rout
         );
       const options = await search();
       assert.deepEqual(options[0]?.facts, {
+        site: "example.org",
+        checked: Date.now(),
         siteHours: true,
         wheelchair: true,
         admissionMinor: 20 * unit,
+        evidence: ["siteHours", "wheelchair", "admissionMinor"].map((key) => ({
+          key,
+          source:
+            key === "siteHours" ? "example.org" : "OpenStreetMap + example.org",
+          checked: Date.now(),
+          day: d.day,
+        })),
       });
       assert.equal(options[0]?.costIncomplete, false);
       trip.budgetMinor--;
@@ -602,12 +611,12 @@ test("last admission applies after travel and extra charges block a firm cap", a
     );
   }
   const [good, late, extra] = await Promise.all([
-    run("Last entry: 09:15"),
-    run("Last entry: 09:14"),
+    run("Last entry: 09:10"),
+    run("Last entry: 09:09"),
     run("Mandatory booking fee: ₦200"),
   ]);
-  assert.equal(good[0]?.start, 555);
-  assert.equal(good[0]?.facts?.lastEntry, 555);
+  assert.equal(good[0]?.start, 550);
+  assert.equal(good[0]?.facts?.lastEntry, 550);
   assert.deepEqual(late, []);
   assert.deepEqual(extra, []);
 });
@@ -770,4 +779,179 @@ test("dated, conditional and conflicting meals cannot bypass price checks", () =
     assert.ok(result && result !== "closed");
     assert.notEqual(result.mealTotal, true, condition);
   }
+});
+
+test("only dated screenings at the matched cinema with a known end become time choices", () => {
+  const cinema = { ...target, activity: "cinema" as const };
+  const location = { name: target.name, geo: venue.geo };
+  const event = {
+    "@type": "ScreeningEvent",
+    name: "Morning Light",
+    location,
+    startDate: d.day + "T18:00",
+    endDate: d.day + "T20:05",
+  };
+  const data = inspectPage(
+    page({
+      ...location,
+      "@type": "MovieTheater",
+      event: [
+        event,
+        { ...event, endDate: undefined },
+        { ...event, location: { ...location, name: "Other branch" } },
+        { ...event, startDate: "2027-01-02T17:00" },
+        { ...event, eventStatus: "https://schema.org/EventCancelled" },
+      ],
+    }),
+    cinema,
+    d,
+  );
+  assert.ok(data && data !== "closed");
+  assert.deepEqual(data.sessions, [
+    { title: "Morning Light", start: 1080, duration: 125 },
+  ]);
+});
+
+test("screenings use the destination day across UTC midnight", () => {
+  const location = { name: target.name, geo: venue.geo };
+  const read = (zone: string, startDate: string, endDate: string) =>
+    inspectPage(
+      page({
+        ...location,
+        "@type": "MovieTheater",
+        event: [
+          {
+            "@type": "ScreeningEvent",
+            name: "Light",
+            location,
+            startDate,
+            endDate,
+          },
+        ],
+      }),
+      { ...target, activity: "cinema" },
+      { ...d, zone },
+    );
+  assert.deepEqual(
+    read("America/New_York", "2027-01-03T23:30Z", "2027-01-04T01:30Z"),
+    { sessions: [{ title: "Light", start: 1110, duration: 120 }] },
+  );
+  assert.deepEqual(
+    read("Asia/Tokyo", "2027-01-02T23:00Z", "2027-01-03T01:00Z"),
+    { sessions: [{ title: "Light", start: 480, duration: 120 }] },
+  );
+  assert.deepEqual(
+    read("Africa/Lagos", "2027-01-03T22:30Z", "2027-01-03T23:30Z"),
+    {},
+  );
+});
+
+import { parseProposal } from "../src/server/proposal.ts";
+import { venueContext } from "../src/venue-context.ts";
+test("one hotel answers lunch, swimming, live music and unfamiliar workshop requests independently", () => {
+  const location = { name: "Harbour Hotel", geo: venue.geo };
+  const offer = (name: string, price: number) => ({
+    name,
+    price,
+    priceCurrency: "NGN",
+    validThrough: d.day,
+  });
+  const event = {
+    location,
+    startDate: d.day + "T18:00",
+    endDate: d.day + "T20:00",
+    doorTime: d.day + "T17:30",
+    typicalAgeRange: "16-",
+    offers: offer("Standard", 5000),
+  };
+  const hotel = {
+    ...location,
+    "@type": "Hotel",
+    offers: [offer("Room", 65000), offer("Pool day pass", 2500)],
+    hasMenu: {
+      hasMenuItem: {
+        "@type": "MenuItem",
+        name: "Rice",
+        offers: offer("Lunch", 1500),
+      },
+    },
+    event: [
+      { ...event, "@type": "MusicEvent", name: "City Nights" },
+      { ...event, "@type": "EducationEvent", name: "Raku workshop" },
+      {
+        ...event,
+        "@type": "MusicEvent",
+        name: "Sold out",
+        offers: { availability: "https://schema.org/SoldOut" },
+      },
+    ],
+  };
+  const read = (label: string) => {
+    const idea = parseProposal(label + " at Harbour Hotel")!;
+    assert.ok(idea.accepts(location.name));
+    assert.equal(idea.accepts("Harbour Hotel Annex"), false);
+    const result = inspectPage(
+      page(hotel),
+      {
+        ...target,
+        name: location.name,
+        activity: idea.category!,
+        eventName: idea.eventName,
+      },
+      d,
+    );
+    assert.ok(result && result !== "closed");
+    assert.doesNotMatch(JSON.stringify(result), /6500000/);
+    return result;
+  };
+  assert.deepEqual(read("Lunch"), { menu: 150000 });
+  assert.deepEqual(read("Swimming"), { dayPass: 250000 });
+  const concert = read("Concert");
+  assert.deepEqual(concert.sessions, [
+    {
+      title: "City Nights",
+      start: 1080,
+      duration: 120,
+      doors: 1050,
+      minimumAge: 16,
+      ticketMinor: 500000,
+    },
+  ]);
+  assert.equal(read("Raku workshop").sessions?.[0]?.title, "Raku workshop");
+  assert.equal(read("Pottery workshop").sessions, undefined);
+  const context = venueContext(
+    { activity: "concert", facts: { sessions: concert.sessions } },
+    String,
+  );
+  assert.equal(context.main?.confidence, "listed");
+  assert.match(context.check, /5:30 PM.*16\+/);
+});
+
+test("standalone events require an exact branch and day and reject expired prices", () => {
+  const concert = { ...target, activity: "concert" as const };
+  const location = { name: target.name, geo: venue.geo };
+  const event = {
+    "@type": "MusicEvent",
+    location,
+    name: "Set",
+    startDate: d.day + "T19:00",
+    endDate: d.day + "T21:00",
+    offers: {
+      price: 4500,
+      priceCurrency: "NGN",
+      priceValidUntil: "2027-01-02",
+    },
+  };
+  assert.deepEqual(inspectPage(page(event), concert, d), {
+    sessions: [{ title: "Set", start: 1140, duration: 120 }],
+  });
+  assert.equal(
+    inspectPage(page(event), concert, { ...d, day: "2027-01-04" }),
+    undefined,
+  );
+  assert.equal(inspectPage(page(event), { ...concert, lat: 0 }, d), undefined);
+  assert.equal(
+    inspectPage(page(event), concert, d, "https://example.org"),
+    undefined,
+  );
 });

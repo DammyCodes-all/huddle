@@ -75,6 +75,10 @@ export type PlanDiagnostic = {
   rejected?: number;
   candidates?: number;
   routes?: number;
+  elapsedMs?: number;
+  eligible?: number;
+  tentative?: number;
+  providerCalls?: number;
   options?: number;
   research?: DiagnosticResearch;
 };

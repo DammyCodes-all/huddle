@@ -28,12 +28,17 @@ export const run = internalAction({
     let options: Suggestion[] = [];
     const costs: Cost[][] = [];
     const diagnostic: PlanDiagnostic = {};
+    const began = Date.now();
+    let providerCalls = 0;
     try {
       options = await discover(
         input,
         process.env,
         () => ctx.runQuery(internal.planning.current, args),
-        fetch,
+        (url, init) => {
+          providerCalls++;
+          return fetch(url, init);
+        },
         costs,
         diagnostic,
         "includeVenues",
@@ -46,7 +51,14 @@ export const run = internalAction({
       delete diagnostic.provider;
       console.error("Plan search worker failed", args.id);
     }
-    const finalDiagnostic = finishDiagnostic(diagnostic, options.length);
+    diagnostic.elapsedMs = Date.now() - began;
+    diagnostic.providerCalls = providerCalls;
+    diagnostic.tentative = options.filter((o) => !!o.venueOnly).length;
+    diagnostic.eligible = options.length - diagnostic.tentative;
+    const finalDiagnostic = finishDiagnostic(
+      diagnostic,
+      Math.min(3, options.length),
+    );
     if (!options.length)
       console.warn(
         "Plan search gap",
@@ -64,7 +76,8 @@ export const run = internalAction({
     );
     await ctx.scheduler.runAt(boundary, internal.planning.release, {
       ...args,
-      options,
+      options: options.slice(0, 3),
+      ...(options.length > 3 ? { more: options.slice(3) } : {}),
       diagnostic: finalDiagnostic,
       ...(options.length ? { costs } : {}),
     });

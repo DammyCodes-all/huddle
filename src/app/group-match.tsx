@@ -1,3 +1,5 @@
+import { FactSources } from "./venue-evidence";
+import { venueContext, priceDifference } from "../venue-context";
 import { Progress } from "./progress";
 import { Plan, CostLabel, Receipt } from "./plan";
 import { useDecision, type Controls } from "./decision";
@@ -6,7 +8,7 @@ import { useState, useEffect, useRef } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Destination } from "./conversation";
-import { clock, clockRange } from "../time";
+import { datedTime, clockRange } from "../time";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { SolPose } from "./sol-pose";
 import "./group-match.css";
@@ -48,7 +50,9 @@ function VisitDetails({
   date,
   number,
   hoursUnverified,
+  slot,
 }: {
+  slot?: number;
   hoursUnverified?: boolean;
   visit: NonNullable<Result["options"][number]["onward"]>[number];
   dest: Destination;
@@ -57,9 +61,7 @@ function VisitDetails({
 }) {
   const f = visit.facts;
   const price = (minor: number) => money(dest, minor);
-  const admission = f?.admissionMinor;
-  const meal = f?.setMealMinor;
-  const mainPrice = admission ?? (f?.mealTotal ? meal : undefined);
+  const context = venueContext({ ...visit, hoursUnverified, slot }, price);
   const access = [
     f?.wheelchair === true
       ? "Wheelchair access listed. Verify the route."
@@ -93,50 +95,38 @@ function VisitDetails({
           <dt>{hoursUnverified ? "Proposed time" : "Visit time"}</dt>
           <dd>{clockRange(visit.start, visit.start + visit.duration)}</dd>
         </div>
-        <div>
-          <dt>
-            {admission !== undefined
-              ? "Entry per person"
-              : f?.mealTotal
-                ? "Set meal"
-                : "Venue cost"}
-          </dt>
-          <dd>
-            {mainPrice === undefined
-              ? "Unknown"
-              : mainPrice === 0
-                ? "Free"
-                : price(mainPrice)}
-          </dd>
-        </div>
+        {context.costs.map((cost) => (
+          <div key={cost.label}>
+            <dt>
+              {cost.label}
+              {cost.unit && cost.value !== "Free" ? " / " + cost.unit : ""}
+            </dt>
+            <dd>{cost.value}</dd>
+          </div>
+        ))}
       </dl>
       <div className="notes">
-        <h4>Before you go</h4>
+        {context.checks.length > 0 && <h4>Before you go</h4>}
+        {context.checks.length > 0 && (
+          <ul>
+            {context.checks.map((check) => (
+              <li key={check}>{check}</li>
+            ))}
+          </ul>
+        )}
         <p>
-          {hoursUnverified
-            ? "Opening hours unknown. "
-            : f?.siteHours
-              ? "Venue hours checked. "
-              : ""}
-          Times are local. Confirm special hours before leaving.
-          {f?.lastEntry !== undefined &&
-            " Last entry is at " + clock(f.lastEntry) + "."}
+          {f?.siteHours
+            ? "Venue website hours checked. "
+            : hoursUnverified
+              ? ""
+              : "Listed hours. "}
+          Times are local.
         </p>
-        {meal !== undefined && (!f?.mealTotal || admission !== undefined) && (
+        <FactSources facts={f} zone={dest.zone} />
+        {!f?.evidence?.length && f?.checked !== undefined && (
           <p>
-            {f?.mealTotal ? "Set meal included" : "Listed set meal"} ·{" "}
-            {price(meal)}
-          </p>
-        )}
-        {f?.menuMinor !== undefined && !f.mealTotal && (
-          <p>Sample menu item · {price(f.menuMinor)}. Meal total unknown.</p>
-        )}
-        {f?.extraCharge && (
-          <p>
-            Check additional charges
-            {f.chargeMinor !== undefined &&
-              " including " + price(f.chargeMinor)}
-            .
+            OpenStreetMap{f.site ? " and " + f.site : ""} · Checked{" "}
+            {datedTime(f.checked, dest.zone)}
           </p>
         )}
         <h4>Accessibility</h4>
@@ -216,7 +206,7 @@ export function GroupMatch({
   controls,
   title,
   dest,
-  result,
+  result: initial,
   back,
   review,
   retry,
@@ -225,6 +215,21 @@ export function GroupMatch({
   progress,
   error,
 }: Props) {
+  const [expanded, expand] = useState(false);
+  const pool =
+    expanded && initial.more
+      ? { ...initial, options: [...initial.options, ...initial.more] }
+      : initial;
+  const [slots, setSlots] = useState<Record<string, number>>({});
+  const result = {
+    ...pool,
+    options: pool.options.map((o) => {
+      const session = o.facts?.sessions?.[slots[o.url] ?? 0];
+      return session
+        ? { ...o, start: session.start, duration: session.duration }
+        : o;
+    }),
+  };
   const [stop, setStop] = useState(0);
   const [localIndex, setLocalIndex] = useState(
     controls?.decision?.current.choices[0] ?? 0,
@@ -248,6 +253,7 @@ export function GroupMatch({
     blocked,
     now,
     back,
+    option ? slots[option.url] : undefined,
   );
   const view = presentation ?? live;
   const retryAt = result.expires - 13 * 60_000;
@@ -286,34 +292,33 @@ export function GroupMatch({
       live.reset();
       selectPlan(i);
     };
-    const experience = describeVenue(visit);
-    const timing =
-      visit.start === 720
-        ? "Noon"
-        : visit.start < 720
-          ? "A morning visit"
-          : visit.start < 1080
-            ? "An afternoon visit"
-            : "An evening visit";
-    const paid = visit.facts?.mealTotal
-      ? visit.facts.setMealMinor
-      : visit.facts?.admissionMinor;
+    const experience =
+      visit.about || galleryProfile(visit) ? describeVenue(visit) : undefined;
+    const context = venueContext(
+      {
+        ...visit,
+        slot: slots[visit.url],
+        hoursUnverified: option.hoursUnverified,
+      },
+      (n) => money(dest, n),
+    );
     const warning =
-      (option.hoursUnverified
-        ? "Suggested time only. Check opening hours with the venue. "
-        : "") +
-      (option.venueOnly === "idea"
-        ? "We can’t verify every requirement, so this place is for exploring only. Travel hasn’t been checked."
-        : "Check your journey both ways and the total cost before voting.");
-    const why = option.venueOnly
-      ? warning
-      : option.comparison === "tradeoff"
-        ? "This shortens the longest round trip, though the average trip is longer."
-        : option.comparison === "shorter"
-          ? "This shortens the longest round trip without increasing average travel time."
+      option.venueOnly === "idea"
+        ? "For exploration only. Requirements and travel are unverified."
+        : option.venueOnly
+          ? "Check travel and total cost before voting."
           : option.costIncomplete
-            ? "The schedule leaves time to get there and back."
-            : "The visit fits the listed hours, and the cost check includes travel both ways.";
+            ? "Total cost unconfirmed."
+            : undefined;
+    const comparison = controls?.decision
+      ? undefined
+      : !itinerary && index > 0
+        ? priceDifference(shown[0]!, visit, (n) => money(dest, n))
+        : option.comparison === "tradeoff"
+          ? "The longest trip is shorter, but average travel increases."
+          : option.comparison === "shorter"
+            ? "The longest trip is shorter without increasing average travel."
+            : undefined;
     return (
       <>
         <VenueBrowser
@@ -339,50 +344,116 @@ export function GroupMatch({
           }
           match
           venueOnly={!!option.venueOnly}
-          best={index === 0 && !option.venueOnly}
+          best={!controls?.decision && index === 0 && !option.venueOnly}
           label={option.venueOnly ? "Place to consider" : view.label}
-          venues={shown.map((v, i) => ({
-            ...v,
-            meta:
-              (itinerary
-                ? "Stop " + (i + 1)
-                : (galleryProfile(v)?.area ?? dest.city)) +
-              " · " +
-              (option.hoursUnverified ? "Proposed " : "") +
-              time(v),
-          }))}
+          venues={shown.map((v, i) => {
+            const price = venueContext({ ...v, slot: slots[v.url] }, (n) =>
+              money(dest, n),
+            ).summary[0];
+            const different = shown.some(
+              (other) => other.activity !== v.activity,
+            );
+            const coverage = different
+              ? v.activity === "beach"
+                ? "Beach"
+                : v.activity === "restaurant"
+                  ? "Dining"
+                  : undefined
+              : undefined;
+            const proposed = itinerary
+              ? option.hoursUnverified
+              : result.options[i]?.hoursUnverified;
+            const area = itinerary
+              ? "Stop " + (i + 1)
+              : (galleryProfile(v)?.area ?? dest.city);
+            return {
+              ...v,
+              price,
+              meta: [
+                coverage,
+                area === dest.city && coverage ? undefined : area,
+                (proposed ? "Proposed " : "") + time(v),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            };
+          })}
           index={selected}
           select={itinerary ? setStop : choosePlan}
           info={() => sources.current?.showModal()}
           status={error || (progress ? <Progress>{progress}</Progress> : null)}
           description={
-            option.venueOnly ? (
-              <>
-                {view.message} {warning}
-              </>
-            ) : (
-              (view.message ?? (
+            <>
+              {visit.facts?.sessions && (
                 <>
-                  {experience}{" "}
-                  {itinerary
-                    ? "This stop fits the group’s day."
-                    : timing + " fits everyone’s schedule."}
-                  {paid !== undefined && paid > 0 && (
-                    <small className="cost-note">
-                      {money(dest, paid)}{" "}
-                      {visit.facts?.mealTotal ? "set meal" : "entry"}
-                    </small>
-                  )}
-                  {option.costIncomplete && (
-                    <small className="cost-note">Some costs are unknown</small>
-                  )}
+                  <strong>
+                    {visit.facts.sessions[slots[visit.url] ?? 0]?.title} ·{" "}
+                    {visit.duration} min
+                  </strong>{" "}
+                  {visit.facts.sessions.length > 1 &&
+                    !controls?.decision &&
+                    controls?.host &&
+                    !itinerary && (
+                      <label className="slot-picker">
+                        <select
+                          aria-label={
+                            visit.activity === "cinema"
+                              ? "Screening"
+                              : "Event time"
+                          }
+                          value={slots[visit.url] ?? 0}
+                          onChange={(e) =>
+                            setSlots({
+                              ...slots,
+                              [visit.url]: Number(e.target.value),
+                            })
+                          }
+                        >
+                          {visit.facts.sessions.map((slot, i) => (
+                            <option key={i} value={i}>
+                              {clockRange(
+                                slot.start,
+                                slot.start + slot.duration,
+                              )}{" "}
+                              · {slot.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                 </>
-              ))
-            )
+              )}
+              {view.message ?? comparison ?? experience}
+              {context.alerts.length > 0 && (
+                <small className="cost-note">{context.alerts.join(" ")}</small>
+              )}
+              {warning && <small className="plan-limit">{warning}</small>}
+              {initial.more?.length && !expanded ? (
+                <button className="pool-more" onClick={() => expand(true)}>
+                  Show {initial.more.length} more{" "}
+                  {initial.more.length === 1 ? "place" : "places"}
+                </button>
+              ) : null}
+            </>
           }
           actions={
             <>
-              {view.actions}
+              {option.venueOnly === "idea"
+                ? review && (
+                    <button className="secondary" onClick={review}>
+                      Edit my reply
+                    </button>
+                  )
+                : view.actions}
+              {shown.length === 1 &&
+                !itinerary &&
+                !controls?.decision &&
+                retry &&
+                now >= retryAt && (
+                  <button onClick={retry} disabled={blocked}>
+                    Search again
+                  </button>
+                )}
               <Directions venue={visit} />
             </>
           }
@@ -411,17 +482,13 @@ export function GroupMatch({
                 visit={visit}
                 date={date}
                 city={dest.city}
-                price={paid}
-                format={(n) => money(dest, n)}
+                context={context}
+
                 notice={
-                  option.venueOnly
-                    ? warning
-                    : (view.message ??
-                      (visit.activity === "gallery" &&
-                      !itinerary &&
-                      !option.comparison
-                        ? undefined
-                        : why))
+                  <>
+                    {view.message ?? comparison}
+                    {warning && <small className="plan-limit">{warning}</small>}
+                  </>
                 }
                 step={(d) => {
                   const i = (selected + d + shown.length) % shown.length;
@@ -466,6 +533,7 @@ export function GroupMatch({
             )}
             {visits.map((visit, i) => (
               <VisitDetails
+                slot={slots[visit.url]}
                 key={visit.url}
                 visit={visit}
                 dest={dest}

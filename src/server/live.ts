@@ -4,6 +4,9 @@ import { location, point, type Location, type Point } from "./location.ts";
 const agent =
   "HuddleDevelopment/0.1 (https://github.com/DammyCodes-all/huddle)";
 const category = {
+  swim: "sport.swimming_pool",
+  concert: "entertainment.culture.theatre",
+  event: "entertainment.culture",
   beach: "beach",
   bowling: "entertainment.bowling_alley",
   arcade: "entertainment.amusement_arcade",
@@ -28,6 +31,7 @@ export type Place = Point & {
   source: string;
   provider: "Geoapify" | "Wikipedia";
   checked: number;
+  hotel?: boolean;
 };
 type Failure = {
   status: "quota" | "unavailable" | "configuration" | "invalid" | "empty";
@@ -217,6 +221,7 @@ export async function places(
   request: typeof fetch = fetch,
   radius: 2000 | 5000 | 10000 | 25000 = 5000,
   offset: 0 | 10 = 0,
+  named = false,
 ): Promise<Result<Place[]>> {
   const found: Place[] = [];
   const checked = Date.now();
@@ -260,9 +265,19 @@ export async function places(
     }
   } else {
     if (!key) return { status: "configuration" };
+    const categories = [category[activity]];
+    if (named && ["swim", "concert", "event", "restaurant"].includes(activity))
+      categories.push("accommodation.hotel");
+    if (activity === "event")
+      categories.push(
+        "entertainment.museum",
+        "leisure.park",
+        "sport.sports_centre",
+        "catering.cafe",
+      );
     const url = new URL("https://api.geoapify.com/v2/places");
     url.search = new URLSearchParams({
-      categories: category[activity],
+      categories: categories.join(","),
       filter: "circle:" + center.lon + "," + center.lat + "," + radius,
       bias: "proximity:" + center.lon + "," + center.lat,
       limit: "10",
@@ -283,7 +298,7 @@ export async function places(
         !hit ||
         hit.country_code.toUpperCase() !== center.country ||
         !nearby(center, hit, radius) ||
-        !hit.categories.includes(category[activity])
+        !categories.some((c) => hit.categories.includes(c))
       )
         continue;
       found.push({
@@ -291,6 +306,9 @@ export async function places(
         lon: hit.lon,
         name: hit.name,
         provider: "Geoapify",
+        ...(hit.categories.includes("accommodation.hotel")
+          ? { hotel: true }
+          : {}),
         source:
           "https://www.geoapify.com/places-api/#" +
           encodeURIComponent(hit.place_id),

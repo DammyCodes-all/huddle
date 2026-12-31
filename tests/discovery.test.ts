@@ -145,6 +145,17 @@ test("three stops require four legs, opening hours, availability through return 
   assert.deepEqual(rank(p), []);
 });
 
+test("short visits are flexible unless a published session sets the time", () => {
+  const { rank, plan, venue } = fixture();
+  const p = plan("a");
+  p.stops = [{ venue: "stop", start: 750, duration: 40 }];
+  assert.equal(rank(p).length, 1);
+  venue.session = { start: 750, duration: 40 };
+  assert.equal(rank(p).length, 1);
+  venue.session.duration = 45;
+  assert.deepEqual(rank(p), []);
+});
+
 test("last entry is a latest start, not a shortened closing time", () => {
   const { rank, plan, venue } = fixture();
   const p = plan("a");

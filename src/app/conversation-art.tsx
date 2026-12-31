@@ -3,7 +3,7 @@ export function ConversationSol({ state }: { state: string }) {
   return (
     <div className="stage" aria-label="Sol" role="img">
       <div className="signal" data-state={state}>
-        <div className="sun">
+        <div className="sun sol-wave">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 200 200"

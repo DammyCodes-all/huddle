@@ -76,7 +76,13 @@ async function unchanged(ctx: MutationCtx, d: Decision) {
   );
 }
 export const start = mutation({
-  args: { ...access, expires: v.number(), minutes: v.number() },
+  args: {
+    ...access,
+    expires: v.number(),
+    minutes: v.number(),
+    selected: v.optional(v.string()),
+    slot: v.optional(v.number()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const { room, member } = await verify(ctx, args);
@@ -98,17 +104,109 @@ export const start = mutation({
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .unique();
     const reveal = snapshot?.reveal;
+    const input = await participants(ctx, roomId, round);
     if (
+      !snapshot ||
       !reveal?.options.length ||
       reveal.options.some((o) => o.venueOnly === "idea") ||
       reveal.expires !== expires ||
       run?.state !== "done" ||
       run.round !== round ||
       run.started + 900000 !== expires ||
-      (await participants(ctx, roomId, round))?.revision !== run.revision
+      !input ||
+      input.revision !== run.revision
     )
       stale();
+    // Selection is a public listing identity, never client-supplied evidence.
+    // Freeze the slate and matching private rows in the same transaction.
     const ids = await roster(ctx, roomId);
+    const pool = [...reveal.options, ...(reveal.more ?? [])];
+    const chosen =
+      args.selected === undefined
+        ? 0
+        : pool.findIndex((o) => o.url === args.selected);
+    if (
+      chosen < 0 ||
+      (args.selected !== undefined && pool.some((o) => o.onward?.length))
+    )
+      stale();
+    const order = [
+      chosen,
+      ...pool.map((_, i) => i).filter((i) => i !== chosen),
+    ].slice(0, 3);
+    const options = order.map((i) => pool[i]!);
+    if (options.some((o) => o.venueOnly === "idea")) stale();
+    if (
+      args.slot !== undefined &&
+      (!args.selected ||
+        !Number.isSafeInteger(args.slot) ||
+        !options[0]?.facts?.sessions?.[args.slot])
+    )
+      stale();
+    for (const [i, option] of options.entries()) {
+      const sessions = option.facts?.sessions;
+      if (!sessions) continue;
+      const slot = sessions[i === 0 ? (args.slot ?? 0) : 0];
+      if (!slot) stale();
+      options[i] = {
+        ...option,
+        start: slot.start,
+        duration: slot.duration,
+        facts: { ...option.facts, sessions: [slot] },
+      };
+    }
+    if (
+      options.some((o) => o.venueOnly) &&
+      input.answers.some(
+        (a) =>
+          typeof a.trip?.budgetMinor === "number" ||
+          Object.values(a.details ?? {}).some((d) => d?.firm),
+      )
+    )
+      stale();
+    if (
+      options.some((o) =>
+        [o, ...(o.onward ?? [])].some(
+          (v) =>
+            v.facts?.checked !== undefined &&
+            (v.facts.checked > Date.now() ||
+              v.facts.checked + 900000 <= Date.now()),
+        ),
+      )
+    )
+      stale();
+    if (run.costs) {
+      const costs = order.map((i) => run.costs![i]!);
+      if (
+        costs.some(
+          (row) =>
+            !row || row.length !== (room.respondents?.length ?? ids.length),
+        )
+      )
+        stale();
+      for (const row of costs)
+        for (const [i, c] of row.entries()) {
+          const cap = input.answers[i]?.trip?.budgetMinor;
+          if (
+            typeof cap === "number" &&
+            (c.estimated ||
+              !Number.isSafeInteger(c.travelMinor) ||
+              !Number.isSafeInteger(c.admissionMinor) ||
+              c.travelMinor === null ||
+              c.admissionMinor === null ||
+              c.travelMinor < 0 ||
+              c.admissionMinor < 0 ||
+              c.travelMinor + c.admissionMinor > cap)
+          )
+            stale();
+        }
+      await ctx.db.patch(run._id, { costs });
+    } else if (
+      reveal.more ||
+      input.answers.some((a) => typeof a.trip?.budgetMinor === "number")
+    )
+      stale();
+    await ctx.db.patch(snapshot._id, { reveal: { options, expires } });
     const respondents = room.respondents ?? ids;
     if (respondents.some((id) => !ids.includes(id))) stale();
     await ctx.db.patch(roomId, { phase: "planning", respondents });
@@ -116,12 +214,12 @@ export const start = mutation({
       roomId,
       round,
       roster: ids,
-      options: reveal.options,
+      options,
       expires,
       duration: minutes * 60000,
       current: { stage: "review", choices: [0], version: 1, closes: expires },
       submitted: [],
-      counts: reveal.options.map(() => 0),
+      counts: options.map(() => 0),
     });
     await ctx.scheduler.runAt(expires, internal.decisions.advance, {
       id,

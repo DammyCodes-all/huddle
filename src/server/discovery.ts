@@ -17,7 +17,7 @@ const plan = z.strictObject({
   revision: id,
   stops: z
     .array(
-      z.strictObject({ venue: id, start: minute, duration: minute.min(60) }),
+      z.strictObject({ venue: id, start: minute, duration: minute.min(1) }),
     )
     .min(1)
     .max(3),
@@ -39,6 +39,9 @@ const venueEvidence = z.strictObject({
   day: z.iso.date(),
   hours: z.tuple([minute, minute]).nullable(),
   lastEntry: minute.optional(),
+  session: z
+    .strictObject({ start: minute, duration: minute.min(1) })
+    .optional(),
 });
 export type Venue = z.infer<typeof venueEvidence>;
 const group = z.strictObject({
@@ -89,6 +92,9 @@ function evaluate(
     const start = at(stop.start);
     const end = start + stop.duration;
     if (
+      (venue.session &&
+        (stop.start !== venue.session.start ||
+          stop.duration !== venue.session.duration)) ||
       start < at(venue.hours[0]) ||
       end > at(venue.hours[1]) ||
       (venue.lastEntry !== undefined && stop.start > venue.lastEntry)
@@ -167,6 +173,7 @@ export function shortlist(
   evidence: ReadonlyMap<string, Venue>,
   now: number,
   pool: readonly Plan[],
+  depth = 3,
 ) {
   const parsed = group.safeParse(room);
   if (
@@ -208,7 +215,7 @@ export function shortlist(
         a.missedTargets - b.missedTargets ||
         a.id.localeCompare(b.id),
     )
-    .slice(0, 3)
+    .slice(0, Math.min(depth, 10))
     .map(({ id, missing }) => ({ id, costIncomplete: missing }));
 }
 
