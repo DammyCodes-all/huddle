@@ -303,6 +303,7 @@ export function VenueBrowser({
                   {match ? (
                     <img
                       id="number"
+                      className="sol-wave"
                       alt=""
                       src={best ? "/brand/sol-wink.svg" : "/brand/sol.png"}
                     />
