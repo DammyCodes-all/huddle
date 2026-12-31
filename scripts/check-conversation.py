@@ -135,20 +135,22 @@ with sync_playwright() as pw:
         page.get_by_text("When are you free for the outing in Lagos",exact=False).wait_for()
         assert events==[] and page.locator('[data-state="thinking"]').count()==0
         assert page.get_by_role("textbox").is_enabled()
-        sun = page.locator(".chat .sun")
-        motion = sun.evaluate("el => getComputedStyle(el).animationName")
-        assert motion == ("sol-wave" if width == 390 else "none")
+        rays = page.locator(".chat .sol-rays")
+        motion = rays.evaluate("el => getComputedStyle(el).animationName")
+        assert motion == ("sol-rays" if width == 390 else "none")
         if width == 390:
-            assert sun.evaluate("""el => {
-                const wave = el.getAnimations()[0];
-                const duration = wave.effect.getTiming().duration;
-                wave.pause();
-                wave.currentTime = 0;
-                const left = el.getBoundingClientRect().x;
-                wave.currentTime = duration / 2;
-                const right = el.getBoundingClientRect().x;
-                wave.play();
-                return right > left && wave.effect.getTiming().iterations === Infinity;
+            assert rays.evaluate("""el => {
+                const loop = el.getAnimations()[0];
+                const face = el.ownerSVGElement.querySelector("#face");
+                const pose = () => JSON.stringify(face.getBoundingClientRect());
+                loop.pause();
+                loop.currentTime = 0;
+                const start = pose();
+                loop.currentTime = loop.effect.getTiming().duration / 4;
+                const turn = new DOMMatrix(getComputedStyle(el).transform);
+                loop.play();
+                return turn.b > 0.99 && pose() === start &&
+                    loop.effect.getTiming().iterations === Infinity;
             }""")
         if width==320:
             tap("All day")
