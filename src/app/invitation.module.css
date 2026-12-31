@@ -168,10 +168,13 @@
   background: none;
   border: none;
   font-size: 16px;
-  padding: 10px 18px;
+  padding: 0;
 }
 .screen .plain:hover {
-  background: var(--hover);
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .screen :focus-visible {
   outline: var(--focus);

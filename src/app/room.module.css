@@ -335,8 +335,16 @@
 .panel summary,
 .panel .text {
   margin: 10px auto -6px;
+  padding: 0;
   color: var(--brand);
   font-size: 15px;
+}
+.panel summary:hover,
+.panel .text:hover {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .panel summary:after {
   content: "＋";
@@ -507,8 +515,23 @@
 }
 .panel dd .text {
   margin: 0;
-  padding: 8px 14px;
+  padding: 0;
   min-height: 48px;
+}
+.panel dd .text:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.page .secondary {
+  padding: 0;
+}
+.page .secondary:hover:not(:disabled) {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .panel .detail {
   width: 100%;
