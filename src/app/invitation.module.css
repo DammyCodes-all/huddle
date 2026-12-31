@@ -162,6 +162,15 @@
   transform: translateY(3px);
   box-shadow: 0 1px var(--ink);
 }
+.subActions {
+  display: flex;
+  gap: 12px;
+}
+.screen .subActions > * {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
 .screen .plain {
   margin-top: 8px;
   color: var(--brand);

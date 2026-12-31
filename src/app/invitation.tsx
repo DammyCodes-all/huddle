@@ -114,6 +114,16 @@ export function Invitation({
               </div>
               <ShareActions
                 link={link}
+                linkOnly
+                rowClassName={s.subActions}
+                rowAction={
+                  <button onClick={enter}>
+                    Go to room
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M3 12h17m-7-7 7 7-7 7" />
+                    </svg>
+                  </button>
+                }
                 primary={s.primary}
                 fallback={s.manual}
               />
@@ -121,12 +131,14 @@ export function Invitation({
           ) : (
             <p role="status">{notice}</p>
           )}
-          <button className={s.plain} onClick={enter}>
-            Go to room
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 12h17m-7-7 7 7-7 7" />
-            </svg>
-          </button>
+          {!link && (
+            <button className={s.plain} onClick={enter}>
+              Go to room
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12h17m-7-7 7 7-7 7" />
+              </svg>
+            </button>
+          )}
         </section>
       </main>
     </div>
