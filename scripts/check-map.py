@@ -37,6 +37,11 @@ with sync_playwright() as pw:
     open_view("explore")
     heading("Nike Art Gallery")
     expect(page.locator(".pin")).to_have_count(3, timeout=15000)
+    # HTML markers can render before MapLibre has received a single tile.
+    # The app drops the progress indicator on data readiness OR fallback.
+    expect(page.locator(".map-progress")).to_have_count(0, timeout=18000)
+    expect(page.locator("#map canvas")).to_be_visible()
+    expect(page.locator(".pin")).to_have_count(3)
     expect(page.locator("#subtitle")).to_contain_text("textiles")
     expect(page.locator("#subtitle")).not_to_contain_text("Admission · Free")
     tap("More details")

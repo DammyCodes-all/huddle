@@ -1,7 +1,7 @@
 import { venueContext } from "../venue-context";
 import { money } from "./group-match";
 import { Progress } from "./progress";
-import { describeVenue, galleryProfile, venuePhoto } from "../venue-copy";
+import { describeVenue, galleryProfile, venueMedia } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
@@ -470,7 +470,7 @@ export function Explore({
                       View OpenStreetMap listing
                     </a>
                   </p>
-                  {venuePhoto(selected.place) && (
+                  {venueMedia(selected.place) && (
                     <details className="source-links">
                       <summary>Data sources</summary>
                       <PhotoCredit venue={selected.place} />

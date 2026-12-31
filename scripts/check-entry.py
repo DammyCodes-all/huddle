@@ -87,21 +87,30 @@ with sync_playwright() as pw:
     outsider.get_by_label("Your name").fill("New")
     press(outsider, "Join room")
     outsider.get_by_text("No new guests").wait_for()
+    # Reload returns to the waiting room. On narrow phones the name is
+    # visually hidden, but the profile button still owns the saved identity.
     guest.reload()
-    guest.get_by_text("Adanna", exact=True).wait_for()
+    profile = guest.locator(".account")
+    profile.wait_for()
+    assert profile.locator("bdi").text_content() == "Adanna"
+    profile.tap()
     press(guest, "Switch devices")
     press(guest, "Get private link")
     press(guest, "Copy private link")
     transfer = guest.get_by_label("Private recovery link").input_value()
     moved.goto(transfer)
     press(moved, "Move my place here")
-    moved.get_by_text("Adanna", exact=True).wait_for()
-    press(moved, "Go to room")
+    moved.locator(".account").wait_for()
+    assert moved.locator(".account bdi").text_content() == "Adanna"
     moved.get_by_text("Entry closed",exact=True).wait_for()
     assert moved.locator(".summary p").count() == 0
     press(moved, "2 joined")
     assert moved.locator(".roster .avatar").count() == 2
     moved.keyboard.press("Escape")
+    if os.getenv("HUDDLE_ENTRY_ONLY") == "1":
+        browser.close()
+        print("Guest check-in, room controls, reload and transfer passed")
+        raise SystemExit(0)
     def no_ai(route):
         if route.request.post_data_json.get("op")=="converse":
             route.fulfill(status=503,body="{}")

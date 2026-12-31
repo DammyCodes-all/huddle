@@ -77,3 +77,47 @@ test("unfamiliar activities retain group units, capacity and optional hire", () 
   assert.match(context.check, /Up to 6 per group/);
   assert.equal(context.costs[1]?.required, false);
 });
+
+import { venueMedia } from "../src/venue-copy.ts";
+import { photos } from "../src/activity-photos.ts";
+import { statSync } from "node:fs";
+
+test("activity examples stay distinct from venue evidence and survive reorder", () => {
+  const gallery = { name: "Nike Art Gallery", activity: "gallery" as const };
+  assert.equal(
+    venueMedia({ ...gallery, point: { lat: 6.4315, lon: 3.4819 } })?.kind,
+    "venue",
+  );
+  assert.equal(
+    venueMedia({ ...gallery, point: { lat: 0, lon: 0 } })?.kind,
+    "example",
+  );
+  assert.equal(venueMedia({ name: "Unknown" }), undefined);
+  const place = { name: "Palm Table", activity: "restaurant" as const };
+  assert.deepEqual(
+    venueMedia(place),
+    venueMedia({ ...place, name: " palm TABLE " }),
+  );
+  for (const photo of Object.values(photos).flat()) {
+    assert.ok(statSync("public" + photo.src).size > 0);
+    assert.ok(photo.credit && photo.terms && photo.license && photo.source);
+  }
+});
+
+test("a group activity on a beach retains both the capacity and access checks", () => {
+  const facts = {
+    rate: { unit: "team" as const, minor: 9000, capacity: 4 },
+    hireMinor: 400,
+  };
+  const context = venueContext({ activity: "beach", facts }, String);
+  assert.match(context.check, /Up to 4 per team/);
+  assert.match(context.check, /public access/);
+  assert.match(context.check, /equipment/i);
+  assert.doesNotMatch(
+    venueContext(
+      { activity: "beach", facts: { ...facts, priceConflict: true } },
+      String,
+    ).check,
+    /Up to 4/,
+  );
+});

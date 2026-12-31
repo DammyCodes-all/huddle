@@ -1,6 +1,7 @@
 import type { Visit, Cost } from "./group-match";
-import { useRef, useState } from "react";
-import { galleryProfile, venuePhoto } from "../venue-copy";
+import { useRef } from "react";
+import { VenueImage } from "./venue-image";
+import { galleryProfile } from "../venue-copy";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { clockRange } from "../time";
 import { lockIcon } from "./conversation-art";
@@ -47,8 +48,6 @@ export function Plan({
   children: React.ReactNode;
 }) {
   const area = galleryProfile(visit)?.area;
-  const [failed, setFailed] = useState(false);
-  const photo = !failed && venuePhoto(visit);
   const start = useRef<[number, number] | null>(null);
   return (
     <div className="review-body">
@@ -80,15 +79,7 @@ export function Plan({
             <h2 aria-live="polite">{visit.name}</h2>
           </div>
           <div className="print">
-            {photo ? (
-              <img
-                src={photo.src}
-                alt={photo.alt}
-                onError={() => setFailed(true)}
-              />
-            ) : (
-              <Artwork visit={visit} />
-            )}
+            <VenueImage venue={visit} fallback={<Artwork visit={visit} />} />
           </div>
         </div>
         <dl>

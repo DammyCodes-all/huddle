@@ -1,0 +1,33 @@
+span.venue-image {
+  display: block;
+  position: relative;
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+}
+.venue-image .example-caption {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  background: #101344;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font:
+    600 10px/1.2 system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.print .venue-image,
+.print .venue-image img {
+  width: 100%;
+  height: auto;
+}
+.reveal .cover .venue-image {
+  flex: none;
+}
+.reveal .cover .venue-image img {
+  display: block;
+}

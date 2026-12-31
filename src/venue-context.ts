@@ -87,6 +87,19 @@ export function venueContext(
       "Prices conflict or may be outdated. Confirm the current rate.",
     );
   if (f?.extraCharge) checks.push("Check which extra charges apply.");
+  if (!dining && !f?.priceConflict) {
+    if (f?.rate) {
+      const { capacity, unit } = f.rate;
+      checks.push(
+        (capacity ? "Up to " + capacity + " per " + unit + ". " : "") +
+          "Check availability and how many " +
+          unit +
+          "s you need.",
+      );
+    }
+    if (f?.hireMinor !== undefined)
+      checks.push("Check equipment availability or bring your own if allowed.");
+  }
   if (dining && !f?.mealTotal)
     checks.push(
       f?.menuMinor !== undefined
@@ -105,16 +118,7 @@ export function venueContext(
     checks.push("Check timed entry and separate exhibition fees.");
   else if (activity === "park")
     checks.push("Check access and any temporary closures.");
-  else if (!dining && f?.rate)
-    checks.push(
-      (f.rate.capacity
-        ? "Up to " + f.rate.capacity + " per " + f.rate.unit + ". "
-        : "") +
-        "Check availability and how many " +
-        f.rate.unit +
-        "s you need.",
-    );
-  else if (!dining)
+  else if (!dining && !f?.rate)
     checks.push("Confirm session length, equipment and group rates.");
   return { costs, main, summary, checks, check: checks.join(" ") };
 }

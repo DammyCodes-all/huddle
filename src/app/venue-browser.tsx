@@ -1,4 +1,5 @@
-import { venuePhoto } from "../venue-copy";
+import { VenueImage } from "./venue-image";
+import { venueMedia } from "../venue-copy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { VenueMap, type Pin } from "./venue-map";
@@ -28,33 +29,23 @@ type Props = {
 };
 
 export function Thumbnail({ venue }: { venue: Pin }) {
-  const [failed, setFailed] = useState(false);
-  const photo = venuePhoto(venue);
-  if (!photo) return null;
-  if (failed)
-    return (
-      <span className="thumbnail monogram" aria-hidden="true">
-        {venue.name.slice(0, 1)}
-      </span>
-    );
   return (
-    <img
-      draggable={false}
+    <VenueImage
       className="thumbnail"
-      alt={photo.alt}
-      width={photo.width}
-      height={photo.height}
-      loading="lazy"
-      src={photo.src}
-      onError={() => setFailed(true)}
+      venue={venue}
+      fallback={
+        <span className="thumbnail monogram" aria-hidden="true">
+          {venue.name.slice(0, 1)}
+        </span>
+      }
     />
   );
 }
 export function PhotoCredit({ venue }: { venue: Pin }) {
-  const photo = venuePhoto(venue);
+  const photo = venueMedia(venue);
   return photo ? (
     <p>
-      Photo by{" "}
+      {photo.kind === "example" ? "Activity example only. " : ""}Photo by{" "}
       <a href={photo.source} target="_blank" rel="noreferrer">
         {photo.credit}
       </a>{" "}

@@ -157,6 +157,7 @@ Creation, check-in and the waiting room are integrated. Later steps still use te
 - [x] **4.6 · Group matching**
   - [x] [Rank feasible plans](src/server/itineraries.ts), publish [safe comparisons](src/server/discovery.ts) in the [existing batch](convex/planWorker.ts) and handle [no verified result](src/app/group-match.tsx). [Ranking tests](tests/discovery.test.ts) and [browser checks](prototypes/matching/) use synthetic data.
   - [x] [Expand a single-place search and choose a later result](docs/handoff/review/README.md) without losing private costs. Exercise pricing, cinema times and sparse data with fixtures.
+  - [x] Verify [local room subscriptions, transfer and map rendering](docs/handoff/review/README.md) separately from hosted provider checks.
   - [ ] Repeat the [live discovery matrix](docs/handoff/verification.md) with native subscriptions, real tiles and provider diagnostics. Confirm rights and coverage before expanding venue photography.
 - [x] **4.7 · Map and recommendations**
   - [x] Connect [Explore and matched plans](src/app/venue-browser.tsx) to [public venue pins](src/app/venue-map.tsx) and a list. Preserve the planner’s ranked options and show Best Match first. [Browser checks](scripts/check-map.py) cover map failure, private costs and multiple stops using sample data. [Planning tests](tests/planning.test.ts) verify public stop coordinates without personal routes. Live provider coverage remains in 3.2.

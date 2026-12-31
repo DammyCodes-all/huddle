@@ -1,3 +1,4 @@
+import { photos } from "./activity-photos.ts";
 import type { Category } from "./server/live.ts";
 
 // Keep suggestions about what friends can do distinct from verified amenities.
@@ -161,4 +162,17 @@ export function venuePhoto(place: Place) {
     license: "https://creativecommons.org/licenses/by-sa/4.0/",
     terms: "CC BY-SA 4.0",
   };
+}
+
+// Activity examples are decorative. They must never count as branch evidence.
+export function venueMedia(place: Place) {
+  const exact = venuePhoto(place);
+  if (exact) return { ...exact, kind: "venue" as const };
+  const activity = place.activity;
+  if (!activity || !Object.hasOwn(photos, activity)) return;
+  const choices = photos[activity];
+  let key = 0;
+  for (const c of place.name.trim().toLowerCase())
+    key = (Math.imul(key, 31) + c.charCodeAt(0)) >>> 0;
+  return { ...choices[key % choices.length]!, kind: "example" as const };
 }

@@ -601,7 +601,7 @@
     background: #e4ebff;
     border-radius: 18px;
   }
-  .choice span {
+  .choice > div > span {
     display: block;
     font-size: 14px;
     color: #444961;
