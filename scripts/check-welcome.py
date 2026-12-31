@@ -1,5 +1,7 @@
 """Run with Python Playwright and Chromium against npm start -- --port 3101."""
 import os
+from base64 import b64decode
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 url = os.getenv("HUDDLE_TEST_URL", "http://127.0.0.1:3101/")
@@ -31,11 +33,14 @@ with sync_playwright() as playwright:
     network.send("Network.enable")
     network.send("Network.emulateNetworkConditions", dict(
         offline=False, latency=150, downloadThroughput=180000, uploadThroughput=90000))
-    page.goto(url)
+    page.goto(url, timeout=30000)
     network.send("Network.emulateNetworkConditions", dict(
         offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1))
     page.evaluate("document.fonts.ready")
     assert page.evaluate("Array.from(document.querySelectorAll('header img, main img')).slice(0,4).every(i => i.src.startsWith('data:image/svg+xml') && i.naturalWidth > 0)")
+    logo = page.locator("header img").get_attribute("src")
+    wordmark = Path(__file__).resolve().parents[1] / "public/brand/wordmark.svg"
+    assert b64decode(logo.split(",", 1)[1]) == wordmark.read_bytes()
     page.wait_for_timeout(900)
 
     def button(label):
@@ -60,8 +65,8 @@ with sync_playwright() as playwright:
         if width in (390, 1280):
             pupil = page.locator('svg[aria-label="Sol"] ellipse').first
 
-            def gaze():
-                page.wait_for_timeout(460)
+            def gaze(delay=460):
+                page.wait_for_timeout(delay)
                 return pupil.evaluate("""el => {
                     const eye = el.parentElement.getScreenCTM()
                     const pupil = el.getScreenCTM()
@@ -86,7 +91,8 @@ with sync_playwright() as playwright:
             assert focused[0] != neutral[0] and focused[1] < neutral[1]
             assert (y > 1 and x < 0) if width == 390 else (x > 2), (x, y)
             name.fill("Alexandra Williams")
-            typed = gaze()
+            # Sample while the 520 ms typing expression is still active.
+            typed = gaze(290)
             assert expression()[1] < focused[1]
             if width == 390:
                 assert typed[0] > x, (x, typed)
@@ -234,6 +240,7 @@ with sync_playwright() as playwright:
     page.goto(url + "#room=" + "a"*24 + "." + "b"*64)
     page.get_by_label("Your name").wait_for()
     page.wait_for_function("!document.querySelector('[name=link]')")
+    assert page.locator("header img").get_attribute("src") == "/brand/wordmark.svg"
     assert not errors, errors
     browser.close()
     print("Welcome checks passed")

@@ -37,7 +37,7 @@ export function Invitation({
       <div aria-hidden="true" className={s.confetti} ref={layer} />
 
       <header>
-        <img src="/brand/peekaboo.svg" alt="Huddle" width="128" height="67" />
+        <img src="/brand/wordmark.svg" alt="Huddle" width="128" height="36" />
       </header>
       <main>
         <div className={s.intro}>

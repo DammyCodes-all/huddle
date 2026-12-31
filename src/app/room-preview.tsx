@@ -88,7 +88,7 @@ export function RoomPreview({
     <main className={w.welcome}>
       <div className={w.first}>
         <header className={w.header}>
-          <img src={art.logo} alt="Huddle" width="120" height="63" />
+          <img src={art.logo} alt="Huddle" width="120" height="34" />
         </header>
         <div className={w.setup + " " + w.preview}>
           <div className={w.intro}>
