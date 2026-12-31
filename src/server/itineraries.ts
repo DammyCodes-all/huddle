@@ -638,8 +638,9 @@ export async function discover(
   const checkSite = siteReader(env.FIRECRAWL_API_KEY, request, current);
   const requested = input.destination.stops ?? 1;
   // A single search supplies both the initial reveal and its reserve.
-  const broaden = mode === "includeVenues" && requested === 1;
-  const limit = broaden ? 10 : requested > 1 ? 3 : 2;
+  const broaden = mode === "includeVenues" && (requested === 1 || venues);
+  const multi = mode === "includeVenues" && requested > 1 && !venues;
+  const limit = broaden ? 10 : multi ? 6 : requested > 1 ? 3 : 2;
   const groups = [...votes]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([activity]) => ({
@@ -724,7 +725,7 @@ export async function discover(
       return;
     }
     const items = hits.status === "ok" ? hits.value : [];
-    if (broaden)
+    if (broaden || multi)
       items.sort(
         (a, b) =>
           distanceMeters(place!, a) - distanceMeters(place!, b) ||
@@ -757,7 +758,7 @@ export async function discover(
     } else g.queue.unshift(...fresh);
   }
   const enough = () =>
-    venues || broaden
+    venues || broaden || multi
       ? eligible.length >= limit
       : eligible.length >= requested &&
         comparePool(input, eligible).best.length >= requested;
@@ -852,8 +853,13 @@ export async function discover(
     await inspect(g, primary.length === 1 ? 4 : 2, true);
   }
   // Exhaust distinct nearby leads fairly before using another provider page.
-  if (broaden) {
-    while (!stopped && detailsLeft && primary.some((g) => pending(g).length)) {
+  if (broaden || multi) {
+    while (
+      !stopped &&
+      !full() &&
+      detailsLeft &&
+      primary.some((g) => pending(g).length)
+    ) {
       for (const g of primary) await inspect(g, 1);
     }
   }
@@ -921,15 +927,28 @@ export async function discover(
           option.activity !== first.activity &&
           option.costIncomplete === first.costIncomplete,
       );
-      if (other > 1) ranked.splice(1, 0, ranked.splice(other, 1)[0]!);
-      const price = first.facts?.admissionMinor;
+      if (other > 1) {
+        ranked.splice(1, 0, ranked.splice(other, 1)[0]!);
+        delete first.comparison;
+      }
+      const comparable = (o: Suggestion) =>
+        o.facts?.mealTotal ? o.facts.setMealMinor : o.facts?.admissionMinor;
+      const price = comparable(first);
       if (price !== undefined) {
-        const cheaper = ranked.findIndex(
-          ({ option }, i) =>
-            i > 2 &&
+        let cheaper = -1,
+          lowest = price;
+        for (const [i, { option }] of ranked.entries()) {
+          const amount = comparable(option);
+          if (
             option.activity === first.activity &&
-            (option.facts?.admissionMinor ?? Infinity) < price,
-        );
+            !!option.facts?.mealTotal === !!first.facts?.mealTotal &&
+            amount !== undefined &&
+            amount < lowest
+          ) {
+            lowest = amount;
+            cheaper = i;
+          }
+        }
         if (cheaper > 2) ranked.splice(2, 0, ranked.splice(cheaper, 1)[0]!);
       }
       result = ranked.map((x) => x.option);
@@ -1052,7 +1071,7 @@ export async function discover(
       Date.now(),
       costs,
       diagnostic,
-      broaden ? limit : 3,
+      broaden || multi ? limit : 3,
     );
   };
   async function apply({ move, group: index }: Choice) {
@@ -1157,6 +1176,11 @@ export async function evaluateListings(
     provider?: Parameters<typeof recordFailure>[4],
   ) => recordFailure(diagnostic, reason, detail, stage, provider, true);
   const result = (items: Suggestion[]) => {
+    if ((input.destination.stops ?? 1) > 1) {
+      // Multi-stop plans share first stops. Never publish them as a URL-keyed reserve.
+      items = items.slice(0, 3);
+      if (costs) costs.length = items.length;
+    }
     if (items.length) recordFound(diagnostic, items.length);
     else if (diagnostic && !diagnostic.reason)
       recordFailure(diagnostic, "no_feasible_plan", "final_checks", "ranking");
@@ -1224,7 +1248,7 @@ export async function evaluateListings(
       return [{ ...option, costIncomplete }];
     });
     if (
-      approved.length === 2 &&
+      approved.length >= 2 &&
       approved[0]!.costIncomplete === approved[1]!.costIncomplete
     ) {
       const comparison = travelComparison(selected[0]!, selected[1]!);
@@ -1315,7 +1339,27 @@ export async function evaluateListings(
     );
     if (pool.length === 3 && size > 1)
       candidates.push(...candidates.map((items) => [...items].reverse()));
+    if (pool.length > 3 && size > 1) {
+      // Cover every starting point, then try non-adjacent combinations before
+      // falling back to shorter trips. Shared leg cache still bounds routing.
+      const seen = new Set(
+        candidates.map((path) => path.map((x) => x.url).join("|")),
+      );
+      const extend = (path: Listing[]) => {
+        if (path.length === size) {
+          const key = path.map((x) => x.url).join("|");
+          if (!seen.has(key) && canSchedule(input, path)) {
+            seen.add(key);
+            candidates.push(path);
+          }
+          return;
+        }
+        for (const x of pool) if (!path.includes(x)) extend([...path, x]);
+      };
+      extend([]);
+    }
     for (const [index, items] of candidates.entries()) {
+      if (plans.length >= 24) break;
       const fit = screen(input, items);
       if (fit === "budget") {
         budgetFailures++;
@@ -1471,7 +1515,7 @@ export async function evaluateListings(
       if (
         size > 1 &&
         answers.length > 4 &&
-        shortlist(room, evidence, now, plans).length
+        shortlist(room, evidence, now, plans).length >= 3
       )
         break;
     }

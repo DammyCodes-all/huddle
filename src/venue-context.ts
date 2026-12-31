@@ -121,3 +121,34 @@ export function venueContext(
     check: checks.join(" "),
   };
 }
+
+// Compare like-for-like public charges only. Never infer a cheaper trip.
+export function priceDifference(
+  first: Evidence,
+  alternative: Evidence,
+  money: (minor: number) => string,
+) {
+  if (
+    !first.activity ||
+    first.activity !== alternative.activity ||
+    first.facts?.priceConflict ||
+    alternative.facts?.priceConflict
+  )
+    return;
+  const meal = first.activity === "restaurant" || first.activity === "cafe";
+  const amount = (x: Evidence) =>
+    meal
+      ? x.facts?.mealTotal
+        ? x.facts.setMealMinor
+        : undefined
+      : x.facts?.admissionMinor;
+  const a = amount(first),
+    b = amount(alternative);
+  if (a === undefined || b === undefined || b >= a) return;
+  return (
+    (meal ? "Set meal" : "Admission") +
+    " costs " +
+    money(a - b) +
+    " less per person than the first option."
+  );
+}

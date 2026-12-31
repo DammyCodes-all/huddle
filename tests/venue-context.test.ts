@@ -152,3 +152,28 @@ test("essential venue warnings survive when preparation tips are collapsed", () 
     [],
   );
 });
+
+import { priceDifference } from "../src/venue-context.ts";
+test("comparison explains only verified, comparable savings", () => {
+  const meal = {
+    activity: "restaurant",
+    facts: { mealTotal: true, setMealMinor: 700 },
+  };
+  assert.match(
+    priceDifference(
+      meal,
+      { ...meal, facts: { mealTotal: true, setMealMinor: 500 } },
+      String,
+    )!,
+    /200 less per person/,
+  );
+  for (const alternative of [
+    { ...meal, facts: { menuMinor: 200 } },
+    { activity: "museum", facts: { admissionMinor: 0 } },
+    {
+      ...meal,
+      facts: { mealTotal: true, setMealMinor: 100, priceConflict: true },
+    },
+  ])
+    assert.equal(priceDifference(meal, alternative, String), undefined);
+});

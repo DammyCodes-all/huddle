@@ -1133,6 +1133,30 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
     JSON.stringify(result),
     /fixedFare|2800|700|Private area/,
   );
+  const deeper = Array.from({ length: 6 }, (_, i) => ({
+    ...venues[0]!,
+    name: "Museum " + i,
+    url: option.url + i,
+    lat: 51.5 + i / 100,
+    free: i % 2 === 0,
+  }));
+  // Every adjacent triple contains an unpriced venue. The only eligible
+  // combination uses positions 1, 3 and 5 in the larger pool.
+  const expanded = await evaluateListings(
+    input,
+    deeper,
+    async () => true,
+    [route, route],
+    now,
+    [],
+    {},
+    6,
+  );
+  assert.equal(expanded.length, 1);
+  assert.deepEqual(
+    [expanded[0]!, ...expanded[0]!.onward!].map((v) => v.name).sort(),
+    ["Museum 0", "Museum 2", "Museum 4"],
+  );
   traveler.trip.budgetMinor = 2799;
   assert.equal((await search())[0]?.onward?.length, 1);
   traveler.trip.budgetMinor = 1399;

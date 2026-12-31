@@ -1,4 +1,4 @@
-import { venueContext } from "../venue-context";
+import { venueContext, priceDifference } from "../venue-context";
 import { Progress } from "./progress";
 import { Plan, CostLabel, Receipt } from "./plan";
 import { useDecision, type Controls } from "./decision";
@@ -302,12 +302,15 @@ export function GroupMatch({
           : option.costIncomplete
             ? "Total cost unconfirmed."
             : undefined;
-    const comparison =
-      option.comparison === "tradeoff"
-        ? "The longest trip is shorter, but average travel increases."
-        : option.comparison === "shorter"
-          ? "The longest trip is shorter without increasing average travel."
-          : undefined;
+    const comparison = controls?.decision
+      ? undefined
+      : !itinerary && index > 0
+        ? priceDifference(shown[0]!, visit, (n) => money(dest, n))
+        : option.comparison === "tradeoff"
+          ? "The longest trip is shorter, but average travel increases."
+          : option.comparison === "shorter"
+            ? "The longest trip is shorter without increasing average travel."
+            : undefined;
     return (
       <>
         <VenueBrowser
