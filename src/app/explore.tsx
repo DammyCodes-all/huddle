@@ -198,17 +198,19 @@ export function Explore({
               : operation === "places" || refreshing
                 ? "Refreshing places…"
                 : "";
-  const venues = places.map((v) => ({
-    ...v,
-    point: lookup(v)?.point ?? v.point,
-    meta:
-      (galleryProfile(v)?.area ?? destination.city) +
-      " · " +
-      labels[v.activity] +
-      (lookup(v) && context(lookup(v)!).summary.length
-        ? " · " + context(lookup(v)!).summary[0]
-        : ""),
-  }));
+  const venues = places.map((v) => {
+    const listing = lookup(v);
+    const point = listing?.point ?? v.point;
+    return {
+      ...v,
+      point,
+      meta: [
+        galleryProfile({ ...v, point })?.area ?? destination.city,
+        labels[v.activity],
+      ].join(" · "),
+      price: listing ? context(listing).summary[0] : undefined,
+    };
+  });
   function changeTab(t: typeof tab) {
     setTab(t);
     setActive("");

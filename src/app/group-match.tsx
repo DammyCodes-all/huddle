@@ -361,11 +361,11 @@ export function GroupMatch({
               : (galleryProfile(v)?.area ?? dest.city);
             return {
               ...v,
+              price,
               meta: [
                 coverage,
-                area,
+                area === dest.city && coverage ? undefined : area,
                 (proposed ? "Proposed " : "") + time(v),
-                price,
               ]
                 .filter(Boolean)
                 .join(" · "),

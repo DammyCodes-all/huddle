@@ -5,7 +5,7 @@ import { WelcomeIcon as Icon } from "./welcome-icon";
 import { VenueMap, type Pin } from "./venue-map";
 import "./venue-browser.css";
 
-export type Venue = Pin & { url: string; meta: string };
+export type Venue = Pin & { url: string; meta: string; price?: string };
 type Props = {
   title: string;
   bell?: ReactNode;
@@ -207,11 +207,7 @@ export function VenueBrowser({
       {showList && (
         <section id="list" aria-label="Venue list">
           <div id="status" role="status">
-            {failed
-              ? "Map unavailable. Choose a place below."
-              : venues.length && !mapped
-                ? "Showing places without a map."
-                : null}
+            {failed && "Map unavailable. Choose a place below."}
           </div>
           <div id="choices" aria-busy={!!loading}>
             {loading &&
@@ -230,8 +226,9 @@ export function VenueBrowser({
               >
                 <Thumbnail venue={v} />
                 <div>
-                  {v.name}
+                  <strong>{v.name}</strong>
                   <span>{v.meta}</span>
+                  {v.price && <span className="venue-price">{v.price}</span>}
                 </div>
               </button>
             ))}
@@ -342,7 +339,12 @@ export function VenueBrowser({
                 </div>
                 <div className="title" aria-live="polite">
                   <h2>{venue.name}</h2>
-                  <div id="meta">{venue.meta}</div>
+                  <div id="meta">
+                    {venue.meta}
+                    {venue.price && (
+                      <span className="venue-price">{venue.price}</span>
+                    )}
+                  </div>
                 </div>
                 <div id="subtitle">{description}</div>
               </div>
