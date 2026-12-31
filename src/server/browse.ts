@@ -22,9 +22,11 @@ export async function browse(
   )
     return [];
   const idea = parseProposal(proposal);
-  const categories: Category[] = idea?.category
-    ? [idea.category]
-    : ["restaurant", "park", "cinema", "museum", "cafe"];
+  const categories: Category[] =
+    idea?.mixed ??
+    (idea?.category
+      ? [idea.category]
+      : ["restaurant", "park", "cinema", "museum", "cafe"]);
   const check = siteReader(env.FIRECRAWL_API_KEY, request);
   const items: Doc<"explorations">["items"] = [];
   let remaining = 9;

@@ -86,6 +86,15 @@ const stop = {
   beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
+      sessions: v.optional(
+        v.array(
+          v.object({
+            title: v.string(),
+            start: v.number(),
+            duration: v.number(),
+          }),
+        ),
+      ),
       checked: v.optional(v.number()),
       site: v.optional(v.string()),
       rate: v.optional(

@@ -154,6 +154,14 @@ async function ready(isIdea = false, partial = false) {
   };
 }
 test("ideas preserve complete names and qualifiers while normalizing case and spacing", () => {
+  assert.deepEqual(parseProposal("Beach and food")?.mixed, [
+    "beach",
+    "restaurant",
+  ]);
+  assert.equal(
+    parseProposal("Beach and food at Sunset")?.accepts("Other branch"),
+    false,
+  );
   const meal = parseProposal("Dinner at   Terra Kulture")!;
   assert.equal(meal.category, "restaurant");
   assert.equal(meal.accepts("Terra Kulture Annex"), false);
@@ -1771,4 +1779,75 @@ test("review rechecks a firm limit even when a quote was incorrectly marked elig
   await assert.rejects(
     t.mutation(api.decisions.start, { ...host, minutes: 2, expires }),
   );
+});
+
+test("remove a late screening including the ride home without losing the venue", async () => {
+  const input = testInput();
+  for (const a of input.answers) {
+    a.trip!.until = 1200;
+    a.trip!.budgetMinor = "flexible";
+    a.trip!.interest = "cinema";
+  }
+  const sessions = [900, 1065, 1080].map((start) => ({
+    title: "Morning Light",
+    start,
+    duration: 125,
+  }));
+  const listing = {
+    ...option,
+    activity: "cinema" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: false,
+    hours: [540, 1350] as [number, number],
+    checked: now,
+    facts: { sessions },
+  };
+  const measure = async () => ({
+    status: "ok" as const,
+    value: { minutes: 20, meters: 100, fare: null },
+  });
+  const [venue] = await evaluateListings(
+    input,
+    [listing],
+    async () => true,
+    [measure, measure],
+    now,
+  );
+  assert.equal(venue?.duration, 125);
+  assert.equal(venue?.start, 900);
+  assert.deepEqual(venue?.facts?.sessions, [sessions[0]]);
+});
+test("the host can only bind an offered slot and the frozen slate keeps one time", async () => {
+  const { t, host, args, read } = await ready();
+  const sessions = [630, 735].map((start) => ({
+    title: "Morning Light",
+    start,
+    duration: 90,
+  }));
+  await t.mutation(internal.planning.release, {
+    ...args,
+    options: [
+      { ...option, activity: "cinema", duration: 90, facts: { sessions } },
+    ],
+    costs: [
+      [100, 200].map((travelMinor) => ({
+        travelMinor,
+        admissionMinor: 300,
+        estimated: false,
+      })),
+    ],
+  });
+  const start = {
+    ...host,
+    selected: option.url,
+    expires: (await read()).reveal!.expires,
+    minutes: 1,
+  };
+  for (const slot of [-1, 2, 1.5])
+    await assert.rejects(t.mutation(api.decisions.start, { ...start, slot }));
+  await t.mutation(api.decisions.start, { ...start, slot: 1 });
+  const [chosen] = (await read()).reveal!.options;
+  assert.equal(chosen?.start, 735);
+  assert.deepEqual(chosen?.facts?.sessions, [sessions[1]]);
 });

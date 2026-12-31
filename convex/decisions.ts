@@ -81,6 +81,7 @@ export const start = mutation({
     expires: v.number(),
     minutes: v.number(),
     selected: v.optional(v.string()),
+    slot: v.optional(v.number()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -135,6 +136,25 @@ export const start = mutation({
     ].slice(0, 3);
     const options = order.map((i) => pool[i]!);
     if (options.some((o) => o.venueOnly === "idea")) stale();
+    if (
+      args.slot !== undefined &&
+      (!args.selected ||
+        !Number.isSafeInteger(args.slot) ||
+        !options[0]?.facts?.sessions?.[args.slot])
+    )
+      stale();
+    for (const [i, option] of options.entries()) {
+      const sessions = option.facts?.sessions;
+      if (!sessions) continue;
+      const slot = sessions[i === 0 ? (args.slot ?? 0) : 0];
+      if (!slot) stale();
+      options[i] = {
+        ...option,
+        start: slot.start,
+        duration: slot.duration,
+        facts: { ...option.facts, sessions: [slot] },
+      };
+    }
     if (
       options.some((o) => o.venueOnly) &&
       input.answers.some(

@@ -334,6 +334,8 @@ export async function POST(request: NextRequest) {
         }
         break;
       case "startDecision":
+        if (data.slot !== undefined && !Number.isSafeInteger(data.slot))
+          return fail(400);
         if (data.selected !== undefined && typeof data.selected !== "string")
           return fail(400);
         if (![round, data.expires, data.minutes].every(Number.isSafeInteger))
@@ -343,6 +345,7 @@ export async function POST(request: NextRequest) {
           round,
           expires: data.expires,
           minutes: data.minutes,
+          ...(data.slot !== undefined ? { slot: data.slot } : {}),
           ...(data.selected !== undefined ? { selected: data.selected } : {}),
         });
         break;

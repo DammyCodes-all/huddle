@@ -1,3 +1,4 @@
+import { clockRange } from "../time";
 import { useState, type ReactNode } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
@@ -23,6 +24,7 @@ export function useDecision(
   blocked: boolean,
   now: number,
   back: () => void,
+  slot?: number,
 ) {
   const [minutes, setMinutes] = useState(2);
   const [choice, confirm] = useState<number | null>();
@@ -32,6 +34,15 @@ export function useDecision(
   const first = current?.choices[0] ?? 0;
   const name = (i: number) => {
     const o = result.options[i]!;
+    const session = o.facts?.sessions?.[i === index ? (slot ?? 0) : 0];
+    if (session)
+      return (
+        o.name +
+        " · " +
+        session.title +
+        " · " +
+        clockRange(session.start, session.start + session.duration)
+      );
     return [o, ...(o.onward ?? [])].map((v) => v.name).join(" → ");
   };
   const closes = current?.closes ?? result.expires;
@@ -84,6 +95,7 @@ export function useDecision(
               )
                 controls.act("startDecision", {
                   minutes,
+                  ...(slot !== undefined ? { slot } : {}),
                   ...(single ? { selected: result.options[index]!.url } : {}),
                   expires: result.expires,
                 });

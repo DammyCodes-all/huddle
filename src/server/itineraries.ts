@@ -47,6 +47,7 @@ export type Input = {
   revision: string;
 };
 type PublicFacts = {
+  sessions?: import("./venueSite.ts").Session[];
   checked?: number;
   site?: string;
   menuHighMinor?: number;
@@ -233,13 +234,14 @@ export async function inspectListing(
   }
   const facts: PublicFacts = {};
   if (host) facts.site = host;
+  if (site?.sessions) facts.sessions = site.sessions;
   if (site?.rate) facts.rate = site.rate;
   if (site?.hire !== undefined) facts.hireMinor = site.hire;
   if (site?.menuHigh !== undefined) facts.menuHighMinor = site.menuHigh;
   if (site?.lastEntry !== undefined) {
     facts.lastEntry = site.lastEntry;
-    // All current stops last 60 minutes. Enforce last entry after routing too.
-    if (hours) {
+    // Unscheduled visits last one hour. Screenings check their own start.
+    if (hours && !facts.sessions) {
       hours[1] = Math.min(hours[1], site.lastEntry + 60);
       if (hours[1] - hours[0] < 60) return null;
     }
@@ -257,6 +259,7 @@ export async function inspectListing(
   if (site?.accessible === false || raw.wheelchair === "no")
     facts.wheelchair = false;
   const unconditional =
+    !site?.sessions &&
     !site?.rate &&
     !site?.extraCharge &&
     !site?.priceConflict &&
@@ -306,6 +309,7 @@ export async function inspectListing(
   )
     facts.priceConflict = true;
   else if (
+    !facts.sessions &&
     admission === undefined &&
     !free &&
     site?.admission !== undefined &&
@@ -378,6 +382,7 @@ function matchProposal(
 ): Listing | null {
   if (!idea) return item;
   if (
+    (idea.mixed && !idea.mixed.includes(item.activity)) ||
     (idea.category && idea.category !== item.activity) ||
     !idea.accepts(item.name)
   )
@@ -385,7 +390,19 @@ function matchProposal(
   if (!idea.hours) return item;
   const start = Math.max(item.hours[0], idea.hours[0]);
   const end = Math.min(item.hours[1], idea.hours[1]);
-  return end - start >= 60 ? { ...item, hours: [start, end] } : null;
+  return end - start >= (item.facts?.sessions ? 1 : 60)
+    ? { ...item, hours: [start, end] }
+    : null;
+}
+// Filter by actual session end, never by the default one-hour visit.
+// Do not project discarded slots or the personal reason they failed.
+function available(item: Pick<Listing, "facts">, from: number, until: number) {
+  return item.facts?.sessions?.filter(
+    (slot) =>
+      slot.start >= from &&
+      slot.start <= (item.facts?.lastEntry ?? 1440) &&
+      slot.start + slot.duration <= until,
+  );
 }
 type ScreenResult = "ok" | "access" | "budget" | "schedule";
 function screen(input: Input, items: Listing[]): ScreenResult {
@@ -395,7 +412,15 @@ function screen(input: Input, items: Listing[]): ScreenResult {
   let t = Math.max(...input.answers.map((a) => a.trip!.from));
   const end = Math.min(...input.answers.map((a) => a.trip!.until));
   for (const x of items) {
-    t = Math.ceil(Math.max(t, x.hours[0]) / 15) * 15 + 60;
+    const slots = available(
+      x,
+      Math.max(t, x.hours[0]),
+      Math.min(end, x.hours[1]),
+    );
+    if (slots && !slots.length) return "schedule";
+    t = slots
+      ? Math.min(...slots.map((o) => o.start + o.duration))
+      : Math.ceil(Math.max(t, x.hours[0]) / 15) * 15 + 60;
     if (t > Math.min(end, x.hours[1])) return "schedule";
   }
   return "ok";
@@ -454,21 +479,28 @@ function venueSlot(
     day === local.toPlainDate().toString()
       ? local.hour * 60 + local.minute + 15
       : 0;
-  const start =
-    Math.ceil(
-      Math.max(
-        earliest,
-        window[0]!,
-        ...input.answers.map((a) => a.trip!.from),
-      ) / 15,
-    ) * 15;
+  const from = Math.max(
+    earliest,
+    window[0]!,
+    ...input.answers.map((a) => a.trip!.from),
+  );
+  const until = Math.min(
+    window[1]!,
+    ...input.answers.map((a) => a.trip!.until),
+  );
+  const sessions = available(item, from, until);
+  if (sessions)
+    return sessions.length
+      ? { start: sessions[0]!.start, duration: sessions[0]!.duration, sessions }
+      : undefined;
+  const start = Math.ceil(from / 15) * 15;
   if (
     start + 60 >
       Math.min(window[1]!, ...input.answers.map((a) => a.trip!.until)) ||
     start > (item.facts?.lastEntry ?? 1440)
   )
     return;
-  return start;
+  return { start, duration: 60, sessions: undefined };
 }
 export async function discover(
   input: Input,
@@ -586,7 +618,10 @@ export async function discover(
       votes.set(trip.interest, (votes.get(trip.interest) ?? 0) + 1);
   }
   const idea = parseProposal(input.proposal);
-  if (idea?.category) {
+  if (idea?.mixed) {
+    votes.clear();
+    for (const category of idea.mixed) votes.set(category, 1);
+  } else if (idea?.category) {
     votes.clear();
     votes.set(idea.category, 1);
   } else if (idea || !votes.size) {
@@ -977,8 +1012,9 @@ export async function discover(
       for (const item of pool) {
         // With no listed hours, propose only a time the group shares.
         const window = item.hours ?? idea?.hours ?? [0, 1440];
-        const start = venueSlot(input, item, Date.now(), window);
-        if (start === undefined) continue;
+        const slot = venueSlot(input, item, Date.now(), window);
+        if (!slot) continue;
+        const { start, duration, sessions } = slot;
         const { name, url, activity, lat, lon, about, facts } = item;
         options.push({
           name,
@@ -986,9 +1022,11 @@ export async function discover(
           activity,
           point: { lat, lon },
           ...(about ? { about } : {}),
-          ...(facts ? { facts } : {}),
+          ...(facts
+            ? { facts: sessions ? { ...facts, sessions } : facts }
+            : {}),
           start,
-          duration: 60,
+          duration,
           ...(unverified ? { hoursUnverified: true as const } : {}),
           venueOnly: firm || capped ? "idea" : "review",
           costIncomplete: true,
@@ -1369,8 +1407,21 @@ export async function evaluateListings(
             previous.duration +
             Math.max(...Object.values(journeys).map((x) => x.legs[j]!.minutes))
           : 0;
-        const start = Math.ceil(Math.max(arrivals[j]!, transfer) / 15) * 15,
-          duration = 60;
+        const from = Math.max(arrivals[j]!, transfer);
+        const until = Math.min(
+          item.hours[1],
+          ...answers.map(
+            (a, i) =>
+              a.trip!.until -
+              (j === items.length - 1
+                ? journeys["m" + i]!.legs[j + 1]!.minutes
+                : 0),
+          ),
+        );
+        const sessions = available(item, from, until);
+        if (sessions && !sessions.length) break;
+        const start = sessions?.[0]?.start ?? Math.ceil(from / 15) * 15,
+          duration = sessions?.[0]?.duration ?? 60;
         evidence.set(venue, {
           day,
           revision,
@@ -1390,12 +1441,26 @@ export async function evaluateListings(
           ...(item.about ? { about: item.about } : {}),
           point: { lat: item.lat, lon: item.lon },
           ...(item.activity === "beach" ? { beach: true } : {}),
-          ...(item.facts ? { facts: item.facts } : {}),
+          ...(item.facts
+            ? {
+                facts: sessions
+                  ? {
+                      ...item.facts,
+                      sessions:
+                        items.length > 1 ? sessions.slice(0, 1) : sessions,
+                    }
+                  : item.facts,
+              }
+            : {}),
           name: item.name,
           url: item.url,
           start,
           duration,
         });
+      }
+      if (visits.length !== items.length) {
+        scheduleFailures++;
+        continue;
       }
       quotes.set(id, privateCosts);
       plans.push({ id, revision, stops, journeys });

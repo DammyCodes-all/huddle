@@ -402,8 +402,6 @@ export function ConfirmedPlan({
               )}
               {venue.venueOnly && (
                 <p className="note">
-                  {venue.hoursUnverified &&
-                    "Check opening hours with the venue. "}
                   Check your journey and total cost before heading out.
                 </p>
               )}
@@ -412,6 +410,11 @@ export function ConfirmedPlan({
                   <Thumbnail venue={venue} />
                   <span>
                     <strong>{venue.name}</strong>
+                    {venue.facts?.sessions?.[0] && (
+                      <small>
+                        {venue.facts.sessions[0].title} · {venue.duration} min
+                      </small>
+                    )}
                     <small>
                       <Icon name="pin" /> {dest.city}
                     </small>

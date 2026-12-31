@@ -39,6 +39,37 @@ export default function MapSample({ view }: { view?: string }) {
   const back = () => setScreen(undefined);
   if (!now) return <Opening label="Opening preview…" />;
   const expires = now + 900000;
+  if (screen === "screenings") {
+    const sessions = [
+      { title: "Morning Light", start: 720, duration: 125 },
+      { title: "Morning Light", start: 930, duration: 125 },
+    ];
+    return (
+      <GroupMatch
+        title="Film day · Sample"
+        dest={destination}
+        back={back}
+        result={{
+          expires,
+          options: [
+            {
+              name: "Shoreline Cinema",
+              url: "https://example.org",
+              activity: "cinema",
+              start: 720,
+              duration: 125,
+              costIncomplete: true,
+              facts: { sessions },
+            },
+          ],
+        }}
+        readCosts={async () => null}
+        blocked={false}
+        error=""
+        controls={{ host: true, bell: null, act: () => {}, adjust: () => {} }}
+      />
+    );
+  }
   if (screen === "evidence") {
     const options = [
       {

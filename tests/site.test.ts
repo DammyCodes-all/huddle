@@ -773,3 +773,34 @@ test("dated, conditional and conflicting meals cannot bypass price checks", () =
     assert.notEqual(result.mealTotal, true, condition);
   }
 });
+
+test("only dated screenings at the matched cinema with a known end become time choices", () => {
+  const cinema = { ...target, activity: "cinema" as const };
+  const location = { name: target.name, geo: venue.geo };
+  const event = {
+    "@type": "ScreeningEvent",
+    name: "Morning Light",
+    location,
+    startDate: d.day + "T18:00",
+    endDate: d.day + "T20:05",
+  };
+  const data = inspectPage(
+    page({
+      ...location,
+      "@type": "MovieTheater",
+      event: [
+        event,
+        { ...event, endDate: undefined },
+        { ...event, location: { ...location, name: "Other branch" } },
+        { ...event, startDate: "2027-01-02T17:00" },
+        { ...event, eventStatus: "https://schema.org/EventCancelled" },
+      ],
+    }),
+    cinema,
+    d,
+  );
+  assert.ok(data && data !== "closed");
+  assert.deepEqual(data.sessions, [
+    { title: "Morning Light", start: 1080, duration: 125 },
+  ]);
+});

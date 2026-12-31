@@ -93,6 +93,8 @@ export function venueContext(
         ? "Sample only. Check the full meal cost."
         : "Check menu prices and kitchen hours.",
     );
+  else if (activity === "cinema" && f?.sessions?.length)
+    checks.push("Check ticket availability and collection before leaving.");
   else if (activity === "cinema")
     checks.push(
       "Confirm the film, showtime and finish before planning the trip home.",

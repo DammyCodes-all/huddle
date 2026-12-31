@@ -209,10 +209,20 @@ export function GroupMatch({
   error,
 }: Props) {
   const [expanded, expand] = useState(false);
-  const result =
+  const pool =
     expanded && initial.more
       ? { ...initial, options: [...initial.options, ...initial.more] }
       : initial;
+  const [slots, setSlots] = useState<Record<string, number>>({});
+  const result = {
+    ...pool,
+    options: pool.options.map((o) => {
+      const session = o.facts?.sessions?.[slots[o.url] ?? 0];
+      return session
+        ? { ...o, start: session.start, duration: session.duration }
+        : o;
+    }),
+  };
   const [stop, setStop] = useState(0);
   const [localIndex, setLocalIndex] = useState(
     controls?.decision?.current.choices[0] ?? 0,
@@ -236,6 +246,7 @@ export function GroupMatch({
     blocked,
     now,
     back,
+    option ? slots[option.url] : undefined,
   );
   const view = presentation ?? live;
   const retryAt = result.expires - 13 * 60_000;
@@ -332,6 +343,16 @@ export function GroupMatch({
           label={option.venueOnly ? "Place to consider" : view.label}
           venues={shown.map((v, i) => {
             const price = venueContext(v, (n) => money(dest, n)).summary[0];
+            const different = shown.some(
+              (other) => other.activity !== v.activity,
+            );
+            const coverage = different
+              ? v.activity === "beach"
+                ? "Beach"
+                : v.activity === "restaurant"
+                  ? "Dining"
+                  : undefined
+              : undefined;
             const proposed = itinerary
               ? option.hoursUnverified
               : result.options[i]?.hoursUnverified;
@@ -340,7 +361,12 @@ export function GroupMatch({
               : (galleryProfile(v)?.area ?? dest.city);
             return {
               ...v,
-              meta: [area, (proposed ? "Proposed " : "") + time(v), price]
+              meta: [
+                coverage,
+                area,
+                (proposed ? "Proposed " : "") + time(v),
+                price,
+              ]
                 .filter(Boolean)
                 .join(" · "),
             };
@@ -351,6 +377,42 @@ export function GroupMatch({
           status={error || (progress ? <Progress>{progress}</Progress> : null)}
           description={
             <>
+              {visit.facts?.sessions && (
+                <>
+                  <strong>
+                    {visit.facts.sessions[slots[visit.url] ?? 0]?.title} ·{" "}
+                    {visit.duration} min
+                  </strong>{" "}
+                  {visit.facts.sessions.length > 1 &&
+                    !controls?.decision &&
+                    controls?.host &&
+                    !itinerary && (
+                      <label className="slot-picker">
+                        Screening
+                        <select
+                          aria-label="Screening"
+                          value={slots[visit.url] ?? 0}
+                          onChange={(e) =>
+                            setSlots({
+                              ...slots,
+                              [visit.url]: Number(e.target.value),
+                            })
+                          }
+                        >
+                          {visit.facts.sessions.map((slot, i) => (
+                            <option key={i} value={i}>
+                              {clockRange(
+                                slot.start,
+                                slot.start + slot.duration,
+                              )}{" "}
+                              · {slot.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                </>
+              )}
               {view.message ?? experience}{" "}
               {option.venueOnly
                 ? warning
@@ -371,6 +433,13 @@ export function GroupMatch({
                   .slice(0, 2)
                   .join(" ")}
               </small>
+              {!itinerary &&
+                shown.some((o) => o.activity === "beach") &&
+                shown.some((o) => o.activity === "restaurant") && (
+                  <small className="cost-note">
+                    Choose one place. Beach and dining are separate options.
+                  </small>
+                )}
               {initial.more?.length && !expanded ? (
                 <button className="pool-more" onClick={() => expand(true)}>
                   Show {initial.more.length} more{" "}

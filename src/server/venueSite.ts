@@ -22,7 +22,9 @@ function row(x: unknown): x is Row {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 const rows = (x: unknown) => (Array.isArray(x) ? x : [x]).filter(row);
+export type Session = { title: string; start: number; duration: number };
 export type Facts = {
+  sessions?: Session[];
   hours?: [number, number];
   admission?: number;
   menu?: number;
@@ -293,6 +295,64 @@ function matchesLocation(entity: Row, target: Target) {
     nearby(target, { lat, lon }, 50)
   );
 }
+// Only a dated screening nested in a matched cinema can supply a slot.
+// Accept local wall time, or an explicit offset matching the destination.
+function screenings(entity: Row, target: Target, d: Day & { zone?: string }) {
+  const sessions: Session[] = [];
+  const minute = (raw: unknown) => {
+    if (typeof raw !== "string" || !raw.startsWith(d.day + "T")) return null;
+    const local = minutes(raw.slice(11));
+    if (local !== null) return local;
+    if (!d.zone || !/T\d{2}:\d{2}(:00)?(Z|[+-]\d{2}:\d{2})$/.test(raw))
+      return null;
+    try {
+      const at = Temporal.Instant.from(raw).toZonedDateTimeISO(d.zone);
+      if (
+        at.toPlainDate().toString() === d.day &&
+        (raw.endsWith("Z") || raw.endsWith(at.offset))
+      )
+        return at.hour * 60 + at.minute;
+    } catch {
+      /* Ignore malformed instants. */
+    }
+    return null;
+  };
+  for (const event of rows(entity.event).slice(0, 64)) {
+    if (
+      event["@type"] !== "ScreeningEvent" ||
+      !row(event.location) ||
+      !matchesLocation(event.location, target) ||
+      (event.eventStatus !== undefined &&
+        event.eventStatus !== "https://schema.org/EventScheduled") ||
+      (event.eventAttendanceMode !== undefined &&
+        event.eventAttendanceMode !==
+          "https://schema.org/OfflineEventAttendanceMode")
+    )
+      continue;
+    const title = event.name,
+      start = minute(event.startDate),
+      end = minute(event.endDate);
+    if (
+      typeof title !== "string" ||
+      !/^[\p{L}\p{N}][\p{L}\p{N} '’.,:!()&-]{0,79}$/u.test(title) ||
+      start === null ||
+      end === null ||
+      end <= start ||
+      end - start > 360
+    )
+      continue;
+    if (
+      !sessions.some(
+        (x) =>
+          x.start === start && x.title === title && x.duration === end - start,
+      )
+    )
+      sessions.push({ title, start, duration: end - start });
+  }
+  return sessions
+    .sort((a, b) => a.start - b.start || a.title.localeCompare(b.title))
+    .slice(0, 16);
+}
 type Visible = ReturnType<typeof visible>;
 function titled(name: string, target: Target) {
   return name
@@ -333,6 +393,7 @@ function plainMatch(page: Visible, target: Target, origin?: string) {
 function mergeFacts(base: Facts, more: Facts | "closed"): Facts | "closed" {
   if (more === "closed") return "closed";
   const facts = { ...base };
+  if (more.sessions && !facts.sessions) facts.sessions = more.sessions;
   if (more.hours) {
     facts.hours = [
       Math.max(base.hours?.[0] ?? 0, more.hours[0]),
@@ -432,6 +493,10 @@ export function inspectPage(
   if (hours === false) return "closed";
   const facts: Facts = {};
   if (hours) facts.hours = hours;
+  if (target.activity === "cinema") {
+    const sessions = screenings(entity, target, d);
+    if (sessions.length) facts.sessions = sessions;
+  }
   const access = rows(entity.amenityFeature).filter(
     (x) =>
       typeof x.name === "string" && /^wheelchair accessible$/i.test(x.name),
@@ -457,7 +522,7 @@ export function inspectPage(
     )
       facts.admission = amount;
   }
-  // A single listed dish is an example, never the price of a full meal.
+  // Listed dishes are samples, never the price of a full meal.
   if (["restaurant", "cafe"].includes(target.activity)) {
     const ref = entity.hasMenu ?? entity.menu;
     const amount = sample(rows(ref), d);
