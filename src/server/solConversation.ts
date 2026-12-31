@@ -386,12 +386,7 @@ export function applyTurn(
   if (
     input.message &&
     extra.allowChanges !== false &&
-    !applyAvailability(
-      next,
-      input.message,
-      input.previous?.at(-1)?.reply ?? "",
-      raw.changes.time,
-    )
+    !applyAvailability(next, input.message, raw.changes.time)
   )
     return;
   if ("budget" in raw.changes) {
