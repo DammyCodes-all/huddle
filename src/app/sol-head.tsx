@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 // Each row traces a valley (Q) and the rounded tip that follows it (C).
-// The valley and endpoints stay anchored as the two tip handles extend.
+// Move each valley with its two neighbours so the curves stay connected.
 const rays = [
   [100, 33, 111, 17, 124, -2, 138, 5, 137, 25],
   [136, 41, 152, 36, 176, 28, 183, 42, 170, 58],
@@ -16,15 +16,31 @@ const rays = [
   [66, 41, 65, 23, 63, 3, 78, 0, 89, 17],
 ] as const;
 
-function outline(phase: number, amplitude = 0.55) {
-  let path = "M89 17";
+function outline(phase: number, motion = 1) {
+  // Each curl springs outward, settles back and leans into its next bounce.
+  // Moving the shoulders with the tip keeps the ends rounded at full reach.
+  const poses = rays.map((_, i) => {
+    const t = phase - (i * 6 * Math.PI) / rays.length;
+    return {
+      lift: motion * (11 * Math.cos(t) + 3 * Math.cos(2 * t)),
+      sway: motion * 0.088 * Math.sin(t),
+    };
+  });
+  function point(x: number, y: number, i: number, weight: number) {
+    const { lift, sway } = poses[i]!;
+    const angle = sway * weight;
+    const dx = x - 100,
+      dy = y - 100;
+    const scale = 1 + (weight * lift) / Math.hypot(dx, dy);
+    const c = scale * Math.cos(angle),
+      s = scale * Math.sin(angle);
+    const round = (v: number) => Math.round(v * 10) / 10;
+    return `${round(100 + dx * c - dy * s)} ${round(100 + dx * s + dy * c)}`;
+  }
+  let path = "M" + point(89, 17, rays.length - 1, 0.5);
   for (const [i, [qx, qy, ax, ay, bx, by, cx, cy, dx, dy]] of rays.entries()) {
-    // Four crests travel around the eleven rays, out of step with each other.
-    const length =
-      1 + amplitude * Math.cos(phase - (i * 8 * Math.PI) / rays.length);
-    const tip = (base: number, handle: number) =>
-      Math.round((base + (handle - base) * length) * 10) / 10;
-    path += `Q${qx} ${qy} ${ax} ${ay}C${tip(ax, bx)} ${tip(ay, by)} ${tip(dx, cx)} ${tip(dy, cy)} ${dx} ${dy}`;
+    path += `Q${point(qx, qy, i, 0.2)} ${point(ax, ay, i, 0.5)}`;
+    path += `C${point(bx, by, i, 1)} ${point(cx, cy, i, 1)} ${point(dx, dy, i, 0.5)}`;
   }
   return path + "Z";
 }
