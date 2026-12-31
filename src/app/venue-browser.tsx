@@ -1,3 +1,4 @@
+import { SolHead } from "./sol-head";
 import { VenueImage } from "./venue-image";
 import { venueMedia } from "../venue-copy";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -301,12 +302,9 @@ export function VenueBrowser({
               >
                 <div className="eyebrow">
                   {match ? (
-                    <img
-                      id="number"
-                      className="sol-wave"
-                      alt=""
-                      src={best ? "/brand/sol-wink.svg" : "/brand/sol.png"}
-                    />
+                    <span id="number">
+                      <SolHead wink={best} />
+                    </span>
                   ) : (
                     <b className="ordinal">{index + 1}</b>
                   )}

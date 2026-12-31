@@ -595,7 +595,12 @@
     color: #10604d;
   }
   .matched #number {
+    flex: none;
     width: 32px;
+  }
+  .matched #number svg {
+    display: block;
+    overflow: visible;
   }
   #sheet.matched .foot {
     display: none;

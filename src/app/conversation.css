@@ -40,12 +40,10 @@
     transition: transform 0.52s cubic-bezier(0.19, 1.32, 0.34, 1);
   }
   .signal #face,
-  .signal #rays,
   .signal #pupils,
   .signal #smile {
     transition: transform 0.38s cubic-bezier(0.2, 1.18, 0.42, 1);
   }
-  .signal #rays,
   .signal #face {
     transform-origin: 100px 100px;
   }
@@ -96,10 +94,6 @@
   }
   .signal[data-state="thinking"] #smile {
     transform: translate(4px, 1px) rotate(-8deg) scale(0.48, 0.32);
-  }
-  .signal[data-state="thinking"] #rays {
-    transform: rotate(13deg);
-    transition-duration: 0.68s;
   }
   .thought {
     position: absolute;
