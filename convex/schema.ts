@@ -89,6 +89,7 @@ const stop = {
   beach: v.optional(v.boolean()),
   facts: v.optional(
     v.object({
+      area: v.optional(v.string()),
       dayPassMinor: v.optional(v.number()),
       evidence: v.optional(
         v.array(
@@ -150,6 +151,7 @@ const stop = {
   duration: v.number(),
 };
 export const recommendation = v.object({
+  optionId: v.optional(v.string()),
   hoursUnverified: v.optional(v.literal(true)),
   venueOnly: v.optional(v.union(v.literal("idea"), v.literal("review"))),
   ...stop,
@@ -239,6 +241,9 @@ export const planDiagnostic = v.object({
   eligible: v.optional(v.number()),
   tentative: v.optional(v.number()),
   providerCalls: v.optional(v.number()),
+  // Earlier development runs recorded presentation counts and stop reasons.
+  displayed: v.optional(v.number()),
+  stop: v.optional(v.string()),
   options: v.optional(v.number()),
   research: v.optional(
     v.union(
