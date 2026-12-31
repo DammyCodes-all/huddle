@@ -40,23 +40,6 @@ export const states = [
   ],
 ] as const;
 import { useRef, useEffect, type ReactNode } from "react";
-function Lock() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.9"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <rect x="4" y="10" width="16" height="11" rx="4" />
-      <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3" />
-    </svg>
-  );
-}
 
 type Props = {
   bell?: ReactNode;
@@ -80,6 +63,7 @@ type Props = {
   result?: boolean;
   onInvite?: () => void;
   sharing?: ReactNode;
+  explore?: ReactNode;
   onReply: () => void;
   onPlan?: () => void;
   onClose: () => void;
@@ -109,6 +93,7 @@ export function WaitingRoom({
   result,
   onInvite,
   sharing,
+  explore,
   onReply,
   onPlan,
   onClose,
@@ -143,6 +128,8 @@ export function WaitingRoom({
   const [, pose, lead, end, description] = states[stage];
   const canInvite = !closed && total < 12 && onInvite;
   const canPlan = stage === 3 && host && onPlan;
+  const inviteStage = canInvite && total === 1;
+  const showTalk = inviteStage || (!searching && editable && canPlan);
 
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -156,7 +143,7 @@ export function WaitingRoom({
       : "Close entry"
     : saved
       ? "Edit my reply"
-      : "Reply privately";
+      : "Talk to Sol";
   const primary = canPlan ? (closed ? onPlan : onClose) : onReply;
   return (
     <>
@@ -368,35 +355,33 @@ export function WaitingRoom({
               )}
             </div>
           )}
-          {canInvite && total === 1 ? (
-            <>
-              {sharing}
-              <button className="secondary" disabled={busy} onClick={onReply}>
-                <Lock />
-                {saved ? "Edit my reply" : "Reply privately"}
-              </button>
-            </>
-          ) : (
-            !searching &&
-            (editable || canPlan) && (
-              <button
-                className="primary"
-                disabled={busy || !connected}
-                onClick={primary}
-              >
-                {action === "Reply privately" ? (
-                  <Lock />
-                ) : (
-                  <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
-                )}
-                {action}
-              </button>
-            )
-          )}
-          {!searching && editable && canPlan && (
-            <button className="secondary" disabled={busy} onClick={onReply}>
-              {saved ? "Edit my reply" : "Reply privately"}
-            </button>
+          {inviteStage
+            ? sharing
+            : !searching &&
+              (editable || canPlan) && (
+                <button
+                  className="primary"
+                  disabled={busy || !connected}
+                  onClick={primary}
+                >
+                  {action === "Talk to Sol" ? (
+                    <Icon name="chat" />
+                  ) : (
+                    <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
+                  )}
+                  {action}
+                </button>
+              )}
+          {(showTalk || explore) && (
+            <div className="subActions">
+              {showTalk && (
+                <button className="subAction" disabled={busy} onClick={onReply}>
+                  {saved ? <Icon name="edit" /> : <Icon name="chat" />}
+                  {saved ? "Edit my reply" : "Talk to Sol"}
+                </button>
+              )}
+              {explore}
+            </div>
           )}
           {children}
         </section>

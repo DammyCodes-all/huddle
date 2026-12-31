@@ -988,6 +988,18 @@ function Room({
           editable={editable}
           result={!!data.reveal}
           sharing={invite ? <ShareActions link={invite} /> : undefined}
+          explore={
+            canExplore && dest ? (
+              <button
+                className="subAction"
+                disabled={pending}
+                onClick={() => setExploring(true)}
+              >
+                <WelcomeIcon name="pin" />
+                Explore places
+              </button>
+            ) : undefined
+          }
           onInvite={invite ? () => show("invite") : undefined}
           onReply={startReply}
           onProfile={() => show("profile")}
@@ -996,16 +1008,6 @@ function Room({
           onPlan={data.reveal ? undefined : plan}
         >
           {pending && <Progress>{activityLabel}</Progress>}
-          {canExplore && dest && (
-            <button
-              className="secondary"
-              disabled={pending}
-              onClick={() => setExploring(true)}
-            >
-              <WelcomeIcon name="pin" />
-              Explore places
-            </button>
-          )}
           {error && <p role="alert">{error}</p>}
           {me.role === "host" && data.frozenCount && !data.decision?.winner && (
             <button

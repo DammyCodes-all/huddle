@@ -249,6 +249,26 @@
     margin: 12px 0 -10px;
     gap: 8px;
   }
+  .subActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .subActions > * {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .subAction {
+    min-height: 50px;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .subAction svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
   .dots i {
     background: var(--brand);
     border-radius: 50%;
@@ -388,6 +408,15 @@
     }
     .summary p {
       font-size: 14px;
+    }
+    .subAction {
+      font-size: 15px;
+      padding-inline: 10px;
+      gap: 6px;
+    }
+    .subAction svg {
+      width: 18px;
+      height: 18px;
     }
   }
   @media (max-width: 360px) {
