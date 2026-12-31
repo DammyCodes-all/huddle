@@ -167,10 +167,7 @@
     margin-top: 8px;
   }
   .text:hover:not(:disabled) {
-    background: transparent;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    background: var(--hover);
   }
   .line button,
   .profile button {

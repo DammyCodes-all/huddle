@@ -159,10 +159,7 @@
   }
   .text:hover:not(:disabled),
   .secondary:hover:not(:disabled) {
-    background: transparent;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    background: var(--hover);
   }
   .date svg {
     color: var(--brand);

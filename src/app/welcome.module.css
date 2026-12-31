@@ -250,10 +250,7 @@
     background: #ffe151;
   }
   .welcome .secondary:hover:enabled {
-    background: transparent;
-    color: var(--ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    background: var(--hover);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
