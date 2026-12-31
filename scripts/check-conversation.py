@@ -137,10 +137,16 @@ with sync_playwright() as pw:
         assert page.get_by_role("textbox").is_enabled()
         rays = page.locator(".chat .sol-rays")
         motion = rays.evaluate("el => getComputedStyle(el).animationName")
-        assert motion == ("sol-rays" if width == 390 else "none")
+        assert motion == ("sol-rays, sol-ripple" if width == 390 else "none")
         if width == 390:
             assert rays.evaluate("""el => {
-                const loop = el.getAnimations()[0];
+                const [loop, ripple] = el.getAnimations();
+                ripple.pause();
+                ripple.currentTime = 0;
+                const initial = getComputedStyle(el).d;
+                ripple.currentTime = ripple.effect.getTiming().duration / 2;
+                const changed = getComputedStyle(el).d !== initial;
+                ripple.play();
                 const face = el.ownerSVGElement.querySelector("#face");
                 const pose = () => JSON.stringify(face.getBoundingClientRect());
                 loop.pause();
@@ -149,7 +155,7 @@ with sync_playwright() as pw:
                 loop.currentTime = loop.effect.getTiming().duration / 4;
                 const turn = new DOMMatrix(getComputedStyle(el).transform);
                 loop.play();
-                return turn.b > 0.99 && pose() === start &&
+                return changed && turn.b > 0.99 && pose() === start &&
                     loop.effect.getTiming().iterations === Infinity;
             }""")
         if width==320:

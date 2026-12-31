@@ -52,10 +52,39 @@
     transform: rotate(1turn);
   }
 }
+@keyframes sol-ripple {
+  0%,
+  100% {
+    d: var(--ray-0);
+  }
+  12.5% {
+    d: var(--ray-1);
+  }
+  25% {
+    d: var(--ray-2);
+  }
+  37.5% {
+    d: var(--ray-3);
+  }
+  50% {
+    d: var(--ray-4);
+  }
+  62.5% {
+    d: var(--ray-5);
+  }
+  75% {
+    d: var(--ray-6);
+  }
+  87.5% {
+    d: var(--ray-7);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .sol-rays {
     transform-origin: center;
-    animation: sol-rays 16s linear infinite;
+    animation:
+      sol-rays 16s linear infinite,
+      sol-ripple 3.2s linear infinite;
   }
   dialog[open]::backdrop {
     animation: huddleDim 180ms ease-out;
