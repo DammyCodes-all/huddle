@@ -131,7 +131,7 @@ with sync_playwright() as pw:
         page.goto(base+"#room={roomId}.{invite}".format(**result.json()))
         def tap(name):
             page.get_by_role("button",name=name,exact=True).tap()
-        tap("Reply privately")
+        tap("Talk to Sol")
         page.get_by_text("When are you free for the outing in Lagos",exact=False).wait_for()
         assert events==[] and page.locator('[data-state="thinking"]').count()==0
         assert page.get_by_role("textbox").is_enabled()

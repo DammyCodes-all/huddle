@@ -33,7 +33,7 @@ with sync_playwright() as playwright:
     network.send("Network.enable")
     network.send("Network.emulateNetworkConditions", dict(
         offline=False, latency=150, downloadThroughput=180000, uploadThroughput=90000))
-    page.goto(url)
+    page.goto(url, timeout=30000)
     network.send("Network.emulateNetworkConditions", dict(
         offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1))
     page.evaluate("document.fonts.ready")
@@ -65,8 +65,8 @@ with sync_playwright() as playwright:
         if width in (390, 1280):
             pupil = page.locator('svg[aria-label="Sol"] ellipse').first
 
-            def gaze():
-                page.wait_for_timeout(460)
+            def gaze(delay=460):
+                page.wait_for_timeout(delay)
                 return pupil.evaluate("""el => {
                     const eye = el.parentElement.getScreenCTM()
                     const pupil = el.getScreenCTM()
@@ -91,7 +91,8 @@ with sync_playwright() as playwright:
             assert focused[0] != neutral[0] and focused[1] < neutral[1]
             assert (y > 1 and x < 0) if width == 390 else (x > 2), (x, y)
             name.fill("Alexandra Williams")
-            typed = gaze()
+            # Sample while the 520 ms typing expression is still active.
+            typed = gaze(290)
             assert expression()[1] < focused[1]
             if width == 390:
                 assert typed[0] > x, (x, typed)
