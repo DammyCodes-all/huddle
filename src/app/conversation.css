@@ -202,13 +202,17 @@
     flex-wrap: wrap;
   }
   .chat button:hover {
-    background: #ffe987;
+    background: var(--hover);
   }
   .chat .cta,
   .chat .send {
     background: #ffd514;
     border: 2px solid #101344;
     box-shadow: 0 2px #101344;
+  }
+  .chat .cta:hover,
+  .chat .send:hover {
+    background: #ffe151;
   }
   .chat input {
     min-width: 0;
@@ -419,7 +423,7 @@
     margin-top: 4px;
   }
   .chat .answer:hover {
-    background: #fff2b6;
+    background: var(--hover);
   }
   @media (max-width: 359px) {
     .chat .answer {
@@ -1036,9 +1040,9 @@
   flex-wrap: wrap;
 }
 .sol-reply .field-group .saved-row button {
-  min-height: 38px;
+  min-height: 48px;
   background: white;
-  padding: 4px 10px;
+  padding: 8px 12px;
 }
 @media (max-width: 359px) {
   .sol-reply .field-group .times > *,

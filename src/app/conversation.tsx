@@ -553,12 +553,6 @@ export function Conversation({
           full trip cost.
         </p>
       )}
-      {draft.time && draft.time.until - draft.time.from < 60 && (
-        <p className="route-note">
-          This window is shorter than the one hour needed for a visit, before
-          travel.
-        </p>
-      )}
       <div className="review-footer">
         {error && (
           <div role="alert" className="note">

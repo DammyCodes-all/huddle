@@ -148,7 +148,7 @@
   font: 700 18px var(--display);
 }
 .venue-browser #extra .private-row .venue-cost > button:hover {
-  background: #bdf3da;
+  background: var(--hover);
 }
 .venue-browser #extra .private-row .venue-cost > button:focus-visible {
   outline-offset: -4px;

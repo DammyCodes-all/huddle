@@ -147,7 +147,10 @@
 @media (hover: hover) {
   .details .group .row:hover,
   .sheet button:enabled:hover {
-    background: #e8edff;
+    background: var(--hover);
+  }
+  .sheet [aria-selected="true"] button:enabled:hover {
+    background: #ffe151;
   }
 }
 @media (max-width: 540px) {

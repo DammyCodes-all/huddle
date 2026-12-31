@@ -174,7 +174,6 @@ export function VenueBrowser({
             <h1 title={title}>{title}</h1>
             <span>{date}</span>
           </div>
-          {bell}
           {mapped && (
             <div className="views">
               <button
@@ -189,7 +188,10 @@ export function VenueBrowser({
             </div>
           )}
         </div>
-        {tabs}
+        <div className="top-tools">
+          {tabs}
+          {bell}
+        </div>
       </header>
       {!showList && (
         <div id="maptools">

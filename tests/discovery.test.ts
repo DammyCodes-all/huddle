@@ -145,6 +145,31 @@ test("three stops require four legs, opening hours, availability through return 
   assert.deepEqual(rank(p), []);
 });
 
+test("short visits are flexible unless a published session sets the time", () => {
+  const { rank, plan, venue } = fixture();
+  const p = plan("a");
+  p.stops = [{ venue: "stop", start: 750, duration: 40 }];
+  assert.equal(rank(p).length, 1);
+  venue.session = { start: 750, duration: 40 };
+  assert.equal(rank(p).length, 1);
+  venue.session.duration = 45;
+  assert.deepEqual(rank(p), []);
+});
+
+test("last entry is a latest start, not a shortened closing time", () => {
+  const { rank, plan, venue } = fixture();
+  const p = plan("a");
+  p.stops = [{ venue: "stop", start: 750, duration: 120 }];
+  venue.lastEntry = 750;
+  assert.equal(rank(p).length, 1);
+  venue.lastEntry = 749;
+  assert.deepEqual(rank(p), []);
+  // A visit may run well past lastEntry + 60 while the venue stays open.
+  venue.lastEntry = 750;
+  p.stops = [{ venue: "stop", start: 750, duration: 240 }];
+  assert.equal(rank(p).length, 1);
+});
+
 test("creation requires a real date on or after today in the outing city", () => {
   for (const day of [
     undefined,

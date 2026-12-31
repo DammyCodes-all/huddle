@@ -51,6 +51,7 @@
   justify-content: center;
   gap: 9px;
   min-height: 48px;
+  padding: 8px 14px;
   border-radius: 16px;
   color: inherit;
   background: transparent;
@@ -158,6 +159,9 @@
 .tabs button {
   flex: 1;
   font-size: 16px;
+}
+.tabs button:hover {
+  background: var(--hover);
 }
 .tabs button[aria-pressed="true"] {
   background: white;
@@ -331,8 +335,14 @@
 .panel summary,
 .panel .text {
   margin: 10px auto -6px;
+  padding: 0;
   color: var(--brand);
   font-size: 15px;
+}
+.panel summary:hover,
+.panel .text:hover {
+  background: transparent;
+  color: var(--ink);
 }
 .panel summary:after {
   content: "＋";
@@ -441,7 +451,7 @@
   }
   .tabs button {
     font-size: 14px;
-    padding: 3px;
+    padding: 6px 10px;
     gap: 5px;
   }
   .panel h2 {
@@ -506,11 +516,22 @@
   padding: 0;
   min-height: 48px;
 }
+.panel dd .text:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
+.page .secondary {
+  padding: 0;
+}
+.page .secondary:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+}
 .panel .detail {
   width: 100%;
   min-height: 48px;
   height: auto;
-  padding: 10px 4px;
+  padding: 10px 12px;
   border-bottom: 1px solid #10134430;
   border-radius: 0;
   justify-content: space-between;

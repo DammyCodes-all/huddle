@@ -139,6 +139,7 @@
 }
 .welcome .secondary {
   color: var(--brand);
+  padding: 0;
 }
 .setup h1 {
   font-size: clamp(36px, 6vw, 62px);
@@ -242,11 +243,15 @@
 }
 @media (hover: hover) {
   .welcome button:hover:enabled {
-    background: #fff;
+    background: var(--hover);
   }
   .welcome .primary:hover:enabled,
   .card button[type="submit"]:hover:enabled {
     background: #ffe151;
+  }
+  .welcome .secondary:hover:enabled {
+    background: transparent;
+    color: var(--ink);
   }
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -611,12 +611,12 @@ test("last admission applies after travel and extra charges block a firm cap", a
     );
   }
   const [good, late, extra] = await Promise.all([
-    run("Last entry: 09:15"),
-    run("Last entry: 09:14"),
+    run("Last entry: 09:10"),
+    run("Last entry: 09:09"),
     run("Mandatory booking fee: ₦200"),
   ]);
-  assert.equal(good[0]?.start, 555);
-  assert.equal(good[0]?.facts?.lastEntry, 555);
+  assert.equal(good[0]?.start, 550);
+  assert.equal(good[0]?.facts?.lastEntry, 550);
   assert.deepEqual(late, []);
   assert.deepEqual(extra, []);
 });

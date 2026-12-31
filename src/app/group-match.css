@@ -179,6 +179,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
+  padding: 8px 18px;
   border: var(--edge);
   box-shadow: 0 3px var(--ink);
   border-radius: 30px;

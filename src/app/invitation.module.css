@@ -146,7 +146,7 @@
   cursor: pointer;
 }
 .screen button:hover {
-  background: #fff4ce;
+  background: var(--hover);
 }
 .screen .primary {
   background: var(--sun);
@@ -168,9 +168,11 @@
   background: none;
   border: none;
   font-size: 16px;
+  padding: 0;
 }
 .screen .plain:hover {
-  background: #edf0ff;
+  background: transparent;
+  color: var(--ink);
 }
 .screen :focus-visible {
   outline: var(--focus);

@@ -70,7 +70,7 @@
     flex: none;
   }
   button:hover {
-    background: #fff2bc;
+    background: var(--hover);
   }
   button:active {
     transform: translateY(2px);
@@ -161,10 +161,14 @@
   }
   .text {
     color: var(--brand);
-    padding: 8px;
+    padding: 0;
     gap: 4px;
     width: 100%;
     margin-top: 8px;
+  }
+  .text:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ink);
   }
   .line button,
   .profile button {
@@ -257,6 +261,7 @@
   .line .text,
   .profile .text {
     margin-bottom: 0;
+    padding: 0;
   }
   [role="alert"] {
     color: #9e231c;
@@ -433,7 +438,7 @@
     }
     .line button,
     .profile button {
-      padding: 3px;
+      padding: 8px 12px;
     }
     .setting {
       gap: 5px;

@@ -318,7 +318,6 @@ export function ConfirmedPlan({
                 {dest.city} · {format()}
               </span>
             </div>
-            {bell}
             {venue.point && (
               <div className="views">
                 <button
@@ -331,6 +330,7 @@ export function ConfirmedPlan({
                 </button>
               </div>
             )}
+            {bell}
           </div>
         </header>
         {!list && (

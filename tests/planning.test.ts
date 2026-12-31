@@ -288,6 +288,8 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
+      start: 621,
+      duration: 258,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -300,6 +302,8 @@ test("check private windows against slower estimates and refuse unsupported cons
   assert.deepEqual(await evaluate(), [
     {
       ...option,
+      start: 621,
+      duration: 258,
       activity: listing.activity,
       point: { lat: listing.lat, lon: listing.lon },
     },
@@ -314,6 +318,41 @@ test("check private windows against slower estimates and refuse unsupported cons
   };
   assert.deepEqual(await evaluate(), []);
   input.answers[0] = { ...answer, trip: { ...trip, travel: null } };
+  assert.deepEqual(await evaluate(), []);
+});
+
+test("visits use the shared window, capped by everyone's return and last entry as a latest start", async () => {
+  const input: Input = {
+    destination,
+    revision: "test",
+    answers: [answer, answer],
+  };
+  const listing = {
+    ...option,
+    activity: "park" as const,
+    lat: 51.5,
+    lon: -0.1,
+    free: true,
+    hours: [540, 1020] as [number, number],
+    facts: { lastEntry: 700 },
+    checked: now,
+  };
+  const route = async () => ({
+    status: "ok" as const,
+    value: { minutes: 21, meters: 100, fare: null },
+  });
+  const evaluate = () =>
+    evaluateListings(input, [listing], async () => true, [route, route], now);
+  // Start on arrival and leave enough time for the 21-minute trip home.
+  const [visit] = await evaluate();
+  assert.equal(visit?.start, 621);
+  assert.equal(visit?.duration, 258);
+  assert.equal(visit?.facts?.lastEntry, 700);
+  listing.hours = [618, 644];
+  listing.facts.lastEntry = 621;
+  assert.equal((await evaluate())[0]?.duration, 23);
+  // Arriving after last entry rejects instead of clipping the visit.
+  listing.facts.lastEntry = 620;
   assert.deepEqual(await evaluate(), []);
 });
 
@@ -427,6 +466,8 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
         },
       ],
     },
+    start: 620,
+    duration: 260,
     activity: "park",
     point: { lat: poi.lat, lon: poi.lon },
   };
@@ -491,6 +532,8 @@ test("live-shaped Geoapify detail identifiers and two-way routing, rejecting a m
   };
   assert.equal((await venues())[0]?.venueOnly, "idea");
   skipped.answers[1]!.trip!.until = 650;
+  assert.equal((await venues())[0]?.duration, 50);
+  skipped.answers[0]!.trip!.from = 650;
   assert.deepEqual(await venues(), []);
   hours = "Tu-Fr 09:00-17:00";
   assert.equal(routes, 4);
@@ -796,7 +839,7 @@ test("evaluation diagnostics classify filters, feasibility, routing, cancellatio
       reason: "no_feasible_plan",
       detail: "schedule",
       stage: "filter",
-      listings: [{ ...listing(), hours: [870, 900] }],
+      listings: [{ ...listing(), hours: [900, 930] }],
       providers: [unused, unused],
     },
     {
@@ -946,7 +989,7 @@ test("discovery diagnostics record provider, candidate and screening outcomes", 
           {
             properties: {
               ...poi,
-              opening_hours: "Mo-Su 14:30-15:00",
+              opening_hours: "Mo-Su 15:00-15:30",
               datasource: {
                 raw: { osm_type: "n", osm_id: 123, fee: "no" },
               },
@@ -1138,12 +1181,36 @@ test("three stops include transfers, all four flat fares and a shorter fallback"
   );
   assert.deepEqual(
     [result.start, ...result.onward!.map((s) => s.start)],
-    [615, 690, 765],
+    [612, 768, 924],
   );
+  const stops = [result, ...result.onward!];
+  assert.ok(stops.every((s) => s.duration >= 60));
+  assert.ok(stops.at(-1)!.start + stops.at(-1)!.duration <= 1080 - 12);
   assert.doesNotMatch(
     JSON.stringify(result),
     /fixedFare|2800|700|Private area/,
   );
+  const mixed = await evaluateListings(
+    input,
+    venues.map((v, i) =>
+      i === 1
+        ? {
+            ...v,
+            facts: {
+              sessions: [{ title: "Short film", start: 800, duration: 40 }],
+            },
+          }
+        : v,
+    ),
+    async () => true,
+    [route, route],
+    now,
+  );
+  const fixed = mixed[0]?.onward?.[0];
+  assert.equal(fixed?.start, 800);
+  assert.equal(fixed?.duration, 40);
+  assert.ok(mixed[0]!.duration > 60);
+  assert.ok(mixed[0]!.start + mixed[0]!.duration + 12 <= 800);
   const deeper = Array.from({ length: 6 }, (_, i) => ({
     ...venues[0]!,
     name: "Museum " + i,

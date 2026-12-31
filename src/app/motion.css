@@ -74,7 +74,6 @@
   .waiting dialog[open] .roster > div:nth-child(n + 7) {
     animation-delay: 135ms;
   }
-  .waiting .receipt,
   .waiting .summary strong,
   .waiting dialog [role="status"],
   [data-copied="true"] {

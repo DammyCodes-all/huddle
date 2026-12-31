@@ -35,7 +35,6 @@
   .date,
   .faces,
   .crew,
-  .receipt,
   .dots {
     display: flex;
     align-items: center;
@@ -69,7 +68,7 @@
     justify-content: center;
   }
   button:hover {
-    background: #fff0ac;
+    background: var(--hover);
   }
   button:active {
     transform: translateY(2px);
@@ -154,9 +153,14 @@
   .secondary {
     border: none;
     color: var(--brand);
-    padding: 4px;
+    padding: 0;
     background: transparent;
     gap: 3px;
+  }
+  .text:hover:not(:disabled),
+  .secondary:hover:not(:disabled) {
+    background: transparent;
+    color: var(--ink);
   }
   .date svg {
     color: var(--brand);
@@ -226,12 +230,6 @@
     color: #41446d;
     font-size: 15px;
     margin-top: 10px;
-  }
-  .receipt {
-    margin-top: 16px;
-    justify-content: center;
-    font-weight: bold;
-    font-size: 15px;
   }
   .primary,
   .secondary {
@@ -388,9 +386,6 @@
     .crew {
       gap: 2px;
     }
-    .receipt {
-      font-size: 14px;
-    }
     .summary p {
       font-size: 14px;
     }
@@ -403,7 +398,7 @@
     }
     .text {
       font-size: 13px;
-      padding: 1px;
+      padding: 0;
     }
     .faces > * + * {
       margin-left: -9px;
@@ -414,6 +409,7 @@
   }
 
   .account {
+    margin-left: auto;
     max-width: 55%;
   }
   .account svg {

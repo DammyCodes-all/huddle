@@ -38,6 +38,10 @@ const venueEvidence = z.strictObject({
   admission: price,
   day: z.iso.date(),
   hours: z.tuple([minute, minute]).nullable(),
+  lastEntry: minute.optional(),
+  session: z
+    .strictObject({ start: minute, duration: minute.min(1) })
+    .optional(),
 });
 export type Venue = z.infer<typeof venueEvidence>;
 const group = z.strictObject({
@@ -87,7 +91,15 @@ function evaluate(
       return;
     const start = at(stop.start);
     const end = start + stop.duration;
-    if (start < at(venue.hours[0]) || end > at(venue.hours[1])) return;
+    if (
+      (venue.session &&
+        (stop.start !== venue.session.start ||
+          stop.duration !== venue.session.duration)) ||
+      start < at(venue.hours[0]) ||
+      end > at(venue.hours[1]) ||
+      (venue.lastEntry !== undefined && stop.start > venue.lastEntry)
+    )
+      return;
     schedule.push({ start, end });
     if (venue.admission === null) gap = true;
     else if (venue.admission.currency !== place.currency) return;
