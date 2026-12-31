@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 export const message =
   "Let’s plan a day out! Join my Huddle and tell Sol what works for you.";
 export function inviteText(link: string) {
@@ -9,13 +9,20 @@ export function ShareActions({
   preview,
   primary = "primary",
   fallback = "fallback",
+  linkOnly = false,
+  rowAction,
+  rowClassName,
 }: {
   link: string;
   preview?: () => void;
   primary?: string;
   fallback?: string;
+  linkOnly?: boolean;
+  rowAction?: ReactNode;
+  rowClassName?: string;
 }) {
   const invite = inviteText(link);
+  const copiedText = linkOnly ? link : invite;
   const label = (
     <>
       <Whatsapp /> Share on WhatsApp
@@ -37,12 +44,45 @@ export function ShareActions({
   async function copy() {
     set("copying");
     try {
-      await navigator.clipboard.writeText(invite);
+      await navigator.clipboard.writeText(copiedText);
       set("copied");
     } catch {
       set("manual");
     }
   }
+  const copyButton = (
+    <button
+      className="copyInvite"
+      disabled={status === "copying"}
+      onClick={copy}
+      title={linkOnly ? "Copy the room link" : "Copy the message and room link"}
+    >
+      <svg
+        width="21"
+        height="21"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+        stroke="currentColor"
+        fill="none"
+        strokeWidth="2"
+        strokeLinecap="round"
+      >
+        <rect x="8" y="8" width="13" height="13" rx="4" />
+        <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
+      </svg>
+      <span aria-live="polite" data-copied={status === "copied"}>
+        {status === "copying"
+          ? "Copying…"
+          : status === "copied"
+            ? linkOnly
+              ? "Link copied"
+              : "Invite copied"
+            : linkOnly
+              ? "Copy link"
+              : "Copy invite"}
+      </span>
+    </button>
+  );
   return (
     <>
       {preview ? (
@@ -59,41 +99,22 @@ export function ShareActions({
           {label}
         </a>
       )}
-      <button
-        className="copyInvite"
-        disabled={status === "copying"}
-        onClick={copy}
-        title="Copy the message and room link"
-      >
-        <svg
-          width="21"
-          height="21"
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          stroke="currentColor"
-          fill="none"
-          strokeWidth="2"
-          strokeLinecap="round"
-        >
-          <rect x="8" y="8" width="13" height="13" rx="4" />
-          <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
-        </svg>
-        <span aria-live="polite" data-copied={status === "copied"}>
-          {status === "copying"
-            ? "Copying…"
-            : status === "copied"
-              ? "Invite copied"
-              : "Copy invite"}
-        </span>
-      </button>
+      {rowAction ? (
+        <div className={rowClassName}>
+          {copyButton}
+          {rowAction}
+        </div>
+      ) : (
+        copyButton
+      )}
       {status === "manual" && (
         <label className={fallback}>
-          Copy the message and link
+          {linkOnly ? "Copy the link" : "Copy the message and link"}
           <textarea
             ref={field}
             readOnly
             rows={5}
-            value={invite}
+            value={copiedText}
             onFocus={(e) => e.target.select()}
           />
         </label>

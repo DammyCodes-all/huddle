@@ -249,6 +249,26 @@
     margin: 12px 0 -10px;
     gap: 8px;
   }
+  .subActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .subActions > * {
+    flex: 1 1 40%;
+    min-width: 0;
+  }
+  .subAction {
+    min-height: 50px;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .subAction svg {
+    width: 20px;
+    height: 20px;
+    flex: none;
+  }
   .dots i {
     background: var(--brand);
     border-radius: 50%;
@@ -388,6 +408,15 @@
     }
     .summary p {
       font-size: 14px;
+    }
+    .subAction {
+      font-size: 15px;
+      padding-inline: 10px;
+      gap: 6px;
+    }
+    .subAction svg {
+      width: 18px;
+      height: 18px;
     }
   }
   @media (max-width: 360px) {
@@ -536,6 +565,15 @@
   min-height: 50px;
   margin-top: 14px;
   gap: 9px;
+  background: #e9efff;
+  box-shadow: 0 3px var(--ink);
+}
+.waiting .copyInvite:hover {
+  background: var(--hover);
+}
+.waiting .copyInvite:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--ink);
 }
 .waiting .invitePreview {
   white-space: pre-line;

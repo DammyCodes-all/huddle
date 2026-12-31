@@ -2,12 +2,12 @@ import { FactSources, SessionList } from "./venue-evidence";
 import { venueContext } from "../venue-context";
 import { money } from "./group-match";
 import { Progress } from "./progress";
-import { describeVenue, galleryProfile, venueMedia } from "../venue-copy";
+import { describeVenue, galleryProfile } from "../venue-copy";
 import { useEffect, useRef, useState } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Destination } from "./conversation";
-import { VenueBrowser, PhotoCredit, Directions } from "./venue-browser";
+import { VenueBrowser, Directions } from "./venue-browser";
 import { clockRange, datedTime } from "../time";
 import s from "./explore.module.css";
 
@@ -361,13 +361,6 @@ export function Explore({
             )}
             <p>Check round-trip costs before choosing.</p>
             {place && <Directions venue={venues[index]!} />}
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-            >
-              © OpenStreetMap contributors
-            </a>
           </>
         }
         actions={
@@ -482,21 +475,6 @@ export function Explore({
                     <p>
                       Details have expired. Check the listing before planning.
                     </p>
-                  )}
-                  <p>
-                    <a
-                      target="_blank"
-                      rel="noreferrer"
-                      href={selected.place.url}
-                    >
-                      View OpenStreetMap listing
-                    </a>
-                  </p>
-                  {venueMedia(selected.place) && (
-                    <details className="source-links">
-                      <summary>Data sources</summary>
-                      <PhotoCredit venue={selected.place} />
-                    </details>
                   )}
                   Travel costs are still unknown.
                 </>

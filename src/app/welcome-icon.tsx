@@ -211,6 +211,17 @@ const icons = {
       />
     </>
   ),
+  chat: (
+    <>
+      <path
+        d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.5"
+      />
+    </>
+  ),
   up: (
     <>
       <path
