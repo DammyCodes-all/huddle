@@ -52,6 +52,7 @@
   }
   .signal #eyes {
     transform-origin: 100px 91px;
+    animation: sol-blink 5.8s infinite;
   }
   .signal #smile {
     transform-origin: 100px 115px;
@@ -84,7 +85,9 @@
     transition-delay: 0.07s;
   }
   .signal[data-state="thinking"] #eyes {
-    animation: sol-look-up 1.12s both;
+    animation:
+      sol-look-up 1.12s both,
+      sol-blink 5.8s 1.12s infinite;
   }
   .signal[data-state="thinking"] #pupils {
     transform: translate(0, -6px);
@@ -743,6 +746,20 @@
   34%,
   52% {
     transform: scaleY(0.15);
+  }
+}
+@keyframes sol-blink {
+  0%,
+  25%,
+  29%,
+  81%,
+  85%,
+  100% {
+    transform: none;
+  }
+  27%,
+  83% {
+    transform: scaleY(0.08);
   }
 }
 @keyframes sol-arrive {
