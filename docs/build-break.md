@@ -9,8 +9,9 @@ December 28, 2026 to January 3, 2027. Sunday January 3 at 11:59 PM Pacific is Mo
 - [x] Publish the [repository](https://github.com/DammyCodes-all/huddle) and commit the [build log](../hackathon.md).
 - [x] Test Huddle on physical devices and confirm that [AssemblyAI](voice.md) returns live transcripts. The project owner reported both checks in the [December 31 log](../hackathon.md#2026-12-31---ca3b7fd).
 - [ ] Try synthetic Lagos place names and naira amounts. Check transcript corrections, typed fallback and what a second guest can see. Review provider retention settings.
-- [ ] Deploy the app and add the public HTTPS link and current deployment details to the README and build log.
-- [ ] Open the deployed app signed out. Use two devices to check private replies, room updates, link re-entry and anonymous voting. Repeat on a slow connection.
+- [x] Deploy [Huddle](https://huddle-xi-khaki.vercel.app) on Vercel with Convex production. See the [release checklist](deployment.md) and [build log](../hackathon.md).
+- [x] Verify [production](../hackathon.md#2027-01-01---25d3a49) with two scripted guests, a signed-out browser, a throttled connection and desktop and mobile browser sizes.
+- [ ] Repeat the production invitation and voting flow on two physical devices. Check the preview inside WhatsApp.
 - [ ] Run a clean install, review Git history for secrets and verify that the repo opens signed out.
 - [ ] Confirm the team details, app name, short summary, live URL, repo URL and partners on the [entry form](https://buildbreak.sh/). Submit with team authorization and save the confirmation.
 

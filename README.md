@@ -6,9 +6,9 @@ Dinner sounds good. Then you add the ride home and realise it’s more than you 
 
 Huddle gives each friend a private place to answer that question. Tell Sol, the little sun in the room, when you’re free, what sounds fun and what you can spend. Your friends see the plan and never see the budget you entered.
 
-**Build Break · Week 3** · [Build log](hackathon.md) · [Run locally](#run-locally) · [How Sol plans an outing](docs/architecture.md)
+**[Open Huddle](https://huddle-xi-khaki.vercel.app)** · Build Break Week 3 · [Build log](hackathon.md) · [Run locally](#run-locally) · [How Sol plans an outing](docs/architecture.md)
 
-The public app hasn’t launched yet. I’ve tested Huddle on my own devices and verified that AssemblyAI transcribes voice replies. In a separate [hosted development test](hackathon.md#2026-12-31---ca3b7fd), Huddle found three possible venues for a London museum trip without a shortlist. Two scripted guests agreed on a plan. Admission prices were still unconfirmed.
+I’ve tested Huddle on my own devices and verified that AssemblyAI transcribes voice replies. In a separate [hosted development test](hackathon.md#2026-12-31---ca3b7fd), Huddle found three possible venues for a London museum trip without a shortlist. Two scripted guests agreed on a plan. Admission prices were still unconfirmed.
 
 ## Try a day out with a friend
 
@@ -75,6 +75,8 @@ For hosted development, run `npx convex login` and `npx convex dev --configure`.
 Run `npm run check` for formatting, route types, strict TypeScript checks, tests and a production build. Use `npm run format` to reformat and `npm start` to try the built app. Regenerate `convex/_generated` through the Convex CLI after backend changes.
 
 ## Contributor guide
+
+- [Production settings and release checklist](docs/deployment.md)
 
 - [Build tracker · phases and completion checklist](ROADMAP.md)
 - [Accepted architecture · How Sol plans an outing](docs/architecture.md)

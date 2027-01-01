@@ -3,24 +3,24 @@
 - **Project:** Huddle
 - **Event:** Build Break
 - **What it does:** Helps friends plan a day out while keeping personal constraints private.
-- **Live app:** not deployed
+- **Live app:** https://huddle-xi-khaki.vercel.app
 - **Repo:** https://github.com/DammyCodes-all/huddle
-- **Frontend:** not deployed
-- **Convex deployment:** https://glorious-rabbit-223.convex.cloud
+- **Frontend:** Next.js on Vercel
+- **Convex deployment:** https://effervescent-porpoise-789.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, firecrawl, mastra, assemblyai
-- **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions on local and hosted development deployments
+- **Convex features:** schema, indexed queries, atomic mutations, subscriptions, scheduled updates and Node actions in local development, hosted development and production
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` for voice drafts (live transcription verified by the project owner)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2026-12-31T22:05:01Z
+- **Last updated:** 2027-01-01T19:46:05Z
 
 ## Partner evidence
 
-- **Convex:** local and hosted development queries, atomic mutations and scheduled group progress isolate private replies, rotate guest sessions and bind private journey estimates to the current room revision (`convex/schema.ts`, `convex/guests.ts`, `convex/batches.ts`, `convex/planning.ts`, `src/app/room.tsx`).
+- **Convex:** production and development queries, atomic mutations and scheduled group progress isolate private replies, rotate guest sessions and bind private journey estimates to the current room revision (`convex/schema.ts`, `convex/guests.ts`, `convex/batches.ts`, `convex/planning.ts`, `src/app/room.tsx`).
 - **Firecrawl:** hosted development verified two public venue text checks and five-city Search responses; the planner uses bounded search and scraping for matching public venue pages and linked HTML menus. Verified hours from the five-city sample came from listings, not scraped pages (`convex/discovery.ts`, `src/server/sourceCheck.ts`, `src/server/venueSite.ts`, `tests/site.test.ts`, `docs/discovery.md`).
 - **Mastra:** server-side workflows validate synthetic Cloudflare drafts and bound retries; the optional discovery agent selects seven bounded tools using anonymous cost and schedule signals. Hosted development probes compare it with deterministic rules; the agent is opt-in and cannot override firm caps or publish plans (`src/server/solTurn.ts`, `src/server/solProbe.ts`, `src/server/researchAgent.ts`, `src/server/itineraries.ts`, `convex/solCheck.ts`, `tests/agent.test.ts`, `docs/discovery.md`).
-- **AssemblyAI:** The project owner verified live transcription. When a guest chooses Send, Huddle uploads the clip to a Convex action that checks consent before forwarding it to AssemblyAI when enabled. Guests can edit the draft or type instead. Provider retention settings remain unverified (`src/app/voice.tsx`, `convex/solCheck.ts`, `src/server/voice.ts`, `docs/voice.md`).
+- **AssemblyAI:** The project owner verified live transcription. A synthetic recording also passed through the production voice flow. When a guest chooses Send, Huddle uploads the clip to a Convex action that checks consent before forwarding it to AssemblyAI when enabled. Guests can edit the draft or type instead. Provider retention settings remain unverified (`src/app/voice.tsx`, `convex/solCheck.ts`, `src/server/voice.ts`, `docs/voice.md`).
 
 ## Log
 
@@ -132,3 +132,9 @@ Room links show Sol while Huddle restores the session and waits for the first Co
 
 The project owner reported testing Huddle on physical devices and confirmed that AssemblyAI returned live transcriptions for voice drafts (`src/app/voice.tsx`, `convex/solCheck.ts`, `src/server/voice.ts`).
 Separately, a scripted test on hosted Convex development used two guest sessions. Huddle found three tentative London venues without a supplied list, and both guests confirmed the same plan (`convex/planWorker.ts`, `src/server/itineraries.ts`, `convex/decisions.ts`).
+
+### 2027-01-01 - 25d3a49
+
+Deployed Huddle to Vercel and Convex production. Two synthetic guests joined a London outing, spoke to Sol through typed messages and confirmed their private replies. AssemblyAI returned the expected keyword from a synthetic recording (`src/app/api/guest/route.ts`, `convex/solCheck.ts`, `src/server/voice.ts`).
+The planner found three options. After three reviews, both guests voted, saw the same winning venue and saved different private RSVPs (`convex/planWorker.ts`, `convex/decisions.ts`).
+Desktop and mobile-width Chromium received Convex updates and opened the ticket. The plan survived a throttled reconnect and reload. A signed-out visitor saw the access request. All eight preview routes passed crawler checks (`src/app/confirmed-plan.tsx`, `scripts/check-social.py`).
