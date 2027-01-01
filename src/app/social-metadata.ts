@@ -52,14 +52,11 @@ export async function socialMetadata(kind: Card): Promise<Metadata> {
           alt,
         },
         {
-          url:
-            kind === "home"
-              ? origin + "/og/v2/home-square.png"
-              : image + "-square.png",
+          url: origin + "/og/v2/" + kind + "-square.png",
           width: 630,
           height: 630,
           type: "image/png",
-          alt: kind === "home" ? "Huddle. " + alt : alt.split(/[.!?] /).at(-1),
+          alt: "Huddle. " + alt,
         },
       ],
     },

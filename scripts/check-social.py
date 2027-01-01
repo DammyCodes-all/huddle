@@ -25,7 +25,7 @@ class Head(HTMLParser):
 for kind in "home room invite explore plan vote rsvp album".split():
     path = "/" if kind == "home" else "/share/" + kind
     wide = origin + "/og/v1/" + kind + ".png"
-    square = origin + "/og/v2/home-square.png" if kind == "home" else wide[:-4] + "-square.png"
+    square = origin + "/og/v2/" + kind + "-square.png"
     for agent in agents:
         request = Request(base + path + "?utm_source=test-tracker", headers={"User-Agent": agent})
         with urlopen(request, timeout=15) as response:

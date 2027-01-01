@@ -15,8 +15,8 @@ test("Every share type has a wide PNG and separate compact artwork", () => {
       ["-square", 630],
     ] as const) {
       const bytes = readFileSync(
-        kind === "home" && suffix
-          ? "public/og/v2/home-square.png"
+        suffix
+          ? "public/og/v2/" + kind + suffix + ".png"
           : "public/og/v1/" + kind + suffix + ".png",
       );
       assert.equal(bytes.subarray(1, 4).toString(), "PNG");
