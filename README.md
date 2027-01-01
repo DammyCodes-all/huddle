@@ -93,7 +93,7 @@ Google Calendar opens a prefilled event for you to save. You can also download a
 
 ## Social previews
 
-Set `HUDDLE_PUBLIC_URL` to the public HTTPS origin before building for release. Without it, metadata uses the Vercel production domain, then the Vercel deployment domain, then the request host. Configure the reverse proxy to preserve and validate the public Host header. The host must serve both the HTML and `/og/v1/*.png` without sign-in or bot challenges.
+Set `HUDDLE_PUBLIC_URL` to the public HTTPS origin before building for release. Without it, metadata uses the Vercel production domain, then the Vercel deployment domain, then the request host. Configure the reverse proxy to preserve and validate the public Host header. The host must serve both the HTML and `/og/v*/*.png` without sign-in or bot challenges.
 
 The landing page uses the app image. New room invitations use `/share/room#room=…`. Existing links beginning with `/#room=` still work and preview as the landing page. Copying the browser URL during exploration, voting or confirmation selects `/share/explore`, `/share/vote` or `/share/plan`. The fragment carries room access and never enters metadata. Treat the full invitation as sensitive because anyone you send it to can receive that fragment.
 
