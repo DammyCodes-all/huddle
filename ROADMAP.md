@@ -1,6 +1,6 @@
 # Huddle build tracker
 
-**In progress · 3.2 verification and 3.3 voice development**. [Phase 2.3 merged in PR #5](https://github.com/DammyCodes-all/huddle/pull/5). Phases 2.4 and 3.1 are verified in development. Phase 2.3 still needs the two-phone check.
+**Live · Submission pending** · [Open Huddle](https://huddle-xi-khaki.vercel.app) · [Track the remaining submission work](docs/build-break.md#submission-checklist)
 
 Follow the [architecture](docs/architecture.md), [design decisions](docs/design.md) and [acceptance checks](docs/decisions.md). This is a solo build with a $0 service budget. · [Proof and sources](assets/brand/README.md)
 
@@ -55,7 +55,7 @@ Start after the core identity is settled. Synthetic data can support local tests
 
 - [x] **2.1 · Development environment**
   - [x] Establish Node 24, the npm lockfile and [CI checks](.github/workflows/checks.yml).
-  - [x] Verify the isolated [local Convex backend](README.md#isolated-backend-development) with the CLI and an empty schema.
+  - [x] Verify the isolated [local Convex backend](README.md#run-locally) with the CLI and an empty schema.
   - [x] Verify hosted development access. The signed-in CLI returned an empty database for `npx convex data --deployment huddle:dev` and the browser client connected over WebSocket.
   - [x] Check that only public endpoints use NEXT_PUBLIC_, that .env.local is ignored and that [Convex Free hard caps apply](docs/guest-sessions.md#development-budget).
 - [x] **2.2 · Identity and storage** · [Design and verification](docs/guest-sessions.md)
@@ -181,7 +181,8 @@ Follow the [Build Break checklist](docs/build-break.md). Keep deployment and sub
   - [ ] Run a clean install and npm run check. Test phones, keyboard, reduced motion, slow networks and provider failures.
   - [ ] Audit shared payloads, HTML, previews, traces, recovery links and Git history for sensitive information.
 - [ ] **5.2 · Release**
-  - [ ] Confirm free hosting eligibility, usage limits and owner approval. Deploy matching frontend and backend.
+  - [x] Deploy [Huddle](https://huddle-xi-khaki.vercel.app) and Convex production. See the [release record](hackathon.md#2027-01-01---25d3a49).
+  - [ ] Recheck free hosting eligibility and usage limits before submission.
   - [ ] Verify signed-out access and rehearse the six-friend dinner, ride home, private adjustment and voting fallback.
 - [ ] **5.3 · Submission**
   - [ ] Record verified URLs, partner evidence and source paths. Confirm the live rules, deadline and solo entry.
