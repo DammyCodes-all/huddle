@@ -13,7 +13,7 @@
 - **Auth:** room-scoped guest sessions and one-use recovery
 - **AI models:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast` and `@cf/openai/gpt-oss-20b` (synthetic development tests only); AssemblyAI `universal-2` for voice drafts (live transcription verified by the project owner)
 - **Started:** 2026-12-24T10:22:09Z
-- **Last updated:** 2027-01-01T19:46:05Z
+- **Last updated:** 2027-01-02T14:35:24Z
 
 ## Partner evidence
 
@@ -138,3 +138,9 @@ Separately, a scripted test on hosted Convex development used two guest sessions
 Deployed Huddle to Vercel and Convex production. Two synthetic guests joined a London outing, spoke to Sol through typed messages and confirmed their private replies. AssemblyAI returned the expected keyword from a synthetic recording (`src/app/api/guest/route.ts`, `convex/solCheck.ts`, `src/server/voice.ts`).
 The planner found three options. After three reviews, both guests voted, saw the same winning venue and saved different private RSVPs (`convex/planWorker.ts`, `convex/decisions.ts`).
 Desktop and mobile-width Chromium received Convex updates and opened the ticket. The plan survived a throttled reconnect and reload. A signed-out visitor saw the access request. All eight preview routes passed crawler checks (`src/app/confirmed-plan.tsx`, `scripts/check-social.py`).
+
+### 2027-01-02 - 9ffaef6
+
+Action buttons now show progress while a guest saves a reply, shares an invite or confirms a plan (`src/app/conversation.tsx`, `src/app/share-actions.tsx`, `src/app/confirmed-plan.tsx`, `tests/layout.test.ts`).
+A clean checkout passed `npm ci` and `npm run check` on Node 24, including all 198 tests and the production build.
+Finished the [90-second London demo](docs/build-break.md#recorded-demo) with synthetic replies and illustrative costs. Verified both narrated exports at 60 fps with matching audio and English captions.
