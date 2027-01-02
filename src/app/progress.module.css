@@ -86,6 +86,7 @@ script[data-room] + .boot {
   box-sizing: border-box;
   display: block;
   flex: 0 0 1em;
+  width: 1em;
   height: 1em;
   border: 2px solid currentColor;
   border-right-color: transparent;

@@ -47,6 +47,11 @@
     opacity: 1;
   }
 }
+@keyframes huddleBusy {
+  50% {
+    filter: brightness(0.95);
+  }
+}
 @keyframes sol-rotate {
   to {
     transform: rotate(1turn);
@@ -79,7 +84,14 @@
     d: var(--ray-7);
   }
 }
+button[aria-busy="true"]:disabled {
+  opacity: 0.9 !important;
+  cursor: progress;
+}
 @media (prefers-reduced-motion: no-preference) {
+  button[aria-busy="true"]:not(:active) {
+    animation: huddleBusy 1.2s ease-in-out infinite;
+  }
   .sol-rays {
     transform-origin: center;
     animation:

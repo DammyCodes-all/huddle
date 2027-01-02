@@ -3,6 +3,7 @@ import { localTime } from "../time";
 import { Voice } from "./voice";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { ConversationSol, lockIcon, sendIcon } from "./conversation-art";
+import { Progress } from "./progress";
 import "./conversation.css";
 
 import { Stamp, titles } from "./stamps";
@@ -328,6 +329,7 @@ export function Chat({
               <button
                 className="cta"
                 disabled={blocked}
+                aria-busy={pending || undefined}
                 onClick={() => {
                   saveHistory(historyKey, [
                     ...messages,
@@ -336,7 +338,11 @@ export function Chat({
                   confirm(draft);
                 }}
               >
-                {pending ? "Sending request…" : "Confirm request"}
+                {pending ? (
+                  <Progress>Sending request…</Progress>
+                ) : (
+                  "Confirm request"
+                )}
               </button>
               <button disabled={pending} onClick={edit}>
                 Edit reply

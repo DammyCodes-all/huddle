@@ -1,6 +1,6 @@
 import { FactSources } from "./venue-evidence";
 import { venueContext, priceDifference } from "../venue-context";
-import { Progress } from "./progress";
+import { Progress, type PendingAction } from "./progress";
 import { Plan, CostLabel, Receipt } from "./plan";
 import { useDecision, type Controls } from "./decision";
 import { describeVenue, galleryProfile } from "../venue-copy";
@@ -32,7 +32,7 @@ type Props = {
   back: () => void;
   retry?: () => void;
   review?: () => void;
-  progress?: string;
+  loading?: PendingAction | null;
   blocked: boolean;
   error: string;
   readCosts: () => Promise<Costs>;
@@ -174,11 +174,12 @@ function PrivateCost({
     <>
       <button
         className="primary"
-        aria-label="See my costs"
+        aria-label={busy ? "Checking your costs…" : "See my costs"}
         disabled={busy || blocked}
+        aria-busy={busy || undefined}
         onClick={read}
       >
-        <CostLabel />
+        {busy ? <Progress>Checking costs…</Progress> : <CostLabel />}
       </button>
       <dialog
         ref={dialog}
@@ -212,7 +213,7 @@ export function GroupMatch({
   retry,
   readCosts,
   blocked,
-  progress,
+  loading,
   error,
 }: Props) {
   const [expanded, expand] = useState(false);
@@ -381,7 +382,7 @@ export function GroupMatch({
           index={selected}
           select={itinerary ? setStop : choosePlan}
           info={() => sources.current?.showModal()}
-          status={error || (progress ? <Progress>{progress}</Progress> : null)}
+          status={error || null}
           description={
             <>
               {visit.facts?.sessions && (
@@ -450,8 +451,16 @@ export function GroupMatch({
                 !controls?.decision &&
                 retry &&
                 now >= retryAt && (
-                  <button onClick={retry} disabled={blocked}>
-                    Search again
+                  <button
+                    onClick={retry}
+                    disabled={blocked}
+                    aria-busy={loading?.key === "plan" || undefined}
+                  >
+                    {loading?.key === "plan" ? (
+                      <Progress>{loading.label}</Progress>
+                    ) : (
+                      "Search again"
+                    )}
                   </button>
                 )}
               <Directions venue={visit} />
@@ -624,11 +633,16 @@ export function GroupMatch({
             <button
               className="primary"
               disabled={blocked || now < retryAt}
+              aria-busy={loading?.key === "plan" || undefined}
               onClick={retry}
             >
-              {now < retryAt
-                ? "Try again in " + Math.ceil((retryAt - now) / 1000) + "s"
-                : "Try again"}
+              {loading?.key === "plan" ? (
+                <Progress>{loading.label}</Progress>
+              ) : now < retryAt ? (
+                "Try again in " + Math.ceil((retryAt - now) / 1000) + "s"
+              ) : (
+                "Try again"
+              )}
             </button>
           )}
           {review && (
@@ -638,7 +652,6 @@ export function GroupMatch({
             </button>
           )}
 
-          {progress && <Progress>{progress}</Progress>}
           {error && <p role="alert">{error}</p>}
         </section>
       </main>

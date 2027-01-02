@@ -2,6 +2,7 @@ import { clockRange } from "../time";
 import { useState, type ReactNode } from "react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
+import { Progress, type PendingAction } from "./progress";
 import "./decision.css";
 
 type Watch = NonNullable<FunctionReturnType<typeof api.guests.watch>>;
@@ -11,6 +12,7 @@ export type Controls = {
   act: (op: "startDecision" | "respond" | "reopen", payload: object) => void;
   adjust: (index: number) => void;
   bell: ReactNode;
+  busy?: PendingAction | null;
 };
 export function countdown(closes: number, now: number) {
   const seconds = Math.max(0, Math.ceil((closes - now) / 1000));
@@ -52,15 +54,25 @@ export function useDecision(
   let label = index ? "Sol’s alternative" : "Sol’s best match",
     message: string | undefined,
     actions: ReactNode;
-  const button = (title: string, click: () => void, primary = true) => (
-    <button
-      disabled={disabled}
-      className={primary ? "primary" : undefined}
-      onClick={click}
-    >
-      {title}
-    </button>
-  );
+  const pending = controls?.busy;
+  const button = (
+    title: string,
+    click: () => void,
+    primary = true,
+    key?: string,
+  ) => {
+    const loading = key && pending?.key === key;
+    return (
+      <button
+        disabled={disabled}
+        className={primary ? "primary" : undefined}
+        aria-busy={loading || undefined}
+        onClick={click}
+      >
+        {loading ? <Progress>{pending!.label}</Progress> : title}
+      </button>
+    );
+  };
   if (controls && result.options.length) {
     if (!current) {
       const single = !result.options.some((o) => o.onward?.length);
@@ -80,6 +92,7 @@ export function useDecision(
           <button
             className="primary"
             disabled={disabled || closes - now <= 15000}
+            aria-busy={pending?.key === "startDecision" || undefined}
             onClick={() => {
               if (
                 window.confirm(
@@ -101,7 +114,11 @@ export function useDecision(
                 });
             }}
           >
-            Start review
+            {pending?.key === "startDecision" ? (
+              <Progress>{pending.label}</Progress>
+            ) : (
+              "Start review"
+            )}
           </button>
         </>
       ) : (
@@ -138,7 +155,7 @@ export function useDecision(
             "Would this time and location work better? Your firm limits still apply.";
         actions = (
           <>
-            {button("I’m in", () => submit(first))}
+            {button("I’m in", () => submit(first), true, "respond")}
             {button("Let’s adjust", () => controls.adjust(index), false)}
           </>
         );
@@ -162,8 +179,8 @@ export function useDecision(
         "? Everyone has to say yes.";
       actions = (
         <>
-          {button("I agree", () => submit(1))}
-          {button("No thanks", () => submit(null), false)}
+          {button("I agree", () => submit(1), true, "respond")}
+          {button("No thanks", () => submit(null), false, "respond")}
         </>
       );
     } else if (choice !== undefined) {
@@ -176,8 +193,11 @@ export function useDecision(
             "? Once submitted, your vote is final.";
       actions = (
         <>
-          {button(choice === null ? "Yes, abstain" : "Submit vote", () =>
-            submit(choice),
+          {button(
+            choice === null ? "Yes, abstain" : "Submit vote",
+            () => submit(choice),
+            true,
+            "respond",
           )}
           {button("Go back", () => confirm(undefined), false)}
         </>
@@ -194,9 +214,9 @@ export function useDecision(
       actions = (
         <>
           {included
-            ? button("Vote for this", () => confirm(index))
+            ? button("Vote for this", () => confirm(index), true, "respond")
             : button("See tied plans", () => select(first))}
-          {button("Abstain", () => confirm(null), false)}
+          {button("Abstain", () => confirm(null), false, "respond")}
         </>
       );
     }

@@ -3,10 +3,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import s from "./progress.module.css";
 
+export type PendingAction = { key: string; label: string };
+
+export function Spinner() {
+  return <span aria-hidden="true" className={s.spinner} />;
+}
+
 export function Progress({ children }: { children: ReactNode }) {
   return (
     <span className={s.progress} role="status">
-      <span aria-hidden="true" className={s.spinner} />
+      <Spinner />
       {children}
     </span>
   );

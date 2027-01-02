@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import { Spinner } from "./progress";
 export const message =
   "Let’s plan a day out! Join my Huddle and tell Sol what works for you.";
 export function inviteText(link: string) {
@@ -54,22 +55,27 @@ export function ShareActions({
     <button
       className="copyInvite"
       disabled={status === "copying"}
+      aria-busy={status === "copying" || undefined}
       onClick={copy}
       title={linkOnly ? "Copy the room link" : "Copy the message and room link"}
     >
-      <svg
-        width="21"
-        height="21"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-        stroke="currentColor"
-        fill="none"
-        strokeWidth="2"
-        strokeLinecap="round"
-      >
-        <rect x="8" y="8" width="13" height="13" rx="4" />
-        <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
-      </svg>
+      {status === "copying" ? (
+        <Spinner />
+      ) : (
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          stroke="currentColor"
+          fill="none"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <rect x="8" y="8" width="13" height="13" rx="4" />
+          <path d="M16 5V4a2 2 0 0 0-2-2H7a5 5 0 0 0-5 5v7a2 2 0 0 0 2 2h1" />
+        </svg>
+      )}
       <span aria-live="polite" data-copied={status === "copied"}>
         {status === "copying"
           ? "Copying…"

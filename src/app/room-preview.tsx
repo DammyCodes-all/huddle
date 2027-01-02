@@ -134,7 +134,11 @@ export function RoomPreview({
               </span>
             </div>
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={pending}>
+            <button
+              type="submit"
+              disabled={pending}
+              aria-busy={pending || undefined}
+            >
               {pending ? (
                 <Progress>Creating room…</Progress>
               ) : (

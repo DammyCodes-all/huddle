@@ -110,6 +110,7 @@ export function FindArea({
         className={country ? s.text : s.primary}
         data-search={country ? undefined : ""}
         disabled={busy || query.trim().length < 2 || !code}
+        aria-busy={busy || undefined}
         onClick={search}
       >
         {busy ? <Progress>Searching…</Progress> : "Search locations"}

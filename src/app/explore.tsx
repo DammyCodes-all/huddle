@@ -79,7 +79,6 @@ export function Explore({
     setOperation(action ?? op);
     setRefreshing(false);
     if (op !== "poll") setNote("");
-    setError("");
     try {
       const result = await request(
         op === "poll" ? "places" : op,
@@ -87,6 +86,7 @@ export function Explore({
       );
       if (ticket !== sequence.current) return;
       setNow(Date.now());
+      setError("");
       setFeed(result);
       if (action)
         setNote(
@@ -187,21 +187,10 @@ export function Explore({
     (!feed ||
       (tab === "All places" &&
         (feed.pending || operation === "browse" || operation === "places")));
-  const loadingList = checking && !place;
-  const progress =
-    operation === "save"
-      ? "Saving privately…"
-      : operation === "remove"
-        ? "Removing from saves…"
-        : operation === "share"
-          ? "Sending suggestion…"
-          : loadingList
-            ? ""
-            : checking
-              ? "Checking local listings…"
-              : operation === "places" || refreshing
-                ? "Refreshing places…"
-                : "";
+  const loadingList = checking && !place && !feed;
+  const progress = refreshing ? "Refreshing places…" : "";
+  const refreshingNow =
+    operation === "browse" || operation === "places" ? operation : "";
   const venues = places.map((v) => {
     const listing = lookup(v);
     const point = listing?.point ?? v.point;
@@ -260,9 +249,16 @@ export function Explore({
               {error}
               <button
                 disabled={busy}
+                aria-busy={refreshingNow ? true : undefined}
                 onClick={() => void load(feed ? "places" : "browse")}
               >
-                Refresh places
+                {refreshingNow ? (
+                  <Progress>
+                    {feed ? "Refreshing places…" : "Checking local listings…"}
+                  </Progress>
+                ) : (
+                  "Refresh places"
+                )}
               </button>
             </div>
           ) : progress ? (
@@ -302,8 +298,16 @@ export function Explore({
                       Listings may be missing or temporarily unavailable. Your
                       plans haven’t changed.
                     </p>
-                    <button onClick={() => void load("browse")}>
-                      Try again
+                    <button
+                      disabled={busy}
+                      aria-busy={operation === "browse" || undefined}
+                      onClick={() => void load("browse")}
+                    >
+                      {operation === "browse" ? (
+                        <Progress>Checking local listings…</Progress>
+                      ) : (
+                        "Try again"
+                      )}
                     </button>
                   </>
                 )
@@ -370,11 +374,24 @@ export function Explore({
                 <button
                   aria-pressed={!!saved}
                   disabled={busy}
+                  aria-busy={
+                    operation === "save" || operation === "remove"
+                      ? true
+                      : undefined
+                  }
                   onClick={() =>
                     void load("placeChange", saved ? "remove" : "save", place)
                   }
                 >
-                  {saved ? "Unsave" : "Save privately"}
+                  {operation === "save" ? (
+                    <Progress>Saving privately…</Progress>
+                  ) : operation === "remove" ? (
+                    <Progress>Removing from saves…</Progress>
+                  ) : saved ? (
+                    "Unsave"
+                  ) : (
+                    "Save privately"
+                  )}
                 </button>
               )}
               {shared
@@ -392,9 +409,14 @@ export function Explore({
                     <button
                       className="primary"
                       disabled={busy}
+                      aria-busy={operation === "share" || undefined}
                       onClick={() => select({ place, share: true })}
                     >
-                      Suggest to room
+                      {operation === "share" ? (
+                        <Progress>Sending suggestion…</Progress>
+                      ) : (
+                        "Suggest to room"
+                      )}
                     </button>
                   )}
             </>
@@ -428,12 +450,17 @@ export function Explore({
                     <button
                       className={s.primary}
                       disabled={busy}
+                      aria-busy={operation === "share" || undefined}
                       onClick={() => {
                         dialog.current?.close();
                         void load("placeChange", "share", selected.place);
                       }}
                     >
-                      Suggest anonymously
+                      {operation === "share" ? (
+                        <Progress>Sending suggestion…</Progress>
+                      ) : (
+                        "Suggest anonymously"
+                      )}
                     </button>
                   ) : (
                     <p>Refresh this listing first.</p>

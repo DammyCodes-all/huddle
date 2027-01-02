@@ -10,7 +10,7 @@ import {
 import { WelcomeIcon as Icon } from "./welcome-icon";
 import { SolPose } from "./sol-pose";
 import { Avatar, Choices } from "./avatars";
-import { Progress } from "./progress";
+import { Progress, type PendingAction } from "./progress";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../convex/_generated/api";
 import type { Identity } from "./room";
@@ -139,6 +139,7 @@ function Action({
       type={submit ? "submit" : "button"}
       className={kind}
       onClick={onClick}
+      aria-busy={progress ? true : undefined}
       {...props}
     >
       {progress ? (
@@ -247,7 +248,7 @@ export function CheckIn({
   const [avatar, pick] = useState(me?.avatar ?? 0);
   const [draft, setDraft] = useState(avatar);
   const [notice, setNotice] = useState("");
-  const [activity, setActivity] = useState("");
+  const [activity, setActivity] = useState<PendingAction | null>(null);
   const busy = !!activity;
   const [time, setTime] = useState("");
   const [snapshot, setSnapshot] = useState({ count: 0, deadline: 0 });
@@ -282,9 +283,9 @@ export function CheckIn({
     if (screen === "joined" || screen === "returning") go(screen);
     else back();
   }
-  async function run(label: string, task: () => Promise<void>) {
+  async function run(key: string, label: string, task: () => Promise<void>) {
     if (busy) return;
-    setActivity(label);
+    setActivity({ key, label });
     setNotice("");
     try {
       await task();
@@ -300,11 +301,11 @@ export function CheckIn({
         "Couldn’t save that change. Check your connection and the latest room details, then try again.",
       );
     } finally {
-      setActivity("");
+      setActivity(null);
     }
   }
   function issue() {
-    run("Creating link…", async () => {
+    run("issue", "Creating link…", async () => {
       setLink(await send("issueRecovery", { roomId: me?.roomId }));
       setCopied(false);
       setManualCopy(false);
@@ -314,6 +315,7 @@ export function CheckIn({
   }
   function saveDeadline(value: string | null) {
     run(
+      value === null ? "remove" : "deadline",
       value === null ? "Removing deadline…" : "Saving deadline…",
       async () => {
         await send("deadline", { ...auth, time: value });
@@ -321,6 +323,8 @@ export function CheckIn({
       },
     );
   }
+  const label = (key: string) =>
+    activity?.key === key ? activity.label : undefined;
   let card;
   switch (page) {
     case "profile":
@@ -333,7 +337,7 @@ export function CheckIn({
             const profile = { name: name.trim(), avatar };
             if (!profile.name)
               return setNotice("Enter a name your friends will recognise.");
-            run("Saving profile…", async () => {
+            run("profile", "Saving profile…", async () => {
               await send("profile", { ...auth, ...profile });
               update?.(profile);
               cancel();
@@ -388,7 +392,7 @@ export function CheckIn({
           <Action
             submit
             icon={me ? "edit" : "join"}
-            progress={pending ? "Joining the room…" : activity}
+            progress={pending ? "Joining the room…" : label("profile")}
           >
             {me ? "Save changes" : "Join room"}
           </Action>
@@ -482,7 +486,7 @@ export function CheckIn({
           </p>
 
           {me && (
-            <Action onClick={issue} progress={activity}>
+            <Action onClick={issue} progress={label("issue")}>
               Get private link
             </Action>
           )}
@@ -514,7 +518,7 @@ export function CheckIn({
                 your place.
               </p>
               <Action
-                progress={copying ? "Copying…" : ""}
+                progress={copying ? "Copying…" : undefined}
                 disabled={copying}
                 onClick={async () => {
                   setCopying(true);
@@ -540,7 +544,7 @@ export function CheckIn({
               )}
             </>
           ) : (
-            <Action onClick={issue} progress={activity}>
+            <Action onClick={issue} progress={label("issue")}>
               Get a fresh link
             </Action>
           )}
@@ -674,11 +678,15 @@ export function CheckIn({
             <Icon name="info" />
             The deadline won’t start planning automatically.
           </p>
-          <Action submit progress={activity}>
+          <Action submit progress={label("deadline")}>
             Save deadline
           </Action>
           {deadline && (
-            <Action kind="text" onClick={() => saveDeadline(null)}>
+            <Action
+              kind="text"
+              onClick={() => saveDeadline(null)}
+              progress={label("remove")}
+            >
               Remove deadline
             </Action>
           )}
@@ -701,9 +709,10 @@ export function CheckIn({
                 " confirmed replies will be used for this round."}
           </p>
           <Action
-            progress={activity}
+            progress={label(page)}
             onClick={() =>
               run(
+                page,
                 page === "close" ? "Closing entry…" : "Locking replies…",
                 async () => {
                   if (page === "close") await send("closeEntry", auth);

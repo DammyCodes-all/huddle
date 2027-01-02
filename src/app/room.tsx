@@ -1,5 +1,11 @@
 "use client";
-import { FirstPaint, Opening, Progress, RoomNotice } from "./progress";
+import {
+  FirstPaint,
+  Opening,
+  Progress,
+  RoomNotice,
+  type PendingAction,
+} from "./progress";
 import { isRoomPath, sharePath } from "../social";
 import { CheckIn, deadlineText } from "./check-in";
 import { Explore } from "./explore";
@@ -134,7 +140,11 @@ function Action({
   pending?: boolean;
 }) {
   return (
-    <button disabled={pending || disabled} className={s.primary}>
+    <button
+      disabled={pending || disabled}
+      className={s.primary}
+      aria-busy={pending || undefined}
+    >
       {pending ? <Progress>Saving reply…</Progress> : children}
       {!pending && <Icon name="arrow" />}
     </button>
@@ -703,8 +713,10 @@ function Room({
     });
   }
   const [error, setError] = useState("");
-  const [activityLabel, setActivity] = useState("");
-  const pending = !!activityLabel;
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(
+    null,
+  );
+  const pending = !!pendingAction;
   const [message, setMessage] = useState("");
 
   const sheet = useRef<HTMLDialogElement>(null);
@@ -713,6 +725,7 @@ function Room({
     setPanel(panel);
 
     setMessage("");
+    setError("");
     sheet.current?.showModal();
   }
 
@@ -752,9 +765,13 @@ function Room({
   const collecting = data.phase === "collecting" && round === data.round;
   const editable = collecting && !data.frozenCount;
   const budget = flexible ? "flexible" : Number(amount);
-  async function perform(label: string, task: () => Promise<void>) {
+  async function perform(
+    key: string,
+    label: string,
+    task: () => Promise<void>,
+  ) {
     if (pending) return;
-    setActivity(label);
+    setPendingAction({ key, label });
     setError("");
     setMessage("");
     try {
@@ -762,7 +779,7 @@ function Room({
     } catch (e) {
       setError(errorMessage(e));
     } finally {
-      setActivity("");
+      setPendingAction(null);
     }
   }
   function next(e: FormEvent<HTMLFormElement>) {
@@ -787,7 +804,7 @@ function Room({
       setDetails(changed);
       setStep("review");
     } else if (step === "review")
-      void perform("Saving your reply…", async () => {
+      void perform("save", "Saving your reply…", async () => {
         const answer = {
           availability: availability.trim(),
           budgetNaira: budget as number | "flexible",
@@ -822,7 +839,7 @@ function Room({
     const plan =
       dest && host
         ? () =>
-            perform("Starting the search…", async () => {
+            perform("plan", "Starting the search…", async () => {
               await send("plan", { roomId, round });
             })
         : undefined;
@@ -859,7 +876,7 @@ function Room({
             error={isWebSocketConnected ? error : "Reconnecting…"}
             transcribe={transcribe}
             confirm={(text) =>
-              perform("Sending your request…", async () => {
+              perform("request", "Sending your request…", async () => {
                 const options = result.options;
                 let preferred = options.findIndex((o) =>
                   text.toLowerCase().includes(o.name.toLowerCase()),
@@ -910,12 +927,14 @@ function Room({
               host: me.role === "host",
               decision: data.decision,
               bell: updates.bell,
+              busy: pendingAction,
               adjust: (index) => {
                 updates.clear();
                 setAdjust({ index, version: decision!.current.version });
               },
               act: (op, payload) =>
                 perform(
+                  op,
                   op === "startDecision"
                     ? "Starting review…"
                     : op === "respond"
@@ -935,7 +954,7 @@ function Room({
             review={editable ? startReply : undefined}
             blocked={pending || !isWebSocketConnected}
             error={isWebSocketConnected ? error : "Reconnecting…"}
-            progress={activityLabel}
+            loading={pendingAction}
             readCosts={() =>
               send("myCosts", {
                 roomId,
@@ -985,6 +1004,7 @@ function Room({
           }
           connected={isWebSocketConnected}
           busy={pending}
+          loading={pendingAction ?? undefined}
           editable={editable}
           result={!!data.reveal}
           sharing={invite ? <ShareActions link={invite} /> : undefined}
@@ -1007,15 +1027,15 @@ function Room({
           onClose={() => show("close")}
           onPlan={data.reveal ? undefined : plan}
         >
-          {pending && <Progress>{activityLabel}</Progress>}
           {error && <p role="alert">{error}</p>}
           {me.role === "host" && data.frozenCount && !data.decision?.winner && (
             <button
               className="secondary"
               disabled={pending || !isWebSocketConnected}
+              aria-busy={pendingAction?.key === "reopen" || undefined}
               onClick={() => {
                 if (confirm("Open entry and ask everyone to reply again?"))
-                  void perform("Opening a new round…", async () => {
+                  void perform("reopen", "Opening a new round…", async () => {
                     await send("reopen", {
                       roomId,
                       round,
@@ -1024,7 +1044,11 @@ function Room({
                   });
               }}
             >
-              Start a new round
+              {pendingAction?.key === "reopen" ? (
+                <Progress>{pendingAction.label}</Progress>
+              ) : (
+                "Start a new round"
+              )}
             </button>
           )}
           {dest && data.reveal && (
@@ -1061,16 +1085,23 @@ function Room({
                 New friends won’t be able to join. People already here can still
                 reply. You can’t undo this.
               </p>
+              {error && <p role="alert">{error}</p>}
               <button
                 className="primary"
+                disabled={pending}
+                aria-busy={pendingAction?.key === "closeEntry" || undefined}
                 onClick={() => {
-                  sheet.current?.close();
-                  void perform("Closing entry…", async () => {
+                  void perform("closeEntry", "Closing entry…", async () => {
                     await send("closeEntry", { roomId, round });
+                    sheet.current?.close();
                   });
                 }}
               >
-                Confirm closing entry
+                {pendingAction?.key === "closeEntry" ? (
+                  <Progress>{pendingAction.label}</Progress>
+                ) : (
+                  "Confirm closing entry"
+                )}
               </button>
             </>
           ) : (
@@ -1084,7 +1115,11 @@ function Room({
               </button>
             </>
           )}
-          <button className="secondary" onClick={() => sheet.current?.close()}>
+          <button
+            className="secondary"
+            disabled={pending}
+            onClick={() => sheet.current?.close()}
+          >
             Back to room
           </button>
         </dialog>
@@ -1122,7 +1157,7 @@ function Room({
         }}
         onSave={(answer, messages) => {
           if (pending || !editable) return;
-          void perform("Saving your reply…", async () => {
+          void perform("save", "Saving your reply…", async () => {
             await send("save", { roomId, round, answer });
 
             appendHistory(historyKey, messages);

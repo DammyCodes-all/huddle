@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { sendIcon } from "./conversation-art";
+import { Spinner } from "./progress";
 import s from "./room.module.css";
 
 export function Voice({
@@ -268,7 +269,12 @@ export function Voice({
               <button
                 type="button"
                 className="send finish"
-                aria-label="Send audio to AssemblyAI"
+                aria-label={
+                  phase === "sending"
+                    ? "Transcribing…"
+                    : "Send audio to AssemblyAI"
+                }
+                aria-busy={phase === "sending" || undefined}
                 disabled={disabled || !["ready", "recording"].includes(phase)}
                 onClick={() => {
                   if (phase === "ready") void upload();
@@ -278,7 +284,7 @@ export function Voice({
                   }
                 }}
               >
-                {sendIcon}
+                {phase === "sending" ? <Spinner /> : sendIcon}
               </button>
             </div>
             <div className="note" role="status">

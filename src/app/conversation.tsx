@@ -26,6 +26,7 @@ import {
 } from "./conversation-art";
 import { TravelSettings } from "./travel-settings";
 import { Voice } from "./voice";
+import { Progress, Spinner } from "./progress";
 import type { Checkpoint } from "../solCheckpoint";
 import { guideReview, resumeReview } from "./sol-draft";
 import "./conversation.css";
@@ -568,9 +569,10 @@ export function Conversation({
           type="button"
           disabled={busy || !!text.trim()}
           className="cta"
+          aria-busy={pending || undefined}
           onClick={confirm}
         >
-          {pending ? "Saving…" : "Confirm reply"}
+          {pending ? <Progress>Saving your reply…</Progress> : "Confirm reply"}
         </button>
       </div>
     </section>
@@ -583,8 +585,9 @@ export function Conversation({
           <button className="back" onClick={onBack} disabled={pending}>
             Back to room
           </button>
-          <span>
+          <span aria-live="polite">
             {lockIcon}
+            {draftStatus === "Saving draft…" && <Spinner />}
             {draftStatus || "Only you"}
           </span>
         </div>
@@ -750,7 +753,10 @@ export function Conversation({
                     {!voice && (
                       <button
                         type="submit"
-                        aria-label="Send reply"
+                        aria-label={
+                          thinking ? "Sol is replying…" : "Send reply"
+                        }
+                        aria-busy={thinking || undefined}
                         className="send"
                         disabled={
                           !text.trim() ||
@@ -759,7 +765,7 @@ export function Conversation({
                           thinking
                         }
                       >
-                        {sendIcon}
+                        {thinking ? <Spinner /> : sendIcon}
                       </button>
                     )}
                   </form>

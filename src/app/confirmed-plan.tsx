@@ -1,6 +1,6 @@
 import { FactSources } from "./venue-evidence";
 import { venueContext } from "../venue-context";
-import { Opening, Progress } from "./progress";
+import { Opening, Progress, type PendingAction } from "./progress";
 import { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { VenueMap } from "./venue-map";
 import type { Identity } from "./room";
@@ -122,6 +122,7 @@ export function Admission({ roomId, send }: { roomId: string; send: Send }) {
         <button
           className="btn yellow"
           disabled={busy || !name.trim()}
+          aria-busy={busy || undefined}
           onClick={submit}
         >
           {busy ? (
@@ -173,7 +174,7 @@ export function ConfirmedPlan({
     [list, setList] = useState(!venue.point);
   const [mine, setMine] = useState<Mine>(),
     [error, fail] = useState(""),
-    [saving, setSaving] = useState("");
+    [saving, setSaving] = useState<PendingAction | null>(null);
   const busy = !!saving;
   const [attempt, retry] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -209,15 +210,21 @@ export function ConfirmedPlan({
       active = false;
     };
   }, [send, roomId, round, attempt]);
-  async function save(op: "rsvp" | "revise" | "admit", extra: object = {}) {
+  async function save(
+    key: string,
+    op: "rsvp" | "revise" | "admit",
+    extra: object = {},
+  ) {
     if (busy) return;
-    setSaving(
-      op === "revise"
-        ? "Opening a new round…"
-        : op === "admit"
-          ? "Updating access…"
-          : "Saving your RSVP…",
-    );
+    setSaving({
+      key,
+      label:
+        op === "revise"
+          ? "Opening a new round…"
+          : op === "admit"
+            ? "Updating access…"
+            : "Saving your RSVP…",
+    });
     fail("");
     try {
       await send(op, { roomId, round, ...extra });
@@ -226,7 +233,7 @@ export function ConfirmedPlan({
     } catch {
       fail("Couldn’t save. Check your connection and the latest plan.");
     } finally {
-      setSaving("");
+      setSaving(null);
     }
   }
   function rsvp() {
@@ -394,7 +401,6 @@ export function ConfirmedPlan({
               )}
               {!connected && <p role="status">Reconnecting…</p>}
               {!modal && loadFailed && detailsStatus}
-              {!modal && busy && <Progress>{saving}</Progress>}
               {error && !modal && <p role="alert">{error}</p>}
               {!!requests?.length && (
                 <button className="btn mint" onClick={() => show("requests")}>
@@ -470,7 +476,7 @@ export function ConfirmedPlan({
                 <button
                   className="btn yellow"
                   disabled={!mine || busy}
-                  aria-busy={!mine && !loadFailed}
+                  aria-busy={(!mine && !loadFailed) || undefined}
                   aria-label={
                     !mine && !loadFailed
                       ? "Loading your RSVP and costs…"
@@ -479,7 +485,7 @@ export function ConfirmedPlan({
                   onClick={rsvp}
                 >
                   {!mine && !loadFailed ? (
-                    <Progress>My RSVP</Progress>
+                    <Progress>Loading RSVP…</Progress>
                   ) : (
                     <>
                       {lockIcon}
@@ -527,7 +533,6 @@ export function ConfirmedPlan({
           <Modal key={modal} close={() => show("")}>
             {error && <p role="alert">{error}</p>}
             {modal === "room" && detailsStatus}
-            {busy && <Progress>{saving}</Progress>}
             {modal === "requests" && (
               <>
                 <h2 id="heading">Join requests</h2>
@@ -541,16 +546,29 @@ export function ConfirmedPlan({
                       {r.name} · {r.code}
                     </strong>
                     <div className="twins">
-                      {[true, false].map((allow) => (
-                        <button
-                          key={String(allow)}
-                          className="btn"
-                          disabled={busy || !connected}
-                          onClick={() => save("admit", { id: r.id, allow })}
-                        >
-                          {allow ? "Admit" : "Decline"}
-                        </button>
-                      ))}
+                      {[true, false].map((allow) => {
+                        const key = "admit-" + r.id + "-" + allow;
+                        const loading = saving?.key === key;
+                        return (
+                          <button
+                            key={String(allow)}
+                            className="btn"
+                            disabled={busy || !connected}
+                            aria-busy={loading || undefined}
+                            onClick={() =>
+                              save(key, "admit", { id: r.id, allow })
+                            }
+                          >
+                            {loading && saving ? (
+                              <Progress>{saving.label}</Progress>
+                            ) : allow ? (
+                              "Admit"
+                            ) : (
+                              "Decline"
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
@@ -567,9 +585,14 @@ export function ConfirmedPlan({
                 <button
                   className="btn yellow"
                   disabled={busy || !connected}
-                  onClick={() => save("revise")}
+                  aria-busy={saving?.key === "revise" || undefined}
+                  onClick={() => save("revise", "revise")}
                 >
-                  Start new round
+                  {saving?.key === "revise" ? (
+                    <Progress>{saving.label}</Progress>
+                  ) : (
+                    "Start new round"
+                  )}
                 </button>
               </>
             )}
@@ -622,9 +645,14 @@ export function ConfirmedPlan({
                 <button
                   className="btn yellow"
                   disabled={!mine || !pick || busy || !connected}
-                  onClick={() => save("rsvp", { reply: pick })}
+                  aria-busy={saving?.key === "rsvp" || undefined}
+                  onClick={() => save("rsvp", "rsvp", { reply: pick })}
                 >
-                  Save my RSVP
+                  {saving?.key === "rsvp" ? (
+                    <Progress>{saving.label}</Progress>
+                  ) : (
+                    "Save my RSVP"
+                  )}
                 </button>
               </>
             )}

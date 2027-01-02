@@ -71,7 +71,12 @@ export default function Recover() {
       <h2>{link ? "Move to this device?" : "Resume your Huddle"}</h2>
       <p role="status">{status}</p>
       {link && (
-        <button className="primary" disabled={pending} onClick={move}>
+        <button
+          className="primary"
+          disabled={pending}
+          aria-busy={pending || undefined}
+          onClick={move}
+        >
           {pending ? <Progress>Moving…</Progress> : "Move my place here"}
         </button>
       )}

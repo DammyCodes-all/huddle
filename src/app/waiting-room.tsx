@@ -1,4 +1,5 @@
 import { Avatar } from "./avatars";
+import { Progress, type PendingAction } from "./progress";
 import { SolPose } from "./sol-pose";
 import { WelcomeIcon as Icon } from "./welcome-icon";
 
@@ -59,6 +60,7 @@ type Props = {
   deadline?: string;
   connected?: boolean;
   busy?: boolean;
+  loading?: PendingAction;
   editable?: boolean;
   result?: boolean;
   onInvite?: () => void;
@@ -89,6 +91,7 @@ export function WaitingRoom({
   deadline,
   connected = true,
   busy = false,
+  loading,
   editable = true,
   result,
   onInvite,
@@ -145,6 +148,7 @@ export function WaitingRoom({
       ? "Edit my reply"
       : "Talk to Sol";
   const primary = canPlan ? (closed ? onPlan : onClose) : onReply;
+  const planning = canPlan && closed && loading?.key === "plan";
   return (
     <>
       <header>
@@ -362,14 +366,23 @@ export function WaitingRoom({
                 <button
                   className="primary"
                   disabled={busy || !connected}
+                  aria-busy={planning || undefined}
                   onClick={primary}
                 >
-                  {action === "Talk to Sol" ? (
-                    <Icon name="chat" />
+                  {planning && loading ? (
+                    <Progress>{loading.label}</Progress>
                   ) : (
-                    <Icon name={action === "Edit my reply" ? "edit" : "plan"} />
+                    <>
+                      {action === "Talk to Sol" ? (
+                        <Icon name="chat" />
+                      ) : (
+                        <Icon
+                          name={action === "Edit my reply" ? "edit" : "plan"}
+                        />
+                      )}
+                      {action}
+                    </>
                   )}
-                  {action}
                 </button>
               )}
           {(showTalk || explore) && (
