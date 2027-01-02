@@ -92,7 +92,7 @@ Give Sol one short entrance, a wave and a blink. Stagger the activity illustrati
 1. Walk through a six-person Saturday outing in Lagos. Trace the host creating an open room, a friend joining later from WhatsApp and a returning guest editing a private limit. Repeat with an anonymous proposal. Record who can see what, the primary action and how to resume at each step.
 2. Compare three visual directions using the same content on the welcome screen, a private question and the recommendation. Pair phone and desktop views. Compare clarity, privacy, character, accessibility and performance on a modest phone. Choose a direction with the owner before building screens.
 3. Sketch the chosen flow through review, waiting, matching and the reveal. Include empty, loading, offline, closed room, unavailable provider and no-match states. Show how to adjust, vote or decline privately. Identify any missing backend behaviour before implementation.
-4. Build in [roadmap order](../ROADMAP.md#phase-4), reusing the existing tokens and room behaviour. Review each working flow at both sizes. Revisit voice during 4.4 when the conversation UI is ready.
+4. Reuse the existing tokens and room behaviour. Review each working flow at both sizes, including voice and typed replies in the conversation.
 
 **Layout ideas to evaluate**
 

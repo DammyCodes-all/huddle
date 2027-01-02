@@ -70,6 +70,6 @@ Check the team dashboard for remaining allowance. Use `npx convex deployment usa
 
 ## Shared idea check (D04, D07, D12)
 
-Start the anonymous local backend on port 3210 using the [local setup](../README.md#isolated-backend-development). Build with `npm run build`, run `npm start` on port 3000 and run `node scripts/check-shared-idea.mjs` in another terminal. Each run creates a synthetic room. The script uses separate HTTP cookies and reads the Convex room view directly.
+Start the anonymous local backend on port 3210 using the [local setup](../README.md#run-locally). Build with `npm run build`, run `npm start` on port 3000 and run `node scripts/check-shared-idea.mjs` in another terminal. Each run creates a synthetic room. The script uses separate HTTP cookies and reads the Convex room view directly.
 
 Set `isIdea: true` only for [specific proposals](discovery.md#specific-proposals--d12). Other room titles are display labels. The guest API requires a valid date from today onwards in the destination time zone. The underlying Convex mutation still supports undated rooms for the legacy flow. Members see the title and a sorted roster without author labels. Friends may still infer who suggested an idea from the invitation, timing or wording.

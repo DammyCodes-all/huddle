@@ -62,7 +62,7 @@ For a later live trial, put `BASETEN_API_KEY` only in Convex development setting
 
 ## Decision test
 
-Run the [same synthetic cases](../ROADMAP.md#phase-24-setup-and-acceptance) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Confirm the $0 constraint before enabling participant traffic.
+Run the [same synthetic cases](../src/server/benchmark.ts) with each candidate. Record model version, valid drafts, correct tool arguments, firm-limit errors, missing details, billed tokens, retries and median latency. Reject any draft that relaxes a firm cap or invents a missing fare. Verify a simulated quota failure leaves typed replies available. Keep live participant data out of the evaluation. Confirm the $0 constraint before enabling participant traffic.
 
 ## Set up the three-model benchmark
 

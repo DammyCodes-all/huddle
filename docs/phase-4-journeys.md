@@ -1,6 +1,6 @@
 # Phase 4.0.1 · How friends plan an outing
 
-**Planning draft for review.** Design mobile first and review desktop alongside it. The [decisions](decisions.md) define product behaviour. The navigation, labels and proposed defaults below are open for review. [Implementation gaps](#implementation-gaps) distinguish the target experience from what runs today.
+**Design walkthrough.** The [decisions](decisions.md) define product behaviour. See the [production checks](../hackathon.md#2027-01-01---25d3a49) for the verified invitation, voice, voting and private RSVP flows.
 
 ## What should I do next?
 
@@ -105,16 +105,7 @@ The [decision sheet](../src/app/decision.tsx) opens over the match from the bott
 
 [Room updates](../src/app/room-updates.tsx) reflect the current decision while the room is open. The waiting room, countdown and map use the same shared phase. The inbox lists transitions seen during this visit and starts with the current phase on reload. There are no background notifications.
 
-The host chooses a one-, two- or five-minute vote. Runoff and wheel consent each have one minute. The original 15-minute match expiry bounds the entire decision. Expired unconfirmed matches require fresh suggestions. A full round advances on the next 15-second boundary. A confirmed outcome survives expiry. Individual attendance belongs to 4.9.
-
-## Implementation gaps
-
-| Existing foundation | Work to plan before promising the flow |
-| --- | --- |
-| [Guest sessions](guest-sessions.md) and [room controls](../convex/guests.ts) | Roster changes and late admission after confirmation |
-| [Room UI](../src/app/room.tsx) and [voice](voice.md) | Bring Sol’s original draft flow and dated trip fields together without assuming Lagos time or naira. Live voice checks remain deferred |
-| [Discovery](discovery.md) | Separate personal saves from published suggestions, verify provider coverage and keep map and list equivalent |
-| [Room schema](../convex/schema.ts) and [decision rules](decisions.md) | Add the versioned invitation and private RSVP to the confirmed result |
+The host chooses a one-, two- or five-minute vote. Runoff and wheel consent each have one minute. The original 15-minute match expiry bounds the entire decision. Expired unconfirmed matches require fresh suggestions. A full round advances on the next 15-second boundary. A confirmed outcome survives expiry. Each friend can then [RSVP privately](../src/app/confirmed-plan.tsx).
 
 ## Agreed first-release decisions
 

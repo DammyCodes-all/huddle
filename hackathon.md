@@ -2,7 +2,7 @@
 
 - **Project:** Huddle
 - **Event:** Build Break
-- **What it does:** Helps friends plan a day out while keeping personal constraints private.
+- **What it does:** Huddle turns everyone’s private budgets, availability and preferences into a plan the whole group can say yes to.
 - **Live app:** https://huddle-xi-khaki.vercel.app
 - **Repo:** https://github.com/DammyCodes-all/huddle
 - **Frontend:** Next.js on Vercel
@@ -143,4 +143,4 @@ Desktop and mobile-width Chromium received Convex updates and opened the ticket.
 
 Action buttons now show progress while a guest saves a reply, shares an invite or confirms a plan (`src/app/conversation.tsx`, `src/app/share-actions.tsx`, `src/app/confirmed-plan.tsx`, `tests/layout.test.ts`).
 A clean checkout passed `npm ci` and `npm run check` on Node 24, including all 198 tests and the production build.
-Finished the [90-second London demo](docs/build-break.md#recorded-demo) with synthetic replies and illustrative costs. Verified both narrated exports at 60 fps with matching audio and English captions.
+Finished the 90-second London demo with synthetic replies, simulated provider responses and illustrative costs. It shows how a £12 ticket plus £6 for travel exceeds one friend’s private £15 limit and how free entry at the National Gallery changes the total. Verified both narrated exports at 60 fps with matching audio and English captions.
