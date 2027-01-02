@@ -1,14 +1,14 @@
 # Huddle contributor instructions
 
-Applies across this repo. Huddle, formerly Common Ground, helps 2–12 friends plan a physical outing without social pressure. Keep the experience simple on modest phones. Follow ROADMAP.md for phase status and update its checkboxes as work is verified.
+Applies across this repo. Huddle, formerly Common Ground, helps 2–12 friends plan a physical outing without social pressure. Keep the experience simple on modest phones.
 
 ## Phase 4 scope
 
-Phase 4 is the product experience. A request to start or continue a Phase 4 subphase includes its responsive screens, interactions, backend integration and tests. Start with an interactive prototype grounded in the existing app and iterate with the user until they approve it. Then integrate the approved screens and wire up real functionality. Reuse components where they fit and create new ones where they improve the experience. Follow the paired mobile and desktop design review in ROADMAP.md and docs/design.md. Keep the work scoped to the requested flow.
+Phase 4 is the product experience. A request to start or continue a Phase 4 subphase includes its responsive screens, interactions, backend integration and tests. Start with an interactive prototype grounded in the existing app and iterate with the user until they approve it. Then integrate the approved screens and wire up real functionality. Reuse components where they fit and create new ones where they improve the experience. Follow the paired mobile and desktop design review in docs/design.md. Keep the work scoped to the requested flow.
 
 ## Before editing
 
-Read README.md, docs/architecture.md, docs/decisions.md, docs/design.md and docs/build-break.md. Inspect hackathon.md and git status for actual progress. The PRD and brand guide in docs/ are original references. Later decisions in the Markdown clarify the map and Next.js choice. Identify the affected D01–D16 checks. Preserve concurrent work. Document changes to settled decisions and distinguish proposals from commitments.
+Read README.md, docs/architecture.md, docs/decisions.md and docs/design.md. Inspect hackathon.md and git status for actual progress. The PRD and brand guide in docs/ are original references. Later decisions in the Markdown clarify the map and Next.js choice. Identify the affected D01–D16 checks. Preserve concurrent work. Document changes to settled decisions and distinguish proposals from commitments.
 
 ## Product invariants
 
@@ -27,7 +27,7 @@ Read README.md, docs/architecture.md, docs/decisions.md, docs/design.md and docs
 
 ## Build Break Week 3
 
-December 28, 2026 through January 3, 2027. Convex plus an additional official partner, live URL, public GitHub and root hackathon.md. AssemblyAI is the selected partner for D05 voice transcription. This is planned work. Keep the API key server-side, obtain consent before sending audio and let the speaker edit and confirm the transcript. Preserve typed and tap input. Keep the log factual using .agents/skills/buildbreak/SKILL.md and its references. Cite actual code paths. A dependency alone is insufficient. Log maintenance never authorizes deployment or event submission.
+December 28, 2026 through January 3, 2027. Convex plus an additional official partner, live URL, public GitHub and root hackathon.md. Huddle uses AssemblyAI for D05 voice transcription when enabled. Keep the API key server-side, obtain consent before sending audio and let the speaker edit and confirm the transcript. Preserve typed and tap input. Keep the log factual using .agents/skills/buildbreak/SKILL.md and its references. Cite actual code paths. A dependency alone is insufficient. Log maintenance never authorizes deployment or event submission.
 
 ## Before handoff
 

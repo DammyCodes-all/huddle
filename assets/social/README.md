@@ -1,6 +1,6 @@
 # Huddle link artwork
 
-Run `python prototypes/social/export.py` with Playwright and Chromium installed. Set CHROMIUM if the executable is outside /usr/bin. Outputs are written to the workspace shared directory. The script renders eight 1200 × 630 images, optional 630 × 630 companion assets and a labeled sheet for design review. The export script leaves app routes and metadata alone. The approved exports are in `public/og/v1`.
+Run `python3 assets/social/export.py` with Playwright and Chromium installed. Set CHROMIUM if the executable is outside /usr/bin. Outputs are written to the workspace shared directory. The script renders eight 1200 × 630 images, 630 × 630 companion assets and a labeled sheet for design review. The export script leaves app routes and metadata alone. See [the published assets](../../public/og/) and [metadata](../../src/app/social-metadata.ts) for the versions in use.
 
 The landing page represents the app. A room invite asks friends to help plan. An outing invite is for a guest receiving an agreed plan. The confirmed plan is the itinerary link for members. Each image maps to a public path in `src/social.ts`. All artwork uses public illustrations and generic text.
 

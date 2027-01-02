@@ -143,7 +143,7 @@ Use the [official partner list](../.agents/skills/buildbreak/references/partners
 | Language model | Required capability. Provider open. Evaluate partner offerings first, then alternatives such as Gemini if necessary. | Test Nigerian phrasing, structured extraction, tool calls, data terms and free limits using synthetic conversations. |
 | Speech playback, maps and routing | Provider choices open. Evaluate device speech, MapLibre with permitted tiles and verified travel data. | Check voice warmth and privacy, Lagos coverage, attribution and low-bandwidth performance. A map renderer does not supply fares. |
 
-Record actual partner usage in [the build log](../hackathon.md) only after working integrations exist. A partner listing or dependency is insufficient evidence. See the [submission checklist](build-break.md).
+The [partner evidence](../hackathon.md#partner-evidence) lists the code paths and distinguishes development tests from production checks.
 
 ## Build order and release checks
 

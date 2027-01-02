@@ -2,7 +2,7 @@
 
 - **Project:** Huddle
 - **Event:** Build Break
-- **What it does:** Helps friends plan a day out while keeping personal constraints private.
+- **What it does:** Huddle turns everyone’s private budgets, availability and preferences into a plan the whole group can say yes to.
 - **Live app:** https://huddle-xi-khaki.vercel.app
 - **Repo:** https://github.com/DammyCodes-all/huddle
 - **Frontend:** Next.js on Vercel
@@ -106,7 +106,7 @@ Added the invitation postcard, six animated Sol entrances and a reduced-motion f
 
 Connected guest check-in, twelve custom avatars, profile edits, one-use device transfer and host controls to local Convex (`src/app/check-in.tsx`, `convex/guests.ts`). Chromium verified separate sessions, a throttled 320px guest viewport, deadline edits, entry closure and rejected recovery replay (`scripts/check-entry.py`). A simulated clock verified explicit deadline continuation with a nonresponding host and separate private costs (`tests/planning.test.ts`). Physical phones and hosted verification remain open.
 
-Connected the approved waiting room to live membership, batched counts and personal reply confirmation (`src/app/waiting-room.tsx`, `src/app/room.tsx`). Chromium checked the roster, entry controls and reply form with synthetic members against local Convex. The sample checks covered three viewport widths (`prototypes/waiting-room/review.py`). Planner tests verified that the search indicator clears on release or the next batch after cancellation (`tests/planning.test.ts`).
+Connected the approved waiting room to live membership, batched counts and personal reply confirmation (`src/app/waiting-room.tsx`, `src/app/room.tsx`). Chromium checked the roster, entry controls and reply form with synthetic members against local Convex. The sample checks covered three viewport widths ([review script](https://github.com/DammyCodes-all/huddle/blob/a8a9fbb89666420b9ce24f87d5ce1f43a8735062/prototypes/waiting-room/review.py)). Planner tests verified that the search indicator clears on release or the next batch after cancellation (`tests/planning.test.ts`).
 
 Unified WhatsApp sharing and Copy invite across the creation postcard, solo waiting room and group invitation dialog (`src/app/share-actions.tsx`). Chromium checked matching message text, the full admission link and manual selection when clipboard access fails (`scripts/check-invitation.py`, `scripts/check-entry.py`). The checks used synthetic rooms and inspected the WhatsApp URL without sending a message.
 
@@ -116,7 +116,7 @@ Integrated the approved private conversation for dated rooms (`src/app/conversat
 
 Connected waiting-room discovery to a Convex job, private bookmarks and anonymous room suggestions (`src/app/explore.tsx`, `convex/explore.ts`, `src/server/browse.ts`). Tested membership, expiry, proposal categories and missing evidence with synthetic data (`tests/explore.test.ts`). Chromium exercised the built app with local Convex and sample beach listings at five viewport widths (`scripts/check-explore.py`). Live provider coverage and physical phones remain unverified.
 
-Connected the group result and recovery views to the existing batched Convex snapshot (`src/app/group-match.tsx`, `src/app/room.tsx`). Added bounded travel comparisons to the ranked pair (`src/server/discovery.ts`, `src/server/itineraries.ts`). A local two-session Chromium check reached the empty result, checked host-only retry and opened a private reply. The [matching harness](prototypes/matching/) exercised ranked synthetic results, alternatives and separate cost dialogs with simulated cost responses. Live matching and physical devices remain unverified.
+Connected the group result and recovery views to the existing batched Convex snapshot (`src/app/group-match.tsx`, `src/app/room.tsx`). Added bounded travel comparisons to the ranked pair (`src/server/discovery.ts`, `src/server/itineraries.ts`). A local two-session Chromium check reached the empty result, checked host-only retry and opened a private reply. The [matching harness](https://github.com/DammyCodes-all/huddle/tree/a8a9fbb89666420b9ce24f87d5ce1f43a8735062/prototypes/matching/) exercised ranked synthetic results, alternatives and separate cost dialogs with simulated cost responses. Live matching and physical devices remain unverified.
 
 Integrated the venue map in Explore and group matches (`src/app/venue-browser.tsx`, `src/app/venue-map.tsx`). Convex retains public venue points on saves, batched suggestions and itinerary stops. Local Chromium checks used synthetic listings and a sample match to verify private saves, list fallback and separate cost lookups (`scripts/check-explore.py`, `scripts/check-map.py`). Live discovery and routing were not exercised in this pass.
 
@@ -143,4 +143,4 @@ Desktop and mobile-width Chromium received Convex updates and opened the ticket.
 
 Action buttons now show progress while a guest saves a reply, shares an invite or confirms a plan (`src/app/conversation.tsx`, `src/app/share-actions.tsx`, `src/app/confirmed-plan.tsx`, `tests/layout.test.ts`).
 A clean checkout passed `npm ci` and `npm run check` on Node 24, including all 198 tests and the production build.
-Finished the [90-second London demo](docs/build-break.md#recorded-demo) with synthetic replies and illustrative costs. Verified both narrated exports at 60 fps with matching audio and English captions.
+Finished the 90-second London demo with synthetic replies, simulated provider responses and illustrative costs. It shows how a £12 ticket plus £6 for travel exceeds one friend’s private £15 limit and how free entry at the National Gallery changes the total. Verified both narrated exports at 60 fps with matching audio and English captions.

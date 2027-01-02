@@ -4,18 +4,18 @@
 
 Dinner sounds good. Then you add the ride home and realise it’s more than you can spend. How do you suggest somewhere cheaper without telling the whole group why?
 
-Huddle gives each friend a private place to answer that question. Tell Sol, the little sun in the room, when you’re free, what sounds fun and what you can spend. Your friends see the plan and never see the budget you entered.
+Huddle turns everyone’s private budgets, availability and preferences into a plan the whole group can say yes to.
 
-**[Open Huddle](https://huddle-xi-khaki.vercel.app)** · Build Break Week 3 · [Build log](hackathon.md) · [Run locally](#run-locally) · [How Sol plans an outing](docs/architecture.md)
+**[Open Huddle](https://huddle-xi-khaki.vercel.app)** · [Build Break Week 3 log](hackathon.md) · [Partner evidence](hackathon.md#partner-evidence) · [Run locally](#run-locally) · [How Sol plans an outing](docs/architecture.md)
 
 I’ve tested Huddle on my own devices and verified that AssemblyAI transcribes voice replies. In a separate [hosted development test](hackathon.md#2026-12-31---ca3b7fd), Huddle found three possible venues for a London museum trip without a shortlist. Two scripted guests agreed on a plan. Admission prices were still unconfirmed.
 
 ## Try a day out with a friend
 
-Open Huddle in two separate browser profiles or on two phones using the same HTTPS site. Use made-up details for testing. For live venue results, [configure discovery](#connect-live-services) first.
+Open Huddle in two separate browser profiles or on two phones using the same HTTPS site. Use made-up details for testing. If you’re running Huddle locally, [configure discovery](#connect-live-services) for live venue results.
 
 1. **Start a room.** Try “Museums in London” for next Saturday, or leave the idea open. Choose the city and date, preview the invitation and send it to your friend. Keep your recovery link to yourself.
-2. **Talk to Sol separately.** One of you might have the whole afternoon free. The other needs to leave by four. Type, tap or dictate a reply, then check the summary before confirming. The room shows progress in batches so friends can see how many people have replied.
+2. **Talk to Sol separately.** Tell Sol, the little sun in the room, what you can spend and when you’re free. One of you might have the whole afternoon free. The other needs to leave by four. Type, tap or dictate a reply, then check the summary before confirming. The room shows progress in batches so friends can see how many people have replied.
 3. **Explore while you wait.** Save a place privately or suggest it anonymously. A suggestion doesn’t count as a vote. When the group’s options arrive, compare them on the map or in the list.
 4. **Decide together.** The host chooses a voting window and selects **Start review**. Friends can accept or privately ask for a change. If the group still disagrees, each person can vote anonymously or abstain.
 5. **Check your own plan.** Once the group decides, open the plan to RSVP privately, get directions or save the date to your calendar. You can agree on a venue and still decide to sit this one out.
@@ -77,13 +77,10 @@ Run `npm run check` for formatting, route types, strict TypeScript checks, tests
 ## Contributor guide
 
 - [Production settings and release checklist](docs/deployment.md)
-
-- [Build tracker · phases and completion checklist](ROADMAP.md)
 - [Accepted architecture · How Sol plans an outing](docs/architecture.md)
 - [Agent instructions](AGENTS.md) and [team workflow](CONTRIBUTING.md)
 - [Decisions and checks](docs/decisions.md) and [approved PRD](docs/Huddle-PRD-v1.pdf)
 - [Design choices](docs/design.md) and [brand guide](docs/Huddle-Brand-Guide.pdf)
-- [Submission checklist](docs/build-break.md) and [evidence log](hackathon.md)
 
 ## Sharing a confirmed plan
 
@@ -95,7 +92,7 @@ Google Calendar opens a prefilled event for you to save. You can also download a
 
 Set `HUDDLE_PUBLIC_URL` to the public HTTPS origin before building for release. Without it, metadata uses the Vercel production domain, then the Vercel deployment domain, then the request host. Configure the reverse proxy to preserve and validate the public Host header. The host must serve both the HTML and `/og/v*/*.png` without sign-in or bot challenges.
 
-The landing page uses the app image. New room invitations use `/share/room#room=…`. Existing links beginning with `/#room=` still work and preview as the landing page. Copying the browser URL during exploration, voting or confirmation selects `/share/explore`, `/share/vote` or `/share/plan`. The fragment carries room access and never enters metadata. Treat the full invitation as sensitive because anyone you send it to can receive that fragment.
+The [artwork exporter](assets/social/README.md) renders preview images from public brand assets. The landing page uses the app image. New room invitations use `/share/room#room=…`. Existing links beginning with `/#room=` still work and preview as the landing page. Copying the browser URL during exploration, voting or confirmation selects `/share/explore`, `/share/vote` or `/share/plan`. The fragment carries room access and never enters metadata. Treat the full invitation as sensitive because anyone you send it to can receive that fragment.
 
 The public paths `/share/invite`, `/share/rsvp` and `/share/album` have generic preview cards ready for future flows. The confirmed plan uses /share/plan for both sharing and RSVP. The public path by itself opens Huddle. Use a new asset version when replacing published images to avoid stale cached files.
 
