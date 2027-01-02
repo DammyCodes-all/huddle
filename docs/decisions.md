@@ -1,8 +1,14 @@
 # Huddle decisions and acceptance checks
 
-**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
+These acceptance checks build on the [approved PRD](Huddle-PRD-v1.pdf). The [build log](../hackathon.md) records what has been tested.
 
-From the [approved PRD](Huddle-PRD-v1.pdf). These checks describe planned behaviour.
+## One Saturday in Lagos
+
+Tola creates a Saturday outing and shares the invitation with five friends. Ada joins later and tells Sol that ₦10,000 must cover the whole trip. The room shows a batched count such as **4 of 6 ready**. Only Ada sees her limit. An ₦8,000 ticket plus ₦3,000 travel rules that option out. An unknown fare cannot pass her firm limit either.
+
+Use this example on a phone and a laptop. Check that a group invitation cannot restore Ada’s answers on the laptop. A private transfer should end her earlier session. If she edits and confirms her reply before agreement, discard outdated results. If she returns after voting closes, show the current plan and let her RSVP privately.
+
+When a connection drops, preserve unsaved edits in the open tab and check the server state before confirming a save. Recheck membership and the active round on return. Never replay a vote from a stale tab.
 
 ## D01 · Join live or reply later
 
@@ -52,7 +58,7 @@ New rooms plan for one place. Keep short itineraries available for existing room
 
 ## D02 · Lead with one recommendation
 
-**Next iteration** · Research a broader pool, reveal up to three useful options and let the group explore more without starting over. Compose the UI from the evidence and decision stage. See the [accepted discovery plan](handoff/discovery.md) and [design review gate](handoff/dynamic-ui.md#design-review-gate).
+Rank a broader pool before showing up to three distinct options. Let the group explore more from the [same search](discovery.md#group-matching) without losing replies. Freeze the choices and their matching private costs together when review begins.
 
 Prefer venues with verified hours. If no eligible venue has known hours, use the group’s shared availability for a proposed time and ask them to check opening hours. Keep known closures and conflicting or unsupported hours excluded. Retain the warning after group agreement.
 
@@ -66,11 +72,15 @@ For verified itineraries reveal Best Match first. Offer Budget Hero for affordab
 
 Each friend chooses “I’m in” or “Let’s adjust”. If everyone agrees, confirm the plan. Otherwise, ask privately about flexible preferences for up to two rounds. Never relax a firm limit. If no viable options exist, invite a new date or activity.
 
+The [decision sheet](../src/app/decision.tsx) keeps adjustment text on the device. A guest can suggest an alternative by name, time or lower personal cost. Only the selected option index accompanies the change request when a match exists. The server ranks verified alternatives using aggregate preferences. Rejecting a sole option reopens suggestions.
+
 **Check** · Exercise unanimous approval, two failed rounds and no viable plans.
 
 ## D03 · Let the group decide
 
 If disagreement remains, vote anonymously. Each person gets one vote or can abstain. Hide totals until voting closes. The option with the most votes wins. The host can set a deadline or request another round, but cannot override the result. Silence never counts as consent.
+
+The [server](../convex/decisions.ts) accepts a one-, two- or five-minute vote. Runoff and wheel consent each have one minute. The original 15-minute expiry limits the whole review. A full round advances on the next 15-second boundary. Expired, unconfirmed options require a new search. A confirmed plan survives expiry. [Room updates](../src/app/room-updates.tsx) show the current stage on reload and subsequent changes during that visit.
 
 **Check** · Test duplicate votes, abstentions, hidden totals and a host attempting an override.
 

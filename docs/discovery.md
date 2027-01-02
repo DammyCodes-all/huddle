@@ -1,7 +1,5 @@
 # Live outing discovery
 
-**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
-
 Huddle searches when a group requests an outing. There are no venue seeds, venue tables, saved provider responses or cross-room result caches. A provider outage yields a coverage gap. Participants can retry or change the area.
 
 ## Dated rooms
@@ -25,7 +23,7 @@ Run `python scripts/check-explore.py` with a fresh anonymous local Convex on por
 
 ### Group matching
 
-After entry closes and confirmed replies are ready, the host can choose **Find a plan**. The existing shortlist checks all legs including the trip home, rejects missing evidence for firm limits, then ranks the remaining options. Only a verified first result can be Best Match. Proposals carry explicit coverage warnings. The host may choose a later result from the same search. Review freezes up to three places and their matching private costs together. See the [implementation and verification report](handoff/review/README.md).
+After entry closes and confirmed replies are ready, the host can choose **Find a plan**. The existing shortlist checks all legs including the trip home, rejects missing evidence for firm limits, then ranks the remaining options. Only a verified first result can be Best Match. Proposals carry explicit coverage warnings. The host may choose a later result from the same search. Review freezes up to three places and their matching private costs together. See the [design rationale](https://github.com/DammyCodes-all/huddle/tree/a8a9fbb89666420b9ce24f87d5ce1f43a8735062/docs/handoff), [verification report and screenshots](https://github.com/DammyCodes-all/huddle/tree/a8a9fbb89666420b9ce24f87d5ce1f43a8735062/docs/handoff/review) and [venue comparison rules](design.md#comparing-venues).
 
 When exactly two distinct choices have equivalent cost coverage and at least four replies, a shorter maximum round trip can support an explanation. The server also checks whether the average increases. Only a fixed comparison label travels with the first choice in the ordinary 15-second batch. Other cases use a factual schedule or cost explanation. Personal times, limits, scores and rejection reasons stay out of the shared result.
 

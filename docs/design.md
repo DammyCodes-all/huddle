@@ -1,7 +1,5 @@
 # Outside, together.
 
-**Next implementation** · [Discovery decisions and agent handoff](handoff/README.md) · [Dynamic UI requirements](handoff/dynamic-ui.md)
-
 [Brand guide](Huddle-Brand-Guide.pdf) · [CSS tokens](../src/tokens.css)
 
 Huddle feels like the friend who gets everyone outside. Give the room colour, keep private answers quiet and make the reveal feel like a day out. One question and one clear next step.
@@ -15,7 +13,7 @@ Huddle feels like the friend who gets everyone outside. Give the room colour, ke
 - The illustrated waterfront is mood art. Use a practical map with accurate venues, red Sol pins, numbered stops and photo cards. Preserve choices in a fast list. No custom 3D requirement or provider commitment.
 - Gentle pin drop, brief press and one celebration on confirmation. Reduced motion shows the result immediately. Start silent. Optional soft pop and two-note chime.
 
-Future flow — landing, create or join, private input, review, waiting room, reveal, adjustments or voting if needed, private RSVP and shareable invitation. Layouts remain open.
+[Example outing](decisions.md#one-saturday-in-lagos) · [Archived design studies](https://github.com/DammyCodes-all/huddle/tree/a8a9fbb89666420b9ce24f87d5ce1f43a8735062/prototypes)
 
 ## Art direction · Hello, Sol
 
@@ -24,7 +22,7 @@ Direction B is approved for phone and desktop. Use warm ivory, playful activity 
 - Keep the welcome focused on the two planning choices. Omit the group-size label. The 2–12 participant rule still applies.
 - Keep “Only you” on private questions. Omit the numbered reply label and step count.
 - Use Hugeicons alongside action text. Use a calendar with a plus for planning, a lightbulb for ideas and an entering arrow for joining. “How it works” scrolls to three illustrated steps below the first viewport. Move focus with the scroll and honour reduced motion. Never use AI sparkle icons anywhere in Huddle. Hide decorative icons from screen readers. Avoid text arrows.
-- Defer the Best Match map to Phase 4.7. Preserve the equivalent list experience.
+- Keep the same options and selection available in the Best Match map and list.
 
 Welcome subtitle · “Bring your favourite people together and let Sol find something everyone can enjoy, whatever the budget or schedule.”
 
@@ -34,7 +32,7 @@ Keep availability, budget and follow-ups in one private thread. Give Sol a fixed
 
 ## Host room preview
 
-**Approved for Phase 4.2** · [Phone](../prototypes/room-preview/Host-390.png) · [Desktop](../prototypes/room-preview/Host-1280.png) · [Interactive reference](../prototypes/room-preview/index.html)
+[Host preview](../src/app/room-preview.tsx)
 
 After setup, show “Ready to invite your friends?” and “Here’s what everyone will see in the room.” Place Sol and the heading above the card on phones and to its left on desktop.
 
@@ -43,11 +41,9 @@ After setup, show “Ready to invite your friends?” and “Here’s what every
 - Wrap titles up to 48 characters, including unbroken words. Grow the card vertically. Keep the sticker visible and show the character count while editing.
 - Omit author labels and the authorship disclaimer from this card. Keep the guest message “Friends see your name and avatar. Your answers stay private.”
 
-Approval covers the host preview. The Host and Guest switch and sample data are review aids. The other screens in the reference remain drafts.
-
 ## Invitation and sharing
 
-**Approved for Phase 4.2** · [Phone](../prototypes/invitation/phone.png) · [Desktop](../prototypes/invitation/desktop.png) · [Implementation](../src/app/invitation.tsx)
+[Invitation screen](../src/app/invitation.tsx)
 
 Show the confirmation and postcard after the host creates a room. Keep the WhatsApp message generic. Display the host portion of the link on the postcard and use the same generic message and full admission link for both **Share on WhatsApp** and **Copy invite**. Offer manual selection if copying fails. Let the host go straight to the room without sharing. Reopening the room skips this screen.
 
@@ -61,7 +57,7 @@ Run `CHROMIUM=/usr/bin/chromium python3 scripts/check-invitation.py` against a p
 
 ## Guest check-in and room controls
 
-[Approved reference](../prototypes/check-in/) · [Implementation](../src/app/check-in.tsx)
+[Guest check-in](../src/app/check-in.tsx)
 
 Keep the name visible while choosing a face. **See all** opens the twelve custom avatars. Confirm the choice before applying it. Friends see names and avatars in the room. Show only faces in host controls with the actual joined count and a separate batched ready count. Never put readiness on an avatar or use room capacity as the expected turnout.
 
@@ -69,7 +65,7 @@ Show deadlines in the outing city’s time zone. Ask before closing entry or loc
 
 ## Waiting room
 
-[Phase 4.3 screen](../src/app/waiting-room.tsx) · [Interactive sample](../prototypes/waiting-room/)
+[Waiting room](../src/app/waiting-room.tsx)
 
 The approved gathering card shows the ready count and progress bar alone. Omit timing and privacy subtitles beneath the bar. Keep the personal save receipt separate from group progress. The roster shows names and avatars without marks for individual replies. Use the thinking pose when the server reports a search.
 
@@ -109,6 +105,12 @@ Give Sol one short entrance, a wave and a blink. Stagger the activity illustrati
 - Try long names, naira amounts, a full room and a slow connection. Keep typing and taps available without a microphone. Keep venue choices available without map tiles.
 - Compare private and shared views as guest, host and outsider. Check wide layouts, link previews and loading states for accidental disclosure. Record actual device checks separately from browser simulations.
 
+## Comparing venues
+
+Keep the primary action predictable. Choose the details that matter for the outing and the decision at hand. A timed exhibition needs its last admission time. A restaurant with only sample dish prices needs a menu link and a clear warning that the full cost is unknown. Never publish a private reason for ranking a venue.
+
+When evidence is sparse, show the place, area, supported facts and the most useful next check. Keep the same selection and warnings across the map, list, review and confirmation. On phones, open the decision sheet from below. On desktop, place it beside the match. Keep controls usable when images fail or the map is unavailable.
+
 ## Lagos and maps · D13
 
 [First identity proof and waterfront artwork](../assets/brand/README.md). Use the illustrated lagoon to welcome the group. Transition to real venue coordinates for planning. Keep the list available before loading any tiles.
@@ -119,6 +121,6 @@ Explore, Saved, Room and matched plans use the [same map and list](../src/app/ve
 
 The [Nike Art Gallery thumbnail](../public/brand/nike-gallery.jpg) comes from [FrankvEck on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lagos_Lekki_Nike_Art_Gallery_Aug_2026_IMG_6951b.jpg) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The square display crop uses the same licence. The name and location must both match. Use Sol exploring when a verified photo is missing or fails to load.
 
-## Phase 4.4 private replies
+## Private replies
 
-The owner approved the [phone and desktop prototype](../prototypes/private-reply/). The [dated room conversation](../src/app/conversation.tsx) uses a compact Sol, spring motion on the messages themselves and a reduced-motion alternative. Dictation returns text to the composer for editing. The thread scrolls behind Sol and the floating composer. The summary and confirmation appear together in the conversation once availability, budget, activity and needs are answered or explicitly skipped where permitted. Travel sharing stays optional. During inference, Sol’s thinking motion loops and the composer stays editable. Add a need asks a follow-up in the thread. Confirm reply saves the reviewed answers and returns to the waiting room.
+The [dated room conversation](../src/app/conversation.tsx) uses a compact Sol, spring motion on the messages themselves and a reduced-motion alternative. Dictation returns text to the composer for editing. The thread scrolls behind Sol and the floating composer. The summary and confirmation appear together in the conversation once availability, budget, activity and needs are answered or explicitly skipped where permitted. Travel sharing stays optional. During inference, Sol’s thinking motion loops and the composer stays editable. Add a need asks a follow-up in the thread. Confirm reply saves the reviewed answers and returns to the waiting room.
