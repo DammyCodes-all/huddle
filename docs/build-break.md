@@ -6,7 +6,7 @@ December 28, 2026 to January 3, 2027. Sunday January 3 at 11:59 PM Pacific is Mo
 
 ## Submission checklist
 
-**Live · Entry pending.** Huddle is [online](https://huddle-xi-khaki.vercel.app). Start with the short pitch, use it to plan the demo, then check the live links and submit.
+**Live · Demo edited · Entry pending.** Huddle is [online](https://huddle-xi-khaki.vercel.app). The [90-second film](#recorded-demo) is ready in two resolutions. Finish the form copy and check what judges can open while signed out.
 
 These seven phases cover the submission work within [Phase 5 of the build tracker](../ROADMAP.md#phase-5). Tick each task once verified. Link public evidence here and keep receipts, room links and personal details private.
 
@@ -14,7 +14,7 @@ These seven phases cover the submission work within [Phase 5 of the build tracke
 - [ ] [2 · Fixes and optimisation](#phase-2) · Deferred
 - [x] [3 · Deployment preparation](#phase-3)
 - [x] [4 · Deployment and verification](#phase-4)
-- [ ] [5 · Demo and presentation](#phase-5) · Optional
+- [ ] [5 · Demo and presentation](#phase-5) · Film complete, optional media and access checks pending
 - [ ] [6 · Submission materials](#phase-6) · Start here
 - [ ] [7 · Final checks and submission](#phase-7)
 
@@ -54,21 +54,24 @@ These seven phases cover the submission work within [Phase 5 of the build tracke
 
 **Demo and presentation · Optional**
 
-- [ ] Choose a [realistic scenario](#suggested-demo) and rehearse it with synthetic inputs. Confirm the venue details are available before recording.
-- [ ] Write a 60–90 second script and read the narration aloud.
-- [ ] Plan each shot, including what the group sees while one friend makes a private adjustment.
-- [ ] Capture clean screenshots. Choose one PNG or JPG under 5 MB for the form.
-- [ ] Record and edit the demo. Check that no real replies, invitation codes or recovery links appear.
-- [ ] Make a thumbnail and test the video’s HTTPS link while signed out.
+- [x] Stage a [six-friend London outing](#recorded-demo) with synthetic replies, sample costs and an illustrated route.
+- [x] Script and record the 90-second narration. Compare three readings against the same opening and use the selected take.
+- [x] Plan and edit the shots showing the private voice draft, the group reply count, the cost comparison and the private adjustment option.
+- [x] Capture the app screens with synthetic data and check the film for real replies, invitation codes and recovery links.
+- [x] Verify playback, timing, audio and English captions for the 1080p master and 720p copy.
+- [ ] Confirm current venue details before any live walkthrough and rehearse the voting fallback.
+- [ ] Choose a PNG or JPG under 5 MB for the form and prepare a thumbnail.
+- [ ] If including the film, confirm the sharing settings and test the HTTPS link while signed out. Both exports are private.
 
 ## Phase 6
 
 **Submission materials**
 
-- [ ] Finalise the tagline and one-sentence pitch. Explain why someone might hesitate to mention the cost of getting home.
+- [x] Use the tagline “Outside, together.” in the [demo](#recorded-demo) and [brand materials](design.md).
+- [ ] Finalise the one-sentence pitch for the form. Explain why someone might hesitate to mention the cost of getting home.
 - [ ] Write a summary of up to 280 characters. Show how Huddle helps the group decide while each friend keeps their budget private.
 - [ ] Describe what makes Huddle different and one technical challenge the team solved.
-- [ ] Match each partner claim to the [implementation evidence](../hackathon.md#partner-evidence) for Convex, AssemblyAI, Firecrawl and Mastra.
+- [x] Match each partner claim to the [implementation evidence](../hackathon.md#partner-evidence) for Convex, AssemblyAI, Firecrawl and Mastra.
 - [ ] Prepare short answers about missing prices, private votes, transcription consent and provider outages.
 - [ ] Review the final copy against the live app and the current form. Remove any claim the demo can’t support.
 
@@ -79,14 +82,24 @@ These seven phases cover the submission work within [Phase 5 of the build tracke
 - [ ] Open the [live app](https://huddle-xi-khaki.vercel.app), [public repo](https://github.com/DammyCodes-all/huddle) and any media links while signed out.
 - [ ] Repeat the production invitation, voting and RSVP flow on two physical phones. Check the updated square card inside WhatsApp and the wide card in Telegram.
 - [ ] Try synthetic Lagos place names and naira amounts. Check [transcript correction and typed fallback](voice.md), then confirm what the second guest sees.
-- [ ] Run `npm ci` and `npm run check` in a clean checkout. Review any unresolved release risks with the owner.
+- [x] Run `npm ci` and `npm run check` in a [clean checkout](../hackathon.md#2027-01-02---9ffaef6). All 198 tests and the production build passed.
+- [ ] Review unresolved release risks with the owner.
 - [ ] Confirm the week, deadline and solo or team details on the [entry form](https://buildbreak.sh/).
 - [ ] Enter Huddle’s name, summary, live HTTPS URL and public GitHub URL. Confirm Convex and select the other partners used. Attach optional media if ready.
 - [ ] Review the completed form and obtain explicit approval to submit.
 - [ ] Submit once, verify that the entry was received and save the confirmation privately.
 
-## Suggested demo
+## Recorded demo
 
-Six Lagos friends want dinner. One discovers the ride home takes the plan over budget. Show their private adjustment on one phone and a revised affordable option on the other. Nobody has to explain. Reveal the venue, switch to the list and share the current invitation. Keep a voting fallback ready.
+**Huddle - Outside Together** runs for 90 seconds at 60 fps. Both narrated MP4s have the same audio and selectable English captions. The 1080p master is 79.7 MB and the 720p copy is 35.5 MB.
+
+| Time | What the viewer sees |
+| --- | --- |
+| 0:00–0:33 | A friend deletes a message about money. One invite brings six friends into the Saturday plan. |
+| 0:33–0:54 | A friend tells Sol that £15 must cover the ride home. The group sees six replies. Only the friend sees the limit. |
+| 0:54–1:12 | A £12 ticket plus £6 return travel costs £18. Free entry at the National Gallery brings the example total down to £6. |
+| 1:12–1:30 | The friend can ask for a change privately. The plan is confirmed and the friend sends “I’m in!” with a yellow heart. |
+
+The chat frames the story outside Huddle. The app screens use staged inputs and simulated provider responses. The route and amounts are illustrative.
 
 Team review questions cover usefulness, simplicity, visible partner value, privacy and reliable realtime behaviour. These are internal priorities. No official scoring weights assumed.

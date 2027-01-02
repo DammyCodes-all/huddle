@@ -178,12 +178,15 @@ Follow the [Build Break checklist](docs/build-break.md). Keep deployment and sub
 
 - [ ] **5.1 · Quality and privacy**
   - [x] Check [loading and retry states](scripts/check-loading.py) for room restoration, Explore, votes and private plan details in Chromium with delayed synthetic responses (D01, D03, D07, D13, D14, D15).
-  - [ ] Run a clean install and npm run check. Test phones, keyboard, reduced motion, slow networks and provider failures.
+  - [x] Run a clean install and `npm run check`. See the [January 2 checks](hackathon.md#2027-01-02---9ffaef6).
+  - [ ] Test phones, keyboard, reduced motion, slow networks and provider failures.
   - [ ] Audit shared payloads, HTML, previews, traces, recovery links and Git history for sensitive information.
 - [ ] **5.2 · Release**
   - [x] Deploy [Huddle](https://huddle-xi-khaki.vercel.app) and Convex production. See the [release record](hackathon.md#2027-01-01---25d3a49).
   - [ ] Recheck free hosting eligibility and usage limits before submission.
   - [ ] Verify signed-out access and rehearse the six-friend dinner, ride home, private adjustment and voting fallback.
 - [ ] **5.3 · Submission**
-  - [ ] Record verified URLs, partner evidence and source paths. Confirm the live rules, deadline and solo entry.
+  - [x] Finish the [90-second London demo](docs/build-break.md#recorded-demo) and verify the captioned 1080p and 720p exports (D01, D04–D06, D10, D13–D15).
+  - [x] Record [deployment URLs, partner evidence and source paths](hackathon.md#partner-evidence).
+  - [ ] Finish [submission materials](docs/build-break.md#phase-6), check signed-out access to any media and confirm the live rules, deadline and entry details.
   - [ ] Obtain submission authorization, submit and retain confirmation.
